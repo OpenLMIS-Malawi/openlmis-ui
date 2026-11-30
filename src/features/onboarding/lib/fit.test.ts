@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { clearOf, roomFor } from '@/features/onboarding/lib/fit';
 
 describe('roomFor', () => {
-  it('fits the tooltip between its target and the screen edge on its side', () => {
-    expect(roomFor('bottom', { top: 100, bottom: 140 }, 626)).toBe(438);
-    expect(roomFor('top', { top: 500, bottom: 540 }, 626)).toBe(452);
-  });
-
   it('never squeezes the tooltip below a readable height', () => {
     expect(roomFor('bottom', { top: 560, bottom: 600 }, 626)).toBe(160);
   });

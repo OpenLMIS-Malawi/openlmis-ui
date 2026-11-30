@@ -228,8 +228,6 @@ function TourPlayer({
             spotlightTarget,
             scrollTarget: columnTarget ?? targetElement,
           }),
-          // A centred step explains the whole page from where the user is.
-          skipScroll: centered,
           floatingOptions: {
             middleware: step.spotlight ? [fitHeight, clearSpotlight(spotlightTarget)] : [fitHeight],
           },

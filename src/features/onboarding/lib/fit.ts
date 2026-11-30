@@ -30,9 +30,11 @@ export const fitHeight: Middleware = {
   name: 'tourFitHeight',
   fn({ placement, elements }) {
     const target = (elements.reference as Element).getBoundingClientRect();
-    const room = roomFor(sideOf(placement), target, window.innerHeight);
-    elements.floating.style.setProperty('--tour-max-height', `${room}px`);
-    return {};
+    const room = `${roomFor(sideOf(placement), target, window.innerHeight)}px`;
+    if (elements.floating.style.getPropertyValue('--tour-max-height') === room) return {};
+    elements.floating.style.setProperty('--tour-max-height', room);
+    // Measure the capped tooltip now rather than a frame late.
+    return { reset: { rects: true } };
   },
 };
 
