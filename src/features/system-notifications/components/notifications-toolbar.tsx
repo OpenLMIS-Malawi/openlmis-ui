@@ -15,6 +15,7 @@ import {
   type NotificationsSearch,
   SYSTEM_NOTIFICATION_HIDEABLE_COLUMNS,
 } from '@/features/system-notifications/lib/search';
+import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 type AuthorFilterProps = Pick<
   ComponentProps<typeof DataTableComboboxFilter>,
@@ -104,7 +105,14 @@ export function NotificationsToolbar({
           />
         </div>
         <div className="min-w-0 flex-1 @2xl/main:flex-none">
-          <Button disabled={disabled} onClick={onAdd} ref={addRef} size="lg" width="full">
+          <Button
+            data-tour={disabled ? undefined : TOUR_ANCHORS.listCreate}
+            disabled={disabled}
+            onClick={onAdd}
+            ref={addRef}
+            size="lg"
+            width="full"
+          >
             <PlusIcon data-icon="inline-start" />
             {t('system-notifications.admin.add-title')}
           </Button>

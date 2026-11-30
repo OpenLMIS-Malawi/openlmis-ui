@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { DEFAULT_BUQ_CATALOG_SORT } from '@/features/buq-admin/lib/search';
 import { BUQ_CATALOGS, type BuqCatalogTab } from '@/features/buq-admin/lib/types';
 import { searchSort, type TableSearch } from '@/lib/table-search';
+import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 export function BuqCatalogToolbar({
   tab,
@@ -35,6 +36,7 @@ export function BuqCatalogToolbar({
       }}
     >
       <Button
+        data-tour={disabled ? undefined : TOUR_ANCHORS.listCreate}
         disabled={disabled}
         onClick={(event) => onAdd(event.currentTarget)}
         ref={addRef}
