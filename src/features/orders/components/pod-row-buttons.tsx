@@ -18,7 +18,9 @@ import type { PodListSearch } from '@/features/orders/lib/pod-search';
 import type { OrderSummary } from '@/features/orders/lib/types';
 import { usePrintReport } from '@/hooks/use-print-report';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
+import { apiErrorText } from '@/lib/api-error';
 import { openReport } from '@/lib/open-report';
+import { reportApiError } from '@/lib/report-error';
 import { getSessionUserId } from '@/lib/session-scope';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
@@ -56,10 +58,11 @@ export function PodRowButtons({
         state: orderReturnState({ to: '/orders/proof-of-delivery', search }),
       });
     },
-    onError: () =>
-      toast.error(t('orders.view.error-title'), {
-        description: t('orders.view.error-description'),
-      }),
+    onError: (error) => {
+      reportApiError(error);
+      const description = apiErrorText(error, 'error.description', t);
+      if (description !== null) toast.error(t('orders.view.error-title'), { description });
+    },
   });
   const printPodId = useRef('');
   const print = usePrintReport({
@@ -80,7 +83,7 @@ export function PodRowButtons({
     successTitle: t('orders.print-success-title'),
     successDescription: t('orders.print-success-description'),
     errorTitle: t('orders.print-error-title'),
-    errorDescription: t('orders.print-error-description'),
+    errorDescription: t('error.description'),
     refusedDescription: t('orders.print-refused-description'),
   });
   const named = (action: string) =>
