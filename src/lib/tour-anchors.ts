@@ -113,6 +113,7 @@ export const TOUR_ANCHORS = {
   reportGenerate: 'report-generate',
   csvExport: 'csv-export',
   csvUpload: 'csv-upload',
+  cardBand: 'card-band',
   // Plain strings in src/components/data-table/, which imports no app code.
   listSearch: 'list-search',
   listFilters: 'list-filters',

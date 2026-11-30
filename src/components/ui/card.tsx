@@ -83,11 +83,19 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function CardContent({ className, ...props }: React.ComponentProps<"div">) {
+function CardContent({
+  className,
+  scroll = false,
+  ...props
+}: React.ComponentProps<"div"> & { scroll?: boolean }) {
   return (
     <div
       data-slot="card-content"
-      className={cn("px-(--card-spacing)", className)}
+      className={cn(
+        "px-(--card-spacing)",
+        scroll && "overflow-y-auto overscroll-contain",
+        className
+      )}
       {...props}
     />
   )

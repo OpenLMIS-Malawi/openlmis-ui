@@ -1,5 +1,5 @@
 import { XIcon } from 'lucide-react';
-import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TooltipRenderProps } from 'react-joyride';
 import { Button } from '@/components/ui/button';
@@ -39,23 +39,37 @@ export function TourTooltip({
   const progressId = useId();
   const contentId = useId();
   const primary = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
 
   useEffect(() => {
     if (index >= 0) primary.current?.focus({ preventScroll: true });
   }, [index]);
 
-  // Tab cycles through the tooltip's buttons, so focus never falls behind the overlay.
+  // Text cut to fit the screen joins the Tab order, so keyboard users can scroll it.
+  useEffect(() => {
+    const element = content.current;
+    if (!element) return;
+    const measure = () => setScrolls(element.scrollHeight > element.clientHeight);
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // Tab cycles through the tooltip's stops, so focus never falls behind the overlay.
   const trapTab = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Tab') return;
-    const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const next = (at + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+    const stops = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('button, [tabindex="0"]'),
+    );
+    const at = stops.indexOf(document.activeElement as HTMLElement);
+    const next = (at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length;
     event.preventDefault();
-    buttons[next]?.focus();
+    stops[next]?.focus();
   };
 
   return (
-    <div className="w-80">
+    <div className="flex max-h-(--tour-max-height) w-80 flex-col">
       <Card
         {...tooltipProps}
         onKeyDown={trapTab}
@@ -78,7 +92,14 @@ export function TourTooltip({
             </Button>
           </CardAction>
         </CardHeader>
-        <CardContent id={contentId}>{step.content}</CardContent>
+        <CardContent
+          ref={content}
+          id={contentId}
+          scroll
+          {...(scrolls && { tabIndex: 0, role: 'region', 'aria-labelledby': titleId })}
+        >
+          {step.content}
+        </CardContent>
         <CardFooter>
           <div className="flex w-full flex-wrap items-center gap-2">
             {!isLastStep && (
