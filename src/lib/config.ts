@@ -57,10 +57,10 @@ export const NAV_GROUPS: NavGroup[] = [
         titleKey: 'nav.buq',
         icon: CalculatorIcon,
         items: [
-          { titleKey: 'nav.buq.prepare', to: '#' },
-          { titleKey: 'nav.buq.create-authorize', to: '#' },
-          { titleKey: 'nav.buq.approve', to: '#' },
-          { titleKey: 'nav.buq.national-approvals', to: '#' },
+          { titleKey: 'nav.buq.prepare', to: '/buq/prepare' },
+          { titleKey: 'nav.buq.create-authorize', to: '/buq/create' },
+          { titleKey: 'nav.buq.approve', to: '/buq/approve' },
+          { titleKey: 'nav.buq.national-approvals', to: '/buq/national-approval' },
         ],
       },
       {
@@ -123,11 +123,14 @@ export const NAV_GROUPS: NavGroup[] = [
         titleKey: 'nav.administration',
         icon: Settings2Icon,
         items: [
-          { titleKey: 'nav.administration.manage-buq', to: '#' },
+          { titleKey: 'nav.administration.manage-buq', to: '/administration/manage-buq' },
           { titleKey: 'nav.administration.data-export', to: '#' },
           { titleKey: 'nav.administration.data-import', to: '#' },
-          { titleKey: 'nav.administration.reports', to: '#' },
-          { titleKey: 'nav.administration.report-categories', to: '#' },
+          { titleKey: 'nav.administration.reports', to: '/administration/reports' },
+          {
+            titleKey: 'nav.administration.report-categories',
+            to: '/administration/report-categories',
+          },
           { titleKey: 'nav.administration.equipment', to: '/administration/equipment-catalog' },
           { titleKey: 'nav.administration.facilities', to: '/administration/facilities' },
           { titleKey: 'nav.administration.facility-types', to: '/administration/facility-types' },
@@ -175,7 +178,10 @@ export const NAV_GROUPS: NavGroup[] = [
           },
           { titleKey: 'nav.administration.supply-lines', to: '/administration/supply-lines' },
           { titleKey: 'nav.administration.supply-partners', to: '/administration/supply-partners' },
-          { titleKey: 'nav.administration.system-notifications', to: '#' },
+          {
+            titleKey: 'nav.administration.system-notifications',
+            to: '/administration/system-notifications',
+          },
           { titleKey: 'nav.administration.users', to: '/administration/users' },
           {
             titleKey: 'nav.administration.valid-destinations',

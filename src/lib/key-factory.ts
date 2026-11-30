@@ -9,6 +9,7 @@ export const queryKeys = {
   appConfiguration: createQueryKeys('appConfiguration'),
   auth: createQueryKeys('auth'),
   availableRequisitionColumns: createQueryKeys('availableRequisitionColumns'),
+  buq: createQueryKeys('buq'),
   catalogItems: createQueryKeys('catalogItems'),
   dashboardReports: createQueryKeys('dashboardReports'),
   facilities: createQueryKeys('facilities'),
@@ -51,8 +52,14 @@ export const queryKeys = {
   supplyLines: createQueryKeys('supplyLines'),
   supervisoryNodes: createQueryKeys('supervisoryNodes'),
   supplyPartners: createQueryKeys('supplyPartners'),
+  systemNotifications: createQueryKeys('systemNotifications'),
   tradeItems: createQueryKeys('tradeItems'),
-  users: createQueryKeys('users'),
+  users: {
+    ...createQueryKeys('users'),
+    lists: ['users', 'list'] as const,
+    matches: ['users', 'matches'] as const,
+    every: ['users', 'every'] as const,
+  },
   validDestinations: createQueryKeys('validDestinations'),
   validReasons: createQueryKeys('validReasons'),
   validSources: createQueryKeys('validSources'),
@@ -83,3 +90,9 @@ export const homeStockBundleKeys = {
   reasons: (filter: Record<string, unknown>) =>
     [...queryKeys.validReasons.list(filter), 'home-stock-bundle'] as const,
 };
+
+export const homeReportQueryKey = (userId?: string) =>
+  queryKeys.dashboardReports.list({
+    showOnHomePage: true,
+    ...(userId === undefined ? {} : { userId }),
+  });

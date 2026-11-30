@@ -29,7 +29,7 @@ import {
   WorkspaceTitle,
 } from '@/components/workspace/workspace';
 import { permissionsOptions } from '@/features/auth/api/queries';
-import { requirePermissions } from '@/features/auth/lib/access';
+import { requireRouteRights } from '@/features/auth/lib/access';
 import { useLoginData } from '@/features/auth/store/login-data';
 import { facilityOptions } from '@/features/reference-data/api/queries';
 import {
@@ -51,6 +51,7 @@ import { returnState } from '@/features/requisitions/lib/requisition-return';
 import type { InitiateQuery } from '@/features/requisitions/lib/types';
 import { useCardLayout } from '@/hooks/use-card-view';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
+import { isSilentApiError } from '@/lib/api-error';
 import {
   type CompleteSelection,
   type FacilityProgramSelection,
@@ -62,6 +63,7 @@ import { queryKeys } from '@/lib/key-factory';
 import { requireOnline } from '@/lib/local-data';
 import { hasProgramGrant, type Permissions } from '@/lib/permissions';
 import { randomId } from '@/lib/random-id';
+import { reportApiError } from '@/lib/report-error';
 import { RIGHTS } from '@/lib/rights';
 import { assertSessionScope } from '@/lib/session-scope';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
@@ -83,11 +85,12 @@ const toQuery = (selection: CompleteSelection, emergency?: boolean): InitiateQue
 });
 
 export const Route = createFileRoute('/(protected)/_protected/requisitions/initiate')({
+  staticData: { rights: ENTRY_RIGHTS },
   validateSearch: initiateSearchSchema,
   loaderDeps: ({ search }) => ({ search }),
-  loader: async ({ context: { queryClient }, deps: { search } }) => {
+  loader: async ({ route, context: { queryClient }, deps: { search } }) => {
     const userId = useLoginData.getState().referenceDataUserId;
-    const permissions = await requirePermissions(queryClient, ENTRY_RIGHTS);
+    const permissions = await requireRouteRights(queryClient, route);
     if (!userId || useLoginData.getState().referenceDataUserId !== userId) return;
     prefetchFacilityProgramOptions(queryClient, userId);
     const { emergency } = search;
@@ -270,6 +273,8 @@ function InitiateBody({ userId }: { userId: string }) {
 }
 function PeriodsError({ error, reset }: { error: unknown; reset: () => void }) {
   const { t } = useTranslation();
+  const description = initiateFailureMessage(error, t, false);
+  if (description === null) return null;
   return (
     <ListError
       error={error}
@@ -280,9 +285,7 @@ function PeriodsError({ error, reset }: { error: unknown; reset: () => void }) {
           ? 'requisitions.initiate.error.not-supported'
           : 'requisitions.initiate.load-failed',
       )}
-      description={
-        initiateFailureMessage(error, t) ?? t('requisitions.initiate.load-failed-description')
-      }
+      description={description}
     />
   );
 }
@@ -356,9 +359,11 @@ function Periods({
       });
     },
     onError: async (error) => {
+      if (isSilentApiError(error)) return;
+      reportApiError(error);
       if (unresolved.current) {
         toast.error(t('requisitions.initiate.load-failed'), {
-          description: t('requisitions.initiate.load-failed-description'),
+          description: t('error.description'),
         });
         return;
       }
@@ -372,11 +377,9 @@ function Periods({
         attempt.key = randomId();
       }
       assertSessionScope(attempt.sessionScope);
-      toast.error(t('requisitions.initiate.initiate-failed'), {
-        description:
-          initiateFailureMessage(error, t) ??
-          t('requisitions.initiate.initiate-failed-description'),
-      });
+      const description = initiateFailureMessage(error, t);
+      if (description !== null)
+        toast.error(t('requisitions.initiate.initiate-failed'), { description });
     },
     onSettled: () => {
       posting.current = false;

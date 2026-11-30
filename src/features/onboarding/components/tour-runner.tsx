@@ -167,11 +167,15 @@ function TourPlayer({
     scrollOffset: tokenPixels('height', '--app-header-height') + SPOTLIGHT_PADDING * 2,
     scrollDuration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300,
   }));
-  // The menu shows one section at a time, so remember the user's to give it back at the end.
-  const [userSection] = useState(
-    () => steps.find((step) => step.expand && isSectionOpen(step.anchor))?.anchor,
+  const [openSections] = useState(
+    () =>
+      new Set(
+        steps
+          .filter((step) => step.expand && isSectionOpen(step.anchor))
+          .map((step) => step.anchor),
+      ),
   );
-  // Likewise the tab the user was on, when the tour switches tabs.
+  // Remember the tab the user was on, to give it back when the tour switches tabs.
   const [userTab] = useState(() => {
     const select = steps.find((step) => step.select)?.select;
     const tab = select && document.querySelector(anchorSelector(select));
@@ -238,10 +242,14 @@ function TourPlayer({
               await selectTab(step.select, (following) => followRef.current(following));
             await reveal();
           },
-          ...(step.expand && { after: () => setSectionOpen(step.anchor, false) }),
+          ...(step.expand && {
+            after: () => {
+              if (!openSections.has(step.anchor)) setSectionOpen(step.anchor, false);
+            },
+          }),
         };
       }),
-    [steps, t, direction],
+    [steps, t, direction, openSections],
   );
 
   // Leaving the page hands the menu to the next page, which opens its own section.
@@ -249,13 +257,12 @@ function TourPlayer({
     () => () => {
       if (window.location.pathname !== startedAt) return;
       for (const step of steps) {
-        if (step.expand && step.anchor !== userSection) setSectionOpen(step.anchor, false);
+        if (step.expand && !openSections.has(step.anchor)) setSectionOpen(step.anchor, false);
       }
-      if (userSection) setSectionOpen(userSection, true);
       if (userTab && !isSelected(userTab))
         document.querySelector<HTMLElement>(anchorSelector(userTab))?.click();
     },
-    [steps, userSection, userTab, startedAt],
+    [steps, openSections, userTab, startedAt],
   );
   const { controls, Tour } = useJoyride({
     steps: joyrideSteps,
