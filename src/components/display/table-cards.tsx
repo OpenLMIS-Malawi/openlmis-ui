@@ -233,19 +233,33 @@ export function CellText({
   children,
   dir = 'auto',
   strong = false,
+  title,
   overflow = 'truncate',
 }: {
   children: ReactNode;
   dir?: 'auto' | 'ltr';
   strong?: boolean;
-  overflow?: 'truncate' | 'nowrap' | 'clamp';
+  title?: string;
+  overflow?: 'truncate' | 'nowrap' | 'clamp' | 'wrap';
 }) {
   if (use(InCardContext)) return <span dir={dir}>{children}</span>;
+  if (overflow === 'wrap') {
+    return (
+      <span
+        className={cn('wrap-anywhere whitespace-normal', strong && 'font-medium')}
+        dir={dir}
+        title={title}
+      >
+        {children}
+      </span>
+    );
+  }
   if (overflow === 'clamp') {
     return (
       <span
         className={cn('line-clamp-2 break-words whitespace-normal', strong && 'font-medium')}
         dir={dir}
+        title={title}
       >
         {children}
       </span>
@@ -253,14 +267,14 @@ export function CellText({
   }
   if (overflow === 'nowrap') {
     return (
-      <span className={cn('whitespace-nowrap', strong && 'font-medium')} dir={dir}>
+      <span className={cn('whitespace-nowrap', strong && 'font-medium')} dir={dir} title={title}>
         {children}
       </span>
     );
   }
   return (
     <span className="flex">
-      <span className={cn('min-w-0 truncate', strong && 'font-medium')} dir={dir}>
+      <span className={cn('min-w-0 truncate', strong && 'font-medium')} dir={dir} title={title}>
         {children}
       </span>
     </span>

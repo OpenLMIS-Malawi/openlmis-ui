@@ -4,6 +4,7 @@ import {
   type ApprovedProductsFilter,
   type FacilityProgramFilter,
   type FacilityTypeApprovedOrderablesFilter,
+  fetchAllReportCategories,
   fetchApprovedProducts,
   fetchApprovedProductsByIdentities,
   fetchCurrencySettings,
@@ -33,8 +34,10 @@ import {
   fetchReasons,
   fetchRejectionReasonCategories,
   fetchRejectionReasons,
+  fetchRemarks,
   fetchRequisitionGroup,
   fetchRoles,
+  fetchSourcesOfFunds,
   fetchSupervisedFacilities,
   fetchSupervisoryNodes,
   fetchSupervisoryNodesByIds,
@@ -52,6 +55,7 @@ import {
 } from '@/features/reference-data/api/api';
 import { uniqueIdentities } from '@/features/reference-data/lib/identities';
 import type { ValidReasonsFilter } from '@/features/reference-data/lib/types';
+import { rememberDateFormat } from '@/lib/deployment-date-format';
 import { readDeploymentTimeZone } from '@/lib/deployment-time-zone';
 import { deviceQuery } from '@/lib/device-query';
 import {
@@ -359,6 +363,23 @@ export const userRecordOptions = (id: string, config?: AxiosRequestConfig) =>
     gcTime: Number.POSITIVE_INFINITY,
   });
 
+export async function refreshServerUserRecord(queryClient: QueryClient, userId: string) {
+  const scope = getSessionScope();
+  const options = userRecordOptions(userId);
+  await queryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
+  assertSessionScope(scope);
+
+  return queryClient.fetchQuery({
+    ...options,
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const record = await fetchUserRecord(userId, { signal });
+      assertSessionScope(scope);
+      return record;
+    },
+  });
+}
+
 export const userProgramsOptions = (id: string, config?: AxiosRequestConfig) =>
   queryOptions({
     ...(config?.backgroundDownload && { retry: false }),
@@ -475,7 +496,11 @@ export const currencySettingsOptions = (config?: AxiosRequestConfig) =>
       seedForegroundLookup(
         client,
         [...queryKeys.localeSettings.all, 'currency'],
-        () => fetchCurrencySettings(config),
+        async () => {
+          const settings = await fetchCurrencySettings(config);
+          rememberDateFormat(settings?.dateFormat);
+          return settings;
+        },
         config,
       ),
     staleTime: LOOKUP_STALE_TIME,
@@ -503,4 +528,22 @@ export const supplyLinesOptions = (filter: { programId: string; supervisoryNodeI
     queryKey: [...queryKeys.supplyLines.all, 'lookup', filter],
     queryFn: () => fetchSupplyLines(filter),
     staleTime: LOOKUP_STALE_TIME,
+  });
+
+export const reportCategoriesOptions = (userId: string) =>
+  queryOptions({
+    queryKey: queryKeys.reportCategories.list({ userId }),
+    queryFn: ({ signal }) => fetchAllReportCategories(signal),
+  });
+
+export const buqRemarksOptions = () =>
+  queryOptions({
+    queryKey: [...queryKeys.buq.all, 'remarks'],
+    queryFn: ({ signal }) => fetchRemarks(signal),
+  });
+
+export const buqSourcesOfFundsOptions = () =>
+  queryOptions({
+    queryKey: [...queryKeys.buq.all, 'sources'],
+    queryFn: ({ signal }) => fetchSourcesOfFunds(signal),
   });

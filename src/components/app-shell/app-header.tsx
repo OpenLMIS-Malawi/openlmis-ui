@@ -6,6 +6,7 @@ import { CustomTrigger } from '@/components/app-shell/custom-trigger';
 import { NavUser } from '@/components/app-shell/nav-user';
 import { OfflineDot, StatusAnnouncer } from '@/components/app-shell/sidebar-notices';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { SystemNotifications } from '@/features/system-notifications/components/system-notifications';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 export const AppHeader = memo(function AppHeader({ actions }: { actions?: ReactNode }) {
@@ -21,6 +22,7 @@ export const AppHeader = memo(function AppHeader({ actions }: { actions?: ReactN
       <CommandPalette />
       <div className="ms-auto flex items-center gap-1.5">
         {actions}
+        <SystemNotifications />
         <NavUser
           trigger={
             <button
