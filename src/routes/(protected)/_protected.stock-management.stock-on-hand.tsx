@@ -31,7 +31,7 @@ import {
   WorkspaceTitle,
 } from '@/components/workspace/workspace';
 import { permissionsOptions } from '@/features/auth/api/queries';
-import { requirePermissions } from '@/features/auth/lib/access';
+import { requireRouteRights } from '@/features/auth/lib/access';
 import { RIGHTS } from '@/features/auth/lib/rights';
 import { useLoginData } from '@/features/auth/store/login-data';
 import {
@@ -101,13 +101,14 @@ const NO_DIALOGS = {} satisfies Partial<StockOnHandSearch>;
 const noop = () => {};
 
 export const Route = createFileRoute('/(protected)/_protected/stock-management/stock-on-hand')({
+  staticData: { rights: [RIGHT] },
   validateSearch: stockOnHandSearchSchema,
   // The inactive box only filters the page shown, so it never reloads.
   loaderDeps: ({ search: { includeInactive: _includeInactive, ...search } }) => ({ search }),
-  loader: async ({ context: { queryClient }, deps: { search } }) => {
+  loader: async ({ route, context: { queryClient }, deps: { search } }) => {
     queryClient.prefetchQuery(deploymentTimeZoneOptions());
     const userId = useLoginData.getState().referenceDataUserId;
-    const permissions = await requirePermissions(queryClient, RIGHT);
+    const permissions = await requireRouteRights(queryClient, route);
     if (!userId || useLoginData.getState().referenceDataUserId !== userId) return;
     const [user, programs, facilities] = stockPickerQueries(userId);
     queryClient.prefetchQuery(user);
@@ -624,7 +625,7 @@ function StockOnHandPrintButton({
       program: label(program),
     }),
     errorTitle: t('stock-on-hand.print-error-title'),
-    errorDescription: t('stock-on-hand.print-error'),
+    errorDescription: t('error.description'),
     refusedDescription: t('stock-on-hand.print-refused'),
   });
   const offline = print.offline;

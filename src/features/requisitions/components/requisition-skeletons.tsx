@@ -39,7 +39,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSkipWidth } from '@/features/requisitions/components/patients-grid';
 import { DraftComment } from '@/features/requisitions/components/requisition-comment-field';
 import { cardControlWidth } from '@/features/requisitions/components/requisition-edit-cards';
-import type { GridEditing } from '@/features/requisitions/components/requisition-grid';
+import type { GridEditing, GridSearch } from '@/features/requisitions/components/requisition-grid';
 import { RequisitionGridHeader } from '@/features/requisitions/components/requisition-grid-header';
 import { RequisitionGridToolbar } from '@/features/requisitions/components/requisition-grid-toolbar';
 import { RequisitionTotalsSkeleton } from '@/features/requisitions/components/requisition-totals';
@@ -252,17 +252,17 @@ const PENDING_COLUMNS = [
 const PAGE_ROWS = toPaginationState({}).pageSize;
 
 function RequisitionGridPending({
-  hideSkipped = false,
   canSwitch = false,
   record,
   tab,
   unit = 'DOSES',
   editing,
   supplyingStock = false,
+  search = {},
 }: {
-  hideSkipped?: boolean;
   canSwitch?: boolean;
   record?: RequisitionRecord;
+  search?: Pick<GridSearch, 'product' | 'skipped'>;
   tab?: RequisitionTab;
   unit?: QuantityUnit;
   editing?: PendingEditing;
@@ -295,7 +295,7 @@ function RequisitionGridPending({
   );
   const editable = !!editing?.editable;
   const fullSupply = activeTab === 'fullSupply';
-  const removable = canRemoveLine(fullSupply, editable);
+  const removable = canRemoveLine(fullSupply, editable, record?.status);
   const stockBased = !!record?.template.populateStockOnHandFromStockCards;
   const visible = columns.filter(
     (column) =>
@@ -342,10 +342,10 @@ function RequisitionGridPending({
         disabled
         columns={columns}
         view={view}
-        search={{}}
+        search={search}
         onSearchChange={noop}
-        hideSkipped={hideSkipped}
-        showSkipFilter={!!editing?.skipLines && activeTab === 'fullSupply'}
+        showSearch={!!editing?.productFilter && activeTab === 'fullSupply'}
+        showSkipFilter={!!editing?.skippedFilter && activeTab === 'fullSupply'}
         unit={unit}
         setUnit={noop}
         canSwitch={canSwitch}

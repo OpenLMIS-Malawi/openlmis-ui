@@ -28,7 +28,7 @@ import {
   WorkspaceTitle,
 } from '@/components/workspace/workspace';
 import { permissionsOptions } from '@/features/auth/api/queries';
-import { requirePermissions } from '@/features/auth/lib/access';
+import { requireRouteRights } from '@/features/auth/lib/access';
 import { RIGHTS } from '@/features/auth/lib/rights';
 import { useLoginData } from '@/features/auth/store/login-data';
 import { exportInventoryItems } from '@/features/cce-inventory/api/api';
@@ -58,6 +58,7 @@ import { deploymentTimeZoneOptions } from '@/features/reference-data/api/queries
 import { useCardView } from '@/hooks/use-card-view';
 import { useSearchNavigation } from '@/hooks/use-search-navigation';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
+import { apiErrorText } from '@/lib/api-error';
 import { downloadFile } from '@/lib/download-file';
 import {
   type CompleteSelection,
@@ -76,6 +77,7 @@ import {
   type ProgramGrant,
   programGrants,
 } from '@/lib/permissions';
+import { reportApiError } from '@/lib/report-error';
 import { type SearchChange, searchSort } from '@/lib/table-search';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
@@ -84,11 +86,12 @@ const EXPORT_FILENAME = 'inventory_items.csv';
 const noop = () => {};
 
 export const Route = createFileRoute('/(protected)/_protected/cce/inventory')({
+  staticData: { rights: [RIGHT] },
   validateSearch: inventorySearchSchema,
   loaderDeps: ({ search }) => ({ search }),
-  loader: async ({ context: { queryClient }, deps: { search } }) => {
+  loader: async ({ route, context: { queryClient }, deps: { search } }) => {
     const userId = useLoginData.getState().referenceDataUserId;
-    const permissions = await requirePermissions(queryClient, RIGHT);
+    const permissions = await requireRouteRights(queryClient, route);
     if (!userId || useLoginData.getState().referenceDataUserId !== userId) return;
     const allowed =
       search.action === 'transfer' && search.item !== 'new' ? transferableGrants : editableGrants;
@@ -496,10 +499,11 @@ function InventoryList({
   const exporting = useSessionMutation({
     mutationFn: () => exportInventoryItems(selection.facilityId, selection.programId),
     onSuccess: (blob) => downloadFile(blob, EXPORT_FILENAME),
-    onError: () =>
-      toast.error(t('cce-inventory.export-error-title'), {
-        description: t('cce-inventory.export-error'),
-      }),
+    onError: (error) => {
+      reportApiError(error);
+      const description = apiErrorText(error, 'error.description', t);
+      if (description !== null) toast.error(t('cce-inventory.export-error-title'), { description });
+    },
   });
 
   return (

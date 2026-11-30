@@ -27,7 +27,7 @@ import { QueryBoundary } from '@/components/app-shell/query-boundary';
 import { DataTableEmpty, DataTableToolbar } from '@/components/data-table/data-table';
 import { DataTableSearch } from '@/components/data-table/data-table-search';
 import { DataTableViewOptions } from '@/components/data-table/data-table-view-options';
-import { ErrorAlert, serverMessage } from '@/components/display/dialog-parts';
+import { ErrorAlert } from '@/components/display/dialog-parts';
 import { DiscardChangesDialog } from '@/components/display/discard-changes-dialog';
 import { DraftStatus } from '@/components/display/draft-status';
 import { InvalidSubmitDialog } from '@/components/display/invalid-submit-dialog';
@@ -138,12 +138,14 @@ import { useFitColumnVisibility } from '@/hooks/use-fit-column-visibility';
 import { useQuantityUnit } from '@/hooks/use-quantity-unit';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useStoredState } from '@/hooks/use-stored-state';
+import { apiErrorText, isApiTimeout, isSilentApiError } from '@/lib/api-error';
 import { useFlag } from '@/lib/feature-flags';
 import type { Gs1Result } from '@/lib/gs1/parse-gs1';
 import { isOfflineError, isRefused } from '@/lib/http';
 import { formatIsolatedList } from '@/lib/isolate-values';
 import type { DeviceSnapshot } from '@/lib/local-data';
 import { useOnline } from '@/lib/online';
+import { reportApiError } from '@/lib/report-error';
 import { revealField } from '@/lib/reveal-field';
 import {
   acknowledgeScanExpiry,
@@ -153,6 +155,28 @@ import { type ScanMessage, scanMessage } from '@/lib/scan-messages';
 import { resolveScan, type ScanProduct } from '@/lib/stock-scan';
 import type { SearchChange } from '@/lib/table-search';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
+
+function sameLineLayout(previous: EventLine[], next: EventLine[]) {
+  return (
+    previous.length === next.length &&
+    previous.every((line, index) => {
+      const other = next[index];
+      return (
+        line === other ||
+        (line.key === other.key &&
+          line.stockProblem === other.stockProblem &&
+          line.orderable === other.orderable &&
+          line.lot === other.lot &&
+          line.stockOnHand === other.stockOnHand &&
+          line.productHasLots === other.productHasLots &&
+          line.netContent === other.netContent &&
+          line.useVVM === other.useVVM &&
+          line.counterparty === other.counterparty &&
+          line.reasonId === other.reasonId)
+      );
+    })
+  );
+}
 
 export type EventSearch = {
   page?: number | undefined;
@@ -362,7 +386,14 @@ export function EventEditor({
       });
     setValidationOpen(true);
   };
-  const lines = useStore(form.store, (state) => state.values.lines);
+  const lines = useStore(form.store, (state) => state.values.lines, sameLineLayout);
+  useEffect(() => {
+    const subscription = form.store.subscribe(({ values }) => {
+      const latest = values.lines.find((line) => line.key === lastAdded.current?.key);
+      if (latest) lastAdded.current = latest;
+    });
+    return () => subscription.unsubscribe();
+  }, [form]);
   const submission = useDeviceSubmission({
     kind,
     facilityId,
@@ -438,8 +469,6 @@ export function EventEditor({
       ready,
     ],
   );
-  const latestAdded = lines.find((line) => line.key === lastAdded.current?.key);
-  if (latestAdded) lastAdded.current = latestAdded;
   const keyword = search.keyword ?? '';
   const lineKeys = JSON.stringify(lines.map((line) => line.key));
   const language = i18n.language;
@@ -453,7 +482,7 @@ export function EventEditor({
   if (keyword !== filter.keyword || lineKeys !== filter.lineKeys || language !== filter.language) {
     matches = new Set(
       filterEventLines(
-        lines,
+        form.state.values.lines,
         keyword,
         reasons,
         (value) => formatDateValue(value, i18n.language),
@@ -561,12 +590,13 @@ export function EventEditor({
       await validateAndSubmit();
     } catch (error) {
       if (!mutation.isCurrent()) return;
-      setFailure({
-        title: config.copy.submitErrorTitle,
-        description: isOfflineError(error)
+      if (isSilentApiError(error)) return;
+      reportApiError(error);
+      const description =
+        !isApiTimeout(error) && isOfflineError(error)
           ? t(config.contents.copy.refreshOffline)
-          : (serverMessage(error) ?? t(config.copy.submitErrorDescription)),
-      });
+          : apiErrorText(error, 'error.description', t, { write: false });
+      if (description !== null) setFailure({ title: config.copy.submitErrorTitle, description });
     } finally {
       setRefreshing(false);
     }
