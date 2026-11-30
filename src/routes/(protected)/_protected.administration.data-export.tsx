@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { DownloadIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { FieldSkeleton } from '@/components/display/dialog-parts';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Workspace, WorkspaceContent, WorkspaceFooter } from '@/components/workspace/workspace';
 import { requireRouteRights } from '@/features/auth/lib/access';
 import { RIGHTS } from '@/features/auth/lib/rights';
@@ -27,20 +27,24 @@ function DataExportPending() {
       <Workspace width="form">
         <DataExportHeader />
         <WorkspaceContent>
-          <FieldGroup aria-busy>
-            {[t('data-export.type'), t('data-export.data')].map((label) => (
-              <div className="flex flex-col gap-2" key={label}>
-                <span className="font-medium text-sm">{label}</span>
-                <div className="h-9">
-                  <Skeleton fill />
-                </div>
-              </div>
-            ))}
+          <FieldGroup>
+            <FieldSkeleton label={t('data-export.type')} required size="lg" />
+            <FieldSkeleton
+              label={t('data-export.data')}
+              required
+              size="lg"
+              description={t('data-export.data-description', {
+                mapping: '_mapping.csv',
+                identifier: 'orderableIdentifier.csv',
+              })}
+            />
           </FieldGroup>
         </WorkspaceContent>
       </Workspace>
       <WorkspaceFooter width="form">
-        <span />
+        <p className="min-w-0 flex-1 text-muted-foreground text-sm">
+          {t('data-export.incomplete')}
+        </p>
         <Button size="lg" disabled>
           <DownloadIcon data-icon="inline-start" />
           {t('data-export.export')}

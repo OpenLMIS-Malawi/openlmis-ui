@@ -1,11 +1,14 @@
-import { revalidateLogic, useStore } from '@tanstack/react-form';
-import { DownloadIcon } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef } from 'react';
+import { useStore } from '@tanstack/react-form';
+import { isAxiosError } from 'axios';
+import type { TFunction } from 'i18next';
+import { DownloadIcon, TriangleAlertIcon } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ErrorAlert } from '@/components/display/dialog-parts';
 import { useAppForm } from '@/components/form/form';
 import { usePageHidden } from '@/components/shared/page-visibility';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
@@ -22,9 +25,8 @@ import {
 import { exportData } from '@/features/data-export/api/api';
 import { EXPORT_FILENAME, EXPORT_TYPES, filesOf } from '@/features/data-export/lib/types';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
-import { apiErrorText, isApiTimeout, isSilentApiError } from '@/lib/api-error';
+import { apiErrorText, isApiTimeout, serverMessageKey } from '@/lib/api-error';
 import { downloadFile } from '@/lib/download-file';
-import { useOnline } from '@/lib/online';
 import { reportApiError } from '@/lib/report-error';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
@@ -47,44 +49,64 @@ export function DataExportHeader() {
 
 type ExportRequest = { files: readonly string[]; signal: AbortSignal };
 
+/** A gateway that gave up reads as a slow export, not a lost connection. */
+function exportErrorText(error: unknown, t: TFunction) {
+  const status = isAxiosError(error) ? error.response?.status : undefined;
+  if (isApiTimeout(error) || status === 504) return t('data-export.timeout');
+  if (status !== undefined && status >= 500 && !serverMessageKey(error))
+    return t('data-export.server-error');
+  return apiErrorText(error, 'data-export.server-error', t);
+}
+
 export function DataExportForm() {
   const { t } = useTranslation();
-  const online = useOnline();
   const pageHidden = usePageHidden();
   const hintId = useId();
-  const errorRef = useRef<HTMLDivElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const exportRef = useRef<HTMLButtonElement>(null);
   const controller = useRef<AbortController | null>(null);
+  const lastType = useRef('');
+  // Set before the re-render, so a second quick submit cannot start another export.
+  const running = useRef(false);
+  const [interrupted, setInterrupted] = useState(false);
 
-  const stop = useCallback(() => {
-    controller.current?.abort();
-    controller.current = null;
-  }, []);
+  const stop = useCallback(() => controller.current?.abort(), []);
   useEffect(() => stop, [stop]);
-  useEffect(() => {
-    if (pageHidden) stop();
-  }, [pageHidden, stop]);
 
   const exporting = useSessionMutation({
     mutationFn: ({ files, signal }: ExportRequest) => exportData(files, signal),
     onSuccess: ({ blob, filename }, { signal }) => {
       if (signal.aborted) return;
-      const name = filename ?? EXPORT_FILENAME;
+      const name = filename || EXPORT_FILENAME;
       downloadFile(blob, name);
       toast.success(t('data-export.success-title'), {
         description: t('data-export.success-description', { filename: name }),
       });
     },
-    onError: (error) => reportApiError(error),
+    onError: reportApiError,
     onSettled: () => {
-      controller.current = null;
+      running.current = false;
     },
   });
 
+  // Offline or a hidden page hides this page too, so say why the export stopped once it is back.
+  useEffect(() => {
+    if (!pageHidden || !exporting.isPending) return;
+    stop();
+    setInterrupted(true);
+  }, [pageHidden, exporting.isPending, stop]);
+
+  const clearOutcome = () => {
+    exporting.reset();
+    setInterrupted(false);
+  };
+
   const form = useAppForm({
     defaultValues: { type: '', files: [] as string[] },
-    validationLogic: revalidateLogic({ mode: 'submit', modeAfterSubmission: 'change' }),
     onSubmit: ({ value }) => {
-      if (exporting.isPending || !value.type || value.files.length === 0) return;
+      if (running.current || value.files.length === 0) return;
+      running.current = true;
+      setInterrupted(false);
       const next = new AbortController();
       controller.current = next;
       exporting.mutate({ files: value.files, signal: next.signal });
@@ -94,30 +116,29 @@ export function DataExportForm() {
   const chosen = useStore(form.store, (state) => state.values.files.length > 0);
 
   const pending = exporting.isPending;
-  const complete = Boolean(type) && chosen;
+  const disabled = pending || !chosen;
   const hint = pending
     ? t('data-export.long-running')
-    : !online
-      ? t('offline.action-description')
-      : !complete
-        ? t('data-export.incomplete')
-        : undefined;
-  const errorText =
-    exporting.error && !isSilentApiError(exporting.error)
-      ? isApiTimeout(exporting.error)
-        ? t('data-export.timeout')
-        : apiErrorText(exporting.error, 'data-export.server-error', t)
-      : null;
+    : !chosen
+      ? t('data-export.incomplete')
+      : undefined;
+  const errorText = exporting.error ? exportErrorText(exporting.error, t) : null;
+  const notice = Boolean(errorText) || interrupted;
 
   useEffect(() => {
-    if (errorText) errorRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [errorText]);
+    if (!notice || pageHidden) return;
+    noticeRef.current?.focus({ preventScroll: true });
+    noticeRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [notice, pageHidden]);
 
-  const typeItems = EXPORT_TYPES.map((option) => ({
-    value: option.value,
-    label: t(option.labelKey),
-  }));
-  const fileItems = filesOf(type).map((name) => ({ value: name, label: `${name}.csv` }));
+  const typeItems = useMemo(
+    () => EXPORT_TYPES.map((option) => ({ value: option.value, label: t(option.labelKey) })),
+    [t],
+  );
+  const fileItems = useMemo(
+    () => filesOf(type).map((name) => ({ value: name, label: `${name}.csv` })),
+    [type],
+  );
 
   return (
     <>
@@ -127,7 +148,6 @@ export function DataExportForm() {
           <form
             id={FORM_ID}
             noValidate
-            aria-busy={pending}
             onSubmit={(event) => {
               event.preventDefault();
               void form.handleSubmit();
@@ -139,7 +159,9 @@ export function DataExportForm() {
                   name="type"
                   listeners={{
                     onChange: ({ value }) => {
-                      exporting.reset();
+                      clearOutcome();
+                      if (value === lastType.current) return;
+                      lastType.current = value;
                       form.setFieldValue('files', [...filesOf(value)]);
                     },
                   }}
@@ -157,7 +179,7 @@ export function DataExportForm() {
                 </form.AppField>
               </div>
               <div data-tour={TOUR_ANCHORS.dataTransferData}>
-                <form.AppField name="files" listeners={{ onChange: () => exporting.reset() }}>
+                <form.AppField name="files" listeners={{ onChange: clearOutcome }}>
                   {(field) => (
                     <field.MultiComboboxField
                       label={t('data-export.data')}
@@ -166,6 +188,7 @@ export function DataExportForm() {
                         identifier: 'orderableIdentifier.csv',
                       })}
                       items={fileItems}
+                      placeholder={t('data-export.data-placeholder')}
                       emptyMessage={t('data-export.data-empty')}
                       removeLabel={(name) => t('data-export.remove', { name })}
                       size="lg"
@@ -175,9 +198,19 @@ export function DataExportForm() {
                   )}
                 </form.AppField>
               </div>
-              {errorText && (
-                <div ref={errorRef}>
-                  <ErrorAlert title={t('data-export.error-title')} description={errorText} />
+              {notice && (
+                <div className="scroll-mb-24 outline-none" ref={noticeRef} tabIndex={-1}>
+                  {errorText ? (
+                    <ErrorAlert title={t('data-export.error-title')} description={errorText} />
+                  ) : (
+                    <Alert variant="warning">
+                      <TriangleAlertIcon />
+                      <AlertTitle>{t('data-export.interrupted-title')}</AlertTitle>
+                      <AlertDescription>
+                        {t('data-export.interrupted-description')}
+                      </AlertDescription>
+                    </Alert>
+                  )}
                 </div>
               )}
             </FieldGroup>
@@ -190,21 +223,30 @@ export function DataExportForm() {
         </p>
         <div className="flex shrink-0 gap-2">
           {pending && (
-            <Button type="button" variant="outline" size="lg" onClick={stop}>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => {
+                stop();
+                exportRef.current?.focus();
+              }}
+            >
               {t('data-export.cancel')}
             </Button>
           )}
           <Button
-            data-tour={complete && !pending && online ? TOUR_ANCHORS.dataTransferSubmit : undefined}
+            data-tour={disabled ? undefined : TOUR_ANCHORS.dataTransferSubmit}
+            ref={exportRef}
             type="submit"
             form={FORM_ID}
             size="lg"
             focusableWhenDisabled
-            disabled={pending || !online || !complete}
+            disabled={disabled}
             aria-describedby={hint ? hintId : undefined}
           >
             {pending ? (
-              <Spinner data-icon="inline-start" />
+              <Spinner aria-hidden="true" data-icon="inline-start" role="presentation" />
             ) : (
               <DownloadIcon data-icon="inline-start" />
             )}

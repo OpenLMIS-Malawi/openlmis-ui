@@ -78,6 +78,9 @@ it('ticks every file of the picked type and keeps Export off until both are chos
   expect(chips()).toEqual(['Remove user.csv', 'Remove roleAssignment.csv']);
 
   await user.click(screen.getByRole('button', { name: 'Remove user.csv' }));
+  await pickType(user, 'Users');
+  expect(chips()).toEqual(['Remove roleAssignment.csv']);
+
   await user.click(screen.getByRole('button', { name: 'Remove roleAssignment.csv' }));
   expect(exportButton()).toHaveAttribute('aria-disabled', 'true');
   await user.click(exportButton());
@@ -100,7 +103,7 @@ it('exports the chosen files once and saves the file under the name the server g
     '/exportData',
     { format: 'csv', data: 'facility,supportedProgram' },
   ]);
-  expect(screen.getByRole('button', { name: /Exporting/ })).toHaveAttribute(
+  expect(screen.getByRole('button', { name: 'Exporting' })).toHaveAttribute(
     'aria-disabled',
     'true',
   );
@@ -108,10 +111,8 @@ it('exports the chosen files once and saves the file under the name the server g
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeVisible();
 
   const blob = new Blob(['zip']);
-  finish({ blob, filename: 'OLMIS_configuration_data.zip' });
-  await waitFor(() =>
-    expect(downloadFile).toHaveBeenCalledWith(blob, 'OLMIS_configuration_data.zip'),
-  );
+  finish({ blob, filename: 'configuration-2026.zip' });
+  await waitFor(() => expect(downloadFile).toHaveBeenCalledWith(blob, 'configuration-2026.zip'));
   expect(chips()).toEqual(['Remove facility.csv', 'Remove supportedProgram.csv']);
 });
 
@@ -131,6 +132,8 @@ it('never saves a file after Cancel or after leaving the page', async () => {
   await user.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(signals[0]?.aborted).toBe(true);
   await waitFor(() => expect(exportButton()).toHaveAttribute('aria-disabled', 'false'));
+  expect(exportButton()).toHaveFocus();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
   await user.click(exportButton());
   cleanup();
@@ -155,4 +158,13 @@ it('shows a refused export on the page and clears it when the choice changes', a
   ).toBeVisible();
   await pickType(user, 'Users');
   expect(screen.queryByText('Export Failed')).not.toBeInTheDocument();
+});
+
+it('says a gateway timeout is a slow export, not a lost connection', async () => {
+  vi.mocked(fetchReportFile).mockRejectedValue(httpError(504));
+  const { user } = await renderForm();
+  await pickType(user, 'Products');
+  await user.click(exportButton());
+
+  expect(await screen.findByText('The export took too long. Try fewer files.')).toBeVisible();
 });
