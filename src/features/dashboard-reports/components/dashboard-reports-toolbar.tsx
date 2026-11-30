@@ -8,6 +8,7 @@ import {
   DEFAULT_DASHBOARD_REPORTS_SORT,
 } from '@/features/dashboard-reports/lib/search';
 import { searchSort } from '@/lib/table-search';
+import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 type DashboardReportsToolbarProps = {
   search: DashboardReportsSearch;
@@ -40,6 +41,7 @@ export function DashboardReportsToolbar({
       }}
     >
       <Button
+        data-tour={disabled ? undefined : TOUR_ANCHORS.listCreate}
         disabled={disabled}
         onClick={(event) => onAdd(event.currentTarget)}
         ref={addRef}
