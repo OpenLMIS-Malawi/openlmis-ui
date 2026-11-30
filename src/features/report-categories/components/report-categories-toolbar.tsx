@@ -8,6 +8,7 @@ import {
   type ReportCategoriesSearch,
 } from '@/features/report-categories/lib/search';
 import { searchSort } from '@/lib/table-search';
+import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 type ReportCategoriesToolbarProps = {
   search: ReportCategoriesSearch;
@@ -37,6 +38,7 @@ export function ReportCategoriesToolbar({
       }}
     >
       <Button
+        data-tour={disabled ? undefined : TOUR_ANCHORS.listCreate}
         disabled={disabled}
         onClick={(event) => onAdd(event.currentTarget)}
         ref={addRef}
