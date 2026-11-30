@@ -1411,7 +1411,7 @@
   "onboarding.report-generate.options.title": "Options du rapport",
   "onboarding.reports.categories.content": "Les rapports sont regroupés par catégorie. Vous ne voyez que les rapports que vous pouvez exécuter.",
   "onboarding.reports.categories.title": "Catégories de rapports",
-  "onboarding.reports.open.content": "Ouvrez un rapport pour choisir ses options et le générer. Les tableaux de bord s'ouvrent dans la version précédente du système.",
+  "onboarding.reports.open.content": "Ouvrez un rapport pour choisir ses options et le générer, ou ouvrez un tableau de bord pour le consulter.",
   "onboarding.reports.open.title": "Ouvrir un rapport",
   "onboarding.requisition-detail.actions.content": "Enregistrez vos modifications, soumettez la réquisition ou passez à l'étape suivante ici.",
   "onboarding.requisition-detail.actions.title": "Actions",
