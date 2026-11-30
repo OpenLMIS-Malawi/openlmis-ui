@@ -15,6 +15,7 @@ type DiscardChangesDialogProps = {
   open: boolean;
   title?: string;
   actionLabel?: string;
+  cancelLabel?: string;
   pending?: boolean;
   /** What is about to be lost, e.g. how many changes to whose roles. */
   description: string;
@@ -28,6 +29,7 @@ export function DiscardChangesDialog({
   open,
   title,
   actionLabel,
+  cancelLabel,
   pending = false,
   description,
   signingOut,
@@ -45,7 +47,7 @@ export function DiscardChangesDialog({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={pending}>
-              {t('discard-changes.keep-editing')}
+              {cancelLabel ?? t('discard-changes.keep-editing')}
             </AlertDialogCancel>
             <Button disabled={pending} onClick={onDiscard} variant="destructive">
               {actionLabel ??

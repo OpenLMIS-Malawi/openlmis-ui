@@ -7,6 +7,7 @@ import { ErrorFallback } from '@/components/app-shell/error-fallback';
 import { OfflineNotice } from '@/components/app-shell/offline-notice';
 import { PageVisibility } from '@/components/shared/page-visibility';
 import { useLoginData } from '@/features/auth/store/login-data';
+import { ExportLeaveGuard } from '@/features/data-export/components/export-leave-guard';
 import { TourLauncher } from '@/features/onboarding/components/tour-launcher';
 import {
   SYSTEM_NOTIFICATIONS_STALE_TIME,
@@ -161,6 +162,7 @@ function ProtectedLayout() {
           <Outlet />
         </PageVisibility>
       </div>
+      <ExportLeaveGuard />
     </AppShell>
   );
 }
