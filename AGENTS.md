@@ -280,6 +280,7 @@ edits, which have no prop for TypeScript to detect:
 |---|---|
 | `dialog.tsx` | Keep the app `@/components/shared/page-visibility` dependency, hidden portal state and release after visible close |
 | `sheet.tsx` / `dropdown-menu.tsx` / `popover.tsx` / `select.tsx` | Keep page-visibility gates and close transient overlays when the page hides |
+| `popover.tsx` | Pass the `anchor` and `collisionAvoidance` props to the positioner; keep auto-width content within the available height |
 | `alert-dialog.tsx` | Keep the page-visibility gate and retained close target; DiscardChangesDialog opts out so navigation/logout remain answerable. Preserve destructive media, the `lg` size and header/media/title `group-not-data-[size=sm]` classes so large dialogs retain the default layout |
 | `breadcrumb.tsx` | Keep Breadcrumb `min-w-0`, BreadcrumbList `flex-nowrap whitespace-nowrap`, BreadcrumbPage `truncate`, BreadcrumbSeparator `shrink-0`, BreadcrumbItem `current` prop and no sr-only "More" in BreadcrumbEllipsis |
 | `dropdown-menu.tsx` | Preserve the warning item variant for Back To Legacy |
@@ -287,6 +288,7 @@ edits, which have no prop for TypeScript to detect:
 | `dialog.tsx`, `alert-dialog.tsx`, `sheet.tsx` | Preserve covered-parent shrink, dim and blur styles, reduced-motion support and explicit body portal containers |
 | `checkbox.tsx` | Indeterminate minus in checked colors; dim on Base UI's `data-disabled`; `surface="background"` keeps an opaque box on tinted card rows |
 | `skeleton.tsx` | Keep `inline`, which renders a span so placeholders can sit inside text such as `WorkspaceDescription` |
+| `input-group.tsx` | Preserve `size="sm"` (28px), `size="lg"` (36px) and `InputGroupAddon width="label"` so long filter labels leave room for the date |
 | `input.tsx` | Preserve `controlSize`, `sizing` and the exported `InputSizer` width formula; `text-sm` at every width (also `textarea.tsx`), as `index.html` stops iOS focus zoom |
 | `calendar.tsx` | Pass `CalendarDayButton`'s ref to `Button` for keyboard focus; keep `components` parts module-level and memoize DayButton, so re-renders never remount the calendar mid-click |
 | `select.tsx` | Default `alignItemWithTrigger` to `false`; the list grows to its longest option (at least the trigger and 9rem), wrapping only past the screen |
@@ -294,9 +296,9 @@ edits, which have no prop for TypeScript to detect:
 | `button.tsx` | Keep warning and `warning-ghost` tints on hover with `tone="sidebar"` |
 | `button.tsx` | Preserve `wrap="normal"` for wrapping action labels in cards |
 | `button.tsx` | Preserve `align="between"` for labels with end-aligned values |
-| `alert.tsx` | Preserve `actionLayout="flow"` for wrapping actions below long alert text |
+| `alert.tsx` | Preserve `actionLayout="flow"` for actions below the text and `actionLayout="inline"` for an end-aligned action beside the text in wider workspaces and below it on narrow screens |
 | `badge.tsx` | Preserve `wrap="normal"` for wrapping badge labels |
-| `sonner.tsx` | Use `useResolvedAppearance()` from `src/lib/appearance.ts`; no next-themes |
+| `sonner.tsx` | Use `useResolvedAppearance()` from `src/lib/appearance.ts`; no next-themes. Keep status descriptions in the toast tone and default descriptions muted |
 | `chart.tsx` | Lay out SVG LTR so Arabic labels fit their gutter; localize tooltip numbers |
 | `avatar.tsx` | Overlap `AvatarGroup` with logical `-ms-2`, not `-space-x-2` |
 | `sidebar.tsx` | Keep both menu button variants free of `aria-disabled:pointer-events-none` so connection-dependent entries remain clickable offline |
@@ -311,6 +313,10 @@ edits, which have no prop for TypeScript to detect:
 
 `src/integrations/` owns Axios, TanStack Query/Router and i18next singletons. Dev requests to
 `/api` and `/localeSettings` use the Vite proxy (`localhost:8080` unless configured).
+
+Resolve write and action failure text with `apiErrorText` and omit the alert or toast when it
+returns `null`. Call `reportApiError` at the failure boundary, outside render, and map field
+refusals with `fieldErrorFor`.
 
 ### UI components
 
@@ -403,7 +409,8 @@ App-shell pages compose `src/components/workspace/workspace.tsx`:
   `WorkspaceFooter` accept `width="narrow"` for settings or short stock-program tables,
   `width="form"` (42rem) for one-column forms such as Create Orders,
   `width="large"` (84rem) for tables slightly wider than the default, such as Supervisory
-  Nodes, and `width="wide"` for uncapped tables.
+  Nodes, and `width="wide"` for uncapped tables. `Workspace layout="viewport"` fills the space
+  below the app header; dashboard frames flex within it so recovery actions stay on screen.
 - Stock event pending views use the real icon, description, cached title or title-height placeholder,
   disabled picker/toolbar, empty table or empty card list and sticky footer. Stock program
   skeleton actions reserve the real translated Button size. Wrap program, status and action
@@ -482,9 +489,9 @@ Follow `src/routes/(protected)/_protected.administration.users.tsx` for server-p
   matches, keep fitted visibility and the last rendered column widths until rows return. Their
   quantity inputs fill their cell while reserving a character-unit minimum based only on their
   translated placeholder, with room for at least five digits; extra digits scroll inside the input.
-  Their date column minimum measures all 12 months in the page language. Quantity sizers live
-  once in the column header for every stock event layout; VVM select and date-button sizers only
-  serve measured layouts. Every header also reserves its cells' minimums (Product, the translated
+  The editable date column reserves the deployment format and calendar button. The read-only Expiry
+  column measures all 12 months in the page language. Quantity sizers live once in the column
+  header for every stock event layout; VVM select and editable date sizers serve measured layouts. Every header also reserves its cells' minimums (Product, the translated
   no-lot labels in Lot Code, Expiry months, comments, VVM, Date, Remove) and Receive decides VVM
   from its offered products, so Adds never resize columns. Adjustments keeps full-width inputs, with each quantity input reserving its placeholder
   and at least five digits. At or above 672px, the table scrolls sideways when its column
@@ -549,8 +556,8 @@ Follow `src/routes/(protected)/_protected.administration.users.tsx` for server-p
   `TableCardsSkeleton` (`src/components/display/table-cards.tsx`) over the same TanStack table: the
   `title` column and the `actions` cell form the band; every other visible column is a row labelled
   by `meta.label`. Text cells use `CellText` (`overflow="nowrap"` for scrolling tables, `"clamp"`
-  for two lines), which wraps in full in cards; `TableCards` bolds the band title. It calls each
-  column's `cell` directly, so cells must not call hooks and must return `null` or `''` when empty
+  for two lines, `"wrap"` for full text wrapping between words), which wraps in full in cards;
+  `TableCards` bolds the band title. It calls each column's `cell` directly, so cells must not call hooks and must return `null` or `''` when empty
   to show `EMPTY_VALUE`. Return `false` only to omit a disabled, row-specific detail in cards.
   Sortable card lists pass `sort` to `DataTableViewOptions` from `searchSort`
   (`src/lib/table-search.ts`); lists without a View menu show it only as cards. Sorting adds
@@ -599,6 +606,8 @@ Follow `src/routes/(protected)/_protected.administration.users.tsx` for server-p
   and Code goes inside. Selects, comboboxes, dates, switches and secondary text such as Lot Code
   go inside too. No search means the button stands alone; no other filters means no button.
   Physical Inventory puts Keywords inside Filters because its progress bar leads the toolbar.
+  Requisition Full Supply leads with a visible Show Skipped Items checkbox, as legacy, then Filters
+  holding the product search, then one Skip Lines menu (All, This Page, None).
   Fulfill Orders keeps its Recently Ordered / Oldest Orders sort select beside Filters as an
   approved shortcut for Date Created sorting. Wrap toolbars in `DataTableToolbar` (`align="end"` for unit/View rows).
 - Page-level controls (header actions, toolbars, pickers and Add buttons above child tables)
@@ -608,14 +617,15 @@ Follow `src/routes/(protected)/_protected.administration.users.tsx` for server-p
 - `DataTableFilters` badges the count of its own active filters and offers Clear Filters for
   them only, as a `destructive` Button. Fields apply live, without an Apply button. Pending
   toolbars render it disabled. Text typed in a Filters popover field still waiting to apply is
-  applied when the popover closes; page-level search drops unsent typing on navigation.
+  applied when the popover closes; Clear Filters discards it. Page-level search drops unsent typing
+  on navigation.
 - Short fixed lists use `DataTableSelectFilter`, with `allLabel` when legacy offers All.
   Long lists use searchable `DataTableComboboxFilter`; optional `description` follows labels
   in muted text.
 - Server-search filters pass `onSearch` and display `options` as given. Fetch only on first
   opening; retain the picked option, using its own lookup for linked selections. `status`
   announces listed/matching counts and that typing finds more. Products on Lots is the example.
-- Date filters use `DatePicker`; pair `earliest`/`latest` for from/to bounds.
+- Date filters use `DateFilter`; pair `earliest`/`latest` for from/to bounds.
 - Cover rows, loading skeleton, empty and error with retry. Distinguish no records from
   no filter matches; the latter has Clear Filters.
 
@@ -735,7 +745,9 @@ prompt from inheriting a covered ancestor portal's `aria-hidden`. Preserve calle
   `preload: false` to prevent hover-cache reuse.
 - Dialogs fetch fresh on each opening: add a per-opening number from `useOpening()`
   (`src/hooks/use-opening.ts`) to the detail key, and do not prefetch it in the loader.
-  Programs and Facility Types do this; Roles and Users retain one cached detail.
+  Programs and Facility Types do this; Roles and Users retain one cached detail. Dialogs that
+  stay mounted across openings pass the target, `useOpening(target)`, so a reopen during the
+  close animation still reads fresh, as Report Categories does.
 - Whole-record tabbed editors, such as Product Edit, use `fetchQuery` with `staleTime: 0`
   on loader `cause: 'enter'`, cached data on `stay` (tab switches), and `preload: false`.
   Each save rereads the record and applies only its own change (`saveProductChange`).
@@ -762,7 +774,7 @@ Compose dialogs from `src/components/form-dialog/`: `FormDialog`, `FormDialogFor
 | `ComboboxField` | Searchable choices; item `description` appears muted after label; `loading` puts a spinner inside the input in place of its chevron |
 | `ImageField` | `undefined` keeps saved image, `null` removes it, `File` replaces it; validate `onChange` immediately |
 | `FileField` | `File` selects a file; `undefined` clears it and its errors; pass translated `emptyLabel`, `removeLabel`, `accept` and optional external `describedBy`; the entire paperclip/filename row opens the file chooser, and the selected-file card takes a caller-localized `fileSize` and a destructive clear control; required validation stays in the schema |
-| `DateField` | Page-language calendar; draft is `yyyy-MM-dd` or empty; optional dates get `clearLabel` |
+| `DateField` | Deployment-format text with a page-language calendar; draft is `yyyy-MM-dd`, empty or invalid text; optional dates get `clearLabel` |
 | `RadioGroupField` | `variant="tile"` for option grids, `variant="segmented"` for 2-3 short options, `columns="row"` for cards side by side when room permits |
 
 - `TextField`/`NumberField`, `TextareaField` and `SelectField` accept `errorDescriptionId`
@@ -784,11 +796,25 @@ Compose dialogs from `src/components/form-dialog/`: `FormDialog`, `FormDialogFor
 - Decimals accept a dot or the language's comma. Reject comma before exactly three digits
   as ambiguous with thousands separators; `toNumberText` uses a dot for those values.
   Set `maxDecimals` to cap precision.
-- Dates use `earliest`/`latest` calendar bounds and schema validation too. Lazy-load the
-  calendar and language (`loadDateLocale` through `FormMessagesProvider`) on mount; retry
-  failed loads when opened. `DateField size="lg"` uses a 36px control. Required dates announce the provider's `requiredLabel` with
-  their name. Outside forms use `DatePicker`, which `DateField` wraps; display dates with
-  localized `formatDateValue` (`src/components/form/date-value.ts`).
+- Dates use `earliest`/`latest` calendar bounds and schema validation with `dateValue` or
+  `parseEditableDate`. Input uses the deployment's numeric format from `/localeSettings` through
+  `FormMessagesProvider`, with `dd/MM/yyyy` as fallback. Only date controls and their layout and filter
+  helpers subscribe to the settings query. Keep the active format and spelling through edits, and
+  display valid values in the deployment format after blur. Typing at the end advances through the
+  format with `advanceDateText`: full parts add the next separator and impossible lead digits pad
+  (day 4-9, month 2-9); paste and middle edits stay as typed. Typed and picked days share
+  the calendar's 1900 to current year plus 100 range.
+- Lazy-load the calendar and language (`loadDateLocale` through `FormMessagesProvider`) on mount
+  and retry failed loads on open. Pointer and Tab focus open the calendar and keep typing in the
+  textbox. Programmatic focus leaves it closed. The named calendar button sits at the logical
+  start after any filter label and opens the calendar with focus in the textbox. Tab skips the
+  calendar button. ArrowDown from the textbox enters the calendar, and Tab continues to the next
+  field. Clear sits at the logical end and remains reachable by reverse Tab. Inline dates use 28px
+  and `size="lg"` uses 36px.
+  Required dates announce the provider's `requiredLabel` with their name. Outside forms use
+  `DatePicker`. Toolbar and popover date filters use `DateFilter` from `components/pickers` to commit
+  valid edits on Enter, leaving the control or closing Filters. Use localized `formatDateValue`
+  (`src/components/form/date-value.ts`) for read-only dates.
 - Timestamps use `formatTimestamp` with `useDeploymentTimeZone()` (`src/hooks/`). It suspends
   on reference-data's `deploymentTimeZoneOptions`, reading public `/localeSettings` and
   retaining it on failure, so both UIs use deployment time rather than the viewer's clock.
@@ -810,10 +836,10 @@ Compose dialogs from `src/components/form-dialog/`: `FormDialog`, `FormDialogFor
 Both form folders follow registry boundaries: stock shadcn primitives, `@/lib/utils`,
 `@tanstack/react-form`, `lucide-react` and sibling files only; no app hooks, other lib modules,
 features or i18next. Allowed variants: `DialogContent size/height/layout`, `DialogHeader spacing`,
-`DialogTitle size`, `Input controlSize/sizing`, `InputSizer`, `Field spacing/surface`,
+`DialogTitle size`, `Input controlSize/sizing`, `InputSizer`, `InputGroup size`, `InputGroupAddon width`, `Field spacing/surface`,
 `FieldLabel weight`, `Textarea size`, `ComboboxInput width/clearLabel/size`,
 `ComboboxChip removeLabel`, `ComboboxChips size`, `RadioGroup columns/size`, `SelectTrigger width/wrap/size="lg"`,
-`Button align/width/variant="warning"`, `PopoverContent width/padding`. Each `lg` size is a plain
+`Button align/width/variant="warning"`, `PopoverContent anchor/collisionAvoidance/width/padding`. `InputGroup size="sm"` becomes `h-7`. Each `lg` size is a plain
 `h-9` className in the registry.
 `ComboboxVirtualList` and `useComboboxFilter` are accepted UI exports for virtualized fields;
 keep their filtering and virtualization dependencies behind `ui/combobox.tsx`.
@@ -883,13 +909,16 @@ home facility, user programs, all facilities and page grants, following legacy:
 - User-changing saves call `invalidateUserQueries(queryClient, userId)`
   (`src/lib/user-queries.ts`). Per-user caches hold only the signed-in user's data; rights,
   Profile and Home refresh only when saving that user.
-- Before loading protected pages, await `requireRight(queryClient, RIGHTS.x)` or
-  `requirePermissions` for grants (`src/features/auth/lib/access.ts`), alongside required data.
-  Missing rights throw `ForbiddenError`. Add matching `NAV_RIGHTS` entries in
-  `src/lib/nav-rights.ts` for sidebar, palette and breadcrumb filtering.
-  Route composition registers feature-owned navigation rights.
-- For legacy's either-right pages, pass both rights to `requireRight` and `NAV_RIGHTS`.
-  Gate individual actions with the resolved rights set, including directly linked dialogs.
+- Declare opening rights in the route's `staticData.rights` and await
+  `requireRouteRights(queryClient, route)` before rendering. It reads the nearest declaration,
+  including from a parent layout. A missing declaration fails closed. A user who lacks every listed
+  right gets `ForbiddenError`.
+- Shared guard helpers take `route`. List new helpers in the static check in `src/integrations/route-rights.test.ts`.
+- Home and Profile are open after sign-in. Requisitions View and Offline Events declare rights
+  for links and keep their custom access checks. Settings checks its feature flag before rights.
+- The sidebar, palette, breadcrumb and account links and Home's Add User shortcut read opening
+  rights from the router. Gate individual actions with the resolved rights set, including
+  directly linked dialogs.
 - Record-and-grant pages (Stock Card, stock events) use `useReloadForUser`
   (`src/hooks/use-reload-for-user.ts`) after identity changes.
 
@@ -1099,7 +1128,8 @@ Keep business data in Dexie, server cache in Query and app assets in the service
 - Foreground bundle reads retain ordinary renewal behavior; only background downloads fail fast.
   Accepted events request scoped refreshes. Preserve trigger priority and visible retry feedback.
 - Keep business payloads, access snapshots, drafts and queues out of localStorage. The deployment
-  time zone and per-database download schedule are intentional localStorage metadata.
+  time zone, deployment date format and per-database download schedule are intentional localStorage
+  metadata.
 
 ### Data, session and identity
 
