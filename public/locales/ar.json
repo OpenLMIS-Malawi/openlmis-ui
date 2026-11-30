@@ -1414,7 +1414,7 @@
   "onboarding.report-generate.options.title": "خيارات التقرير",
   "onboarding.reports.categories.content": "التقارير مجمّعة حسب الفئة. ترى فقط التقارير التي يمكنك تشغيلها.",
   "onboarding.reports.categories.title": "فئات التقارير",
-  "onboarding.reports.open.content": "افتح تقريرًا لاختيار خياراته وتوليده. تُفتح لوحات المعلومات في الإصدار السابق من النظام.",
+  "onboarding.reports.open.content": "افتح تقريرًا لاختيار خياراته وتوليده، أو افتح لوحة معلومات لعرضها.",
   "onboarding.reports.open.title": "فتح تقرير",
   "onboarding.requisition-detail.actions.content": "احفظ تغييراتك أو أرسل الطلب أو اتخذ خطوته التالية من هنا.",
   "onboarding.requisition-detail.actions.title": "الإجراءات",
