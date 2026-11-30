@@ -10,6 +10,7 @@ import { FacilityTypesFields } from '@/features/requisition-templates/components
 import type { TemplateEditorForm } from '@/features/requisition-templates/components/template-editor';
 import { eligibleForTemplate } from '@/features/requisition-templates/lib/eligible-facility-types';
 import type { RequisitionTemplate } from '@/features/requisition-templates/lib/types';
+import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 type Props = { form: TemplateEditorForm; saved: RequisitionTemplate };
 type SettingsTabProps = Props & {
@@ -28,7 +29,7 @@ export function SettingsTab({
 }: SettingsTabProps) {
   const { t } = useTranslation();
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl" data-tour={TOUR_ANCHORS.editorTabFields}>
       <FieldGroup>
         {programError && (
           <div>

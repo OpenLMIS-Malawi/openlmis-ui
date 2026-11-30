@@ -30,6 +30,7 @@ import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { apiErrorText, fieldErrorFor } from '@/lib/api-error';
 import { queryKeys } from '@/lib/key-factory';
 import { reportApiError } from '@/lib/report-error';
+import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 const FORM_ID = 'product-general-form';
 
@@ -98,6 +99,7 @@ export function ProductGeneralForm({ product, readOnly, onDone }: ProductGeneral
     <>
       <form
         className="max-w-xl"
+        data-tour={TOUR_ANCHORS.editorTabFields}
         id={FORM_ID}
         noValidate
         onSubmit={(event) => {
@@ -131,6 +133,7 @@ export function ProductGeneralForm({ product, readOnly, onDone }: ProductGeneral
         </Button>
         {!readOnly && (
           <Button
+            data-tour={TOUR_ANCHORS.editorActions}
             disabled={!changed || save.isPending}
             focusableWhenDisabled={save.isPending}
             form={FORM_ID}
