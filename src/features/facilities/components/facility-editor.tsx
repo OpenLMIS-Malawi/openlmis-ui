@@ -20,7 +20,6 @@ import {
   FieldSkeleton,
   LookupBoundary,
   SwitchRowSkeleton,
-  serverMessage,
 } from '@/components/display/dialog-parts';
 import { DiscardChangesDialog } from '@/components/display/discard-changes-dialog';
 import { useAppForm } from '@/components/form/form';
@@ -69,10 +68,10 @@ import {
 import {
   addProgramSchema,
   availablePrograms,
+  FACILITY_FIELD_ERRORS,
   type FacilityFormValues,
   type FacilityTab,
   facilityFormSchema,
-  isDuplicateCode,
   isManagedExternally,
   tabWithFirstError,
   toProgramRow,
@@ -89,6 +88,8 @@ import { toZoneOption } from '@/features/reference-data/lib/zone-filter';
 import { useCardLayout } from '@/hooks/use-card-view';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
+import { apiErrorText, fieldErrorFor } from '@/lib/api-error';
+import { reportApiError } from '@/lib/report-error';
 import { revealField } from '@/lib/reveal-field';
 
 export const FACILITY_EDITOR_LOOKUPS = {
@@ -185,7 +186,8 @@ export function FacilityEditor({
       onSaved(facility);
     },
     onError: (error, values) => {
-      if (!isDuplicateCode(error)) return;
+      reportApiError(error);
+      if (!fieldErrorFor(error, FACILITY_FIELD_ERRORS)) return;
       setRefused((codes) => [...codes, values.code]);
       onTabChange('information');
     },
@@ -238,9 +240,11 @@ export function FacilityEditor({
                 <AlertDescription>{t('facilities.form.managed-externally')}</AlertDescription>
               </Alert>
             )}
-            {mutation.isError && !isDuplicateCode(mutation.error) && (
+            {mutation.isError && !fieldErrorFor(mutation.error, FACILITY_FIELD_ERRORS) && (
               <ErrorAlert
-                description={serverMessage(mutation.error) ?? t('facilities.form.save-error')}
+                description={apiErrorText(mutation.error, 'error.description', t, {
+                  write: true,
+                })}
                 title={t('facilities.form.save-error-title')}
               />
             )}
@@ -347,7 +351,6 @@ function InformationFields({ form, locked, saved }: InformationFieldsProps) {
               clearLabel={t('facilities.form.clear-go-live-date')}
               description={t('facilities.form.go-live-date-description')}
               label={t('facilities.form.go-live-date')}
-              placeholder={t('facilities.form.pick-date')}
               required={Boolean(saved)}
             />
           )}
@@ -495,7 +498,6 @@ function ProgramsFields({ form, cards }: { form: FacilityForm; cards: boolean })
             <field.DateField
               label={named(t('facilities.form.start-date'))}
               layout="inline"
-              placeholder={t('facilities.form.pick-date')}
               required={!row.saved}
             />
           )}
@@ -745,7 +747,6 @@ function AddProgramForm({ rows, onAdd }: Pick<AddProgramDialogProps, 'rows' | 'o
               <field.DateField
                 description={t('facilities.form.start-date-description')}
                 label={t('facilities.form.start-date')}
-                placeholder={t('facilities.form.pick-date')}
                 required
               />
             )}

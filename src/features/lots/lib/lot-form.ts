@@ -1,7 +1,7 @@
-import { isAxiosError } from 'axios';
 import type { ParseKeys } from 'i18next';
 import { z } from 'zod';
 import type { Lot } from '@/features/lots/lib/types';
+import { dateValue } from '@/lib/date-value';
 import { lotCodeSchema } from '@/lib/lot-code';
 
 const errorKey = (key: ParseKeys) => key;
@@ -14,8 +14,8 @@ export function lotFormSchema(refusedCodes: readonly string[]) {
       tooLong: 'lots.form.code-too-long',
       invalid: 'lots.form.code-invalid',
     }).refine((code) => !refused.has(code.toLowerCase()), errorKey('lots.form.code-taken')),
-    expirationDate: z.string(),
-    manufactureDate: z.string(),
+    expirationDate: dateValue({ optional: true }),
+    manufactureDate: dateValue({ optional: true }),
   });
 }
 
@@ -38,9 +38,6 @@ export function toLotBody(values: LotFormValues, saved: Lot): Lot {
   };
 }
 
-export function isDuplicateLotCode(error: unknown) {
-  return (
-    isAxiosError<{ messageKey?: string }>(error) &&
-    error.response?.data?.messageKey === 'referenceData.error.lot.lotCode.mustBeUnique'
-  );
-}
+export const LOT_FIELD_ERRORS = {
+  'referenceData.error.lot.lotCode.mustBeUnique': { field: 'lotCode', key: 'lots.form.code-taken' },
+} as const;

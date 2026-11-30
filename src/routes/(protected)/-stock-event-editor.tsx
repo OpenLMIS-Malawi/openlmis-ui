@@ -20,7 +20,7 @@ import {
   WorkspaceTitle,
 } from '@/components/workspace/workspace';
 import { permissionsOptions } from '@/features/auth/api/queries';
-import { ForbiddenError, requirePermissions } from '@/features/auth/lib/access';
+import { ForbiddenError, requireRouteRights } from '@/features/auth/lib/access';
 import { RIGHTS } from '@/features/auth/lib/rights';
 import { useLoginData } from '@/features/auth/store/login-data';
 import {
@@ -65,15 +65,18 @@ import { usePrintReport } from '@/hooks/use-print-report';
 import { useQuantityUnit } from '@/hooks/use-quantity-unit';
 import { useSearchNavigation } from '@/hooks/use-search-navigation';
 import { type NamedRecord, recordLabel } from '@/lib/facility-program-selection';
+import { NoHomeFacilityError } from '@/lib/no-home-facility-error';
 import { isOnline, useOnline } from '@/lib/online';
 import { openReport } from '@/lib/open-report';
 import { hasProgramGrant } from '@/lib/permissions';
+import type { RouteWithRights } from '@/lib/route-rights';
 
 export const reloadOnEntry = ({ cause }: { cause: 'preload' | 'enter' | 'stay' }) =>
   cause !== 'stay';
 
 export async function loadStockEventEditor(
   queryClient: QueryClient,
+  route: RouteWithRights,
   programId: string,
   kind: ConfiguredEventKind,
 ) {
@@ -83,11 +86,12 @@ export async function loadStockEventEditor(
     throw new ForbiddenError(right);
   }
   const [permissions, user] = await Promise.all([
-    requirePermissions(queryClient, right),
+    requireRouteRights(queryClient, route),
     queryClient.fetchQuery(userRecordOptions(userId)),
   ]);
   const homeId = user.homeFacilityId;
-  if (!homeId || !hasProgramGrant(permissions, right, homeId, programId)) {
+  if (!homeId) throw new NoHomeFacilityError({ back: EVENT_KINDS[kind].listRoute });
+  if (!hasProgramGrant(permissions, right, homeId, programId)) {
     throw new ForbiddenError(right);
   }
   const homeFacility = await queryClient.fetchQuery(homeFacilityOptions(homeId));
