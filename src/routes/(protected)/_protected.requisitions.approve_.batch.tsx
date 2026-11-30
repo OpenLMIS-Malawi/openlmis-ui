@@ -103,6 +103,7 @@ import { revealField } from '@/lib/reveal-field';
 import { RIGHTS } from '@/lib/rights';
 import { isSecureOrigin } from '@/lib/secure-context';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
+import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 import { uploadAccessEpoch } from '@/lib/upload-access';
 import {
   currentApprovalNodes,
@@ -945,9 +946,14 @@ function BatchPage() {
                 result={copyResult}
                 failure={copyFailure}
               />
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <RequisitionCopyBadge />
-                <BatchDraftStatus drafts={drafts} />
+              <div className="flex justify-end">
+                <div
+                  className="flex flex-wrap items-center justify-end gap-2"
+                  data-tour={TOUR_ANCHORS.batchStatus}
+                >
+                  <RequisitionCopyBadge />
+                  <BatchDraftStatus drafts={drafts} />
+                </div>
               </div>
               {[...refused].map(([id, reason]) => (
                 <Alert key={id} variant="warning">
@@ -1037,7 +1043,7 @@ function BatchPage() {
         <Button size="lg" variant="outline" disabled={pending} onClick={() => void returnToList()}>
           {t('dialog.cancel')}
         </Button>
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2" data-tour={TOUR_ANCHORS.batchActions}>
           {!online && (
             <p role="note" className="basis-full text-end text-muted-foreground text-sm">
               {t('offline.action-description')}

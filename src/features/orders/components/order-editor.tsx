@@ -58,6 +58,7 @@ import type { QuantityUnit } from '@/lib/quantity';
 import { randomId } from '@/lib/random-id';
 import { reportApiError } from '@/lib/report-error';
 import { revealField } from '@/lib/reveal-field';
+import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 function useOrderForm(initial: Record<string, DraftLine[]>) {
   return useAppForm({ defaultValues: { orders: initial } });
@@ -311,7 +312,9 @@ export function OrderEditor({
                           errorComponent={HeaderError}
                           pendingFallback={<OrderHeaderSkeleton />}
                         >
-                          <OrderHeader order={current} />
+                          <div data-tour={TOUR_ANCHORS.orderSummary}>
+                            <OrderHeader order={current} />
+                          </div>
                         </QueryBoundary>
                         <OrderFields
                           key={active.id}
@@ -337,7 +340,10 @@ export function OrderEditor({
             {t('orders.edit.cancel')}
           </Button>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <div
+          className="flex flex-wrap justify-end gap-2"
+          data-tour={editable.length ? TOUR_ANCHORS.orderActions : undefined}
+        >
           <Button
             size="lg"
             variant="destructive"
@@ -551,7 +557,7 @@ function OrderFields({
           onAdd={onAdd}
         />
         {canSwitch && (
-          <div className="ms-auto flex-1 @2xl/main:flex-none">
+          <div className="ms-auto flex-1 @2xl/main:flex-none" data-tour={TOUR_ANCHORS.orderUnit}>
             <QuantityUnitToggle unit={unit} onUnitChange={setUnit} />
           </div>
         )}
