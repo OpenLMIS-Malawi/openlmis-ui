@@ -30,7 +30,11 @@ const isPageLoading = () =>
     (element) => !element.closest('header'),
   );
 
-const shownAnchor = (anchor: TourAnchor) => isShown(document.querySelector(anchorSelector(anchor)));
+/** Shown and loaded: a skeleton's anchor never plays, even once the load wait runs out. */
+const shownAnchor = (anchor: TourAnchor) => {
+  const element = document.querySelector(anchorSelector(anchor));
+  return isShown(element) && !element?.closest('[aria-busy="true"]');
+};
 
 /** None while the page is loading, unless `anyway` because the load wait ran out. */
 const presentSteps = (tour: Tour, anyway = false) =>
@@ -71,8 +75,8 @@ async function selectTab(anchor: TourAnchor, follow: () => void) {
 }
 
 /** The header cell of the column with this label inside the part, when the part is a table. */
-const columnHeader = (anchor: TourAnchor, label: string) =>
-  Array.from(document.querySelectorAll<HTMLElement>(`${anchorSelector(anchor)} th`)).find(
+const columnHeader = (scope: Element | null, label: string) =>
+  Array.from(scope?.querySelectorAll<HTMLElement>('th') ?? []).find(
     (cell) =>
       (cell.textContent?.trim() === label ||
         Array.from(cell.querySelectorAll('[title]')).some(
@@ -187,18 +191,31 @@ function TourPlayer({
           : anchorSelector(step.anchor);
         // In a table, a column step sits beside and highlights that column's header.
         const column = step.column && t(step.column);
-        const inColumn = (fallback: string) =>
-          column
-            ? () =>
-                columnHeader(step.spotlight ?? step.anchor, column) ??
-                document.querySelector<HTMLElement>(fallback)
-            : fallback;
+        // The spotlit part holding the target, so a page with several lists keeps them together.
+        const holder = () => {
+          const outer = anchorSelector(step.spotlight ?? step.anchor);
+          return (
+            document.querySelector(target)?.closest<HTMLElement>(outer) ??
+            document.querySelector<HTMLElement>(outer)
+          );
+        };
+        const targetElement = () => document.querySelector<HTMLElement>(target);
+        const inColumn = column
+          ? (fallback: () => HTMLElement | null) => () =>
+              columnHeader(holder(), column) ?? fallback()
+          : undefined;
+        const columnTarget = inColumn?.(targetElement);
+        // A wide table scrolls sideways; bring the header into view so the tooltip can reach it.
+        const reveal = async () => {
+          columnTarget?.()?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          await nextFrame();
+        };
         return {
-          target: inColumn(target),
+          target: columnTarget ?? target,
           // Joyride would scroll to the spotlight, hiding a target above it under the header.
           ...(step.spotlight && {
-            spotlightTarget: inColumn(anchorSelector(step.spotlight)),
-            scrollTarget: inColumn(target),
+            spotlightTarget: inColumn?.(holder) ?? anchorSelector(step.spotlight),
+            scrollTarget: columnTarget ?? target,
           }),
           title: t(step.title),
           content: step.legend ? (
@@ -219,8 +236,11 @@ function TourPlayer({
               if (!openSections.has(step.anchor)) setSectionOpen(step.anchor, false);
             },
           }),
-          ...(step.select && {
-            before: () => selectTab(step.select as TourAnchor, () => followRef.current()),
+          ...((step.select || columnTarget) && {
+            before: async () => {
+              if (step.select) await selectTab(step.select, () => followRef.current());
+              await reveal();
+            },
           }),
         };
       }),
