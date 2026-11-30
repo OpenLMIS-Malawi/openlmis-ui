@@ -4,11 +4,12 @@ import { EVENTS, PORTAL_ELEMENT_ID, type Step, useJoyride } from 'react-joyride'
 import { useDirection } from '@/components/ui/direction';
 import { TourLegend } from '@/features/onboarding/components/tour-legend';
 import { TourTooltip } from '@/features/onboarding/components/tour-tooltip';
+import { clearSpotlight, fitHeight } from '@/features/onboarding/lib/fit';
 import { toJoyridePlacement } from '@/features/onboarding/lib/placement';
 import type { Tour, TourStep } from '@/features/onboarding/lib/types';
 import { useResolvedAppearance } from '@/lib/appearance';
 import { hasOpenDialog } from '@/lib/has-open-dialog';
-import type { TourAnchor } from '@/lib/tour-anchors';
+import { TOUR_ANCHORS, type TourAnchor } from '@/lib/tour-anchors';
 
 const SPOTLIGHT_PADDING = 8;
 /** How long a loaded page may lack every anchor, and how long a loading page may take. */
@@ -30,10 +31,13 @@ const isPageLoading = () =>
     (element) => !element.closest('header'),
   );
 
+/** Loading parts; Show Guide is busy only while it prepares the tour that explains it. */
+const BUSY = `[aria-busy="true"]:not(${anchorSelector(TOUR_ANCHORS.shellGuide)})`;
+
 /** First shown, loaded match: hidden tab panels and skeletons never play, even after the wait. */
 const liveElement = (selector: string) =>
   Array.from(document.querySelectorAll<HTMLElement>(selector)).find(
-    (element) => isShown(element) && !element.closest('[aria-busy="true"]'),
+    (element) => isShown(element) && !element.closest(BUSY),
   ) ?? null;
 
 const shownAnchor = (anchor: TourAnchor) => !!liveElement(anchorSelector(anchor));
@@ -198,13 +202,19 @@ function TourPlayer({
           const outer = anchorSelector(step.spotlight ?? step.anchor);
           return targetElement()?.closest<HTMLElement>(outer) ?? liveElement(outer);
         };
+        // Cards have no header row; there the step lights the target's band instead.
+        const band = () =>
+          targetElement()?.closest<HTMLElement>(anchorSelector(TOUR_ANCHORS.cardBand)) ?? null;
         const inColumn = column
           ? (fallback: () => HTMLElement | null) => () =>
               columnHeader(holder(), column) ?? fallback()
           : undefined;
         const columnTarget = inColumn?.(targetElement);
+        const spotlightTarget = inColumn?.(() => band() ?? holder()) ?? holder;
+        const centered = step.placement === 'center';
         // A wide table scrolls sideways; bring the target into view so the tooltip can reach it.
         const reveal = async () => {
+          if (centered) return;
           (columnTarget ?? targetElement)()?.scrollIntoView({
             block: 'nearest',
             inline: 'nearest',
@@ -215,9 +225,14 @@ function TourPlayer({
           target: columnTarget ?? targetElement,
           // Joyride would scroll to the spotlight, hiding a target above it under the header.
           ...(step.spotlight && {
-            spotlightTarget: inColumn?.(holder) ?? holder,
+            spotlightTarget,
             scrollTarget: columnTarget ?? targetElement,
           }),
+          // A centred step explains the whole page from where the user is.
+          skipScroll: centered,
+          floatingOptions: {
+            middleware: step.spotlight ? [fitHeight, clearSpotlight(spotlightTarget)] : [fitHeight],
+          },
           title: t(step.title),
           content: step.legend ? (
             <>

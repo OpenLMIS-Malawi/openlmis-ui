@@ -55,9 +55,10 @@ export function TourTooltip({
   };
 
   return (
-    <div className="w-80">
+    <div className="flex max-h-(--tour-max-height) w-80 flex-col">
       <Card
         {...tooltipProps}
+        height="fill"
         onKeyDown={trapTab}
         aria-labelledby={titleId}
         aria-describedby={`${progressId} ${contentId}`}
@@ -78,7 +79,9 @@ export function TourTooltip({
             </Button>
           </CardAction>
         </CardHeader>
-        <CardContent id={contentId}>{step.content}</CardContent>
+        <CardContent id={contentId} scroll>
+          {step.content}
+        </CardContent>
         <CardFooter>
           <div className="flex w-full flex-wrap items-center gap-2">
             {!isLastStep && (

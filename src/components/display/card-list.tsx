@@ -117,7 +117,10 @@ export function CardDragPreview({ children }: { children: ReactNode }) {
 
 export function CardBand({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-10 items-center justify-between gap-4 bg-muted/50 px-4 py-1.5 font-semibold text-sm">
+    <div
+      className="flex min-h-10 items-center justify-between gap-4 bg-muted/50 px-4 py-1.5 font-semibold text-sm"
+      data-tour={TOUR_ANCHORS.cardBand}
+    >
       {children}
     </div>
   );
@@ -140,6 +143,7 @@ export function CardSelectBand({
   const band = (
     <label
       htmlFor={htmlFor}
+      data-tour={action ? undefined : TOUR_ANCHORS.cardBand}
       className={cn(
         'flex min-h-10 items-center gap-3 px-4 py-1.5 font-semibold text-sm',
         action ? 'min-w-0 flex-1' : ['transition-colors', tint],
@@ -151,7 +155,10 @@ export function CardSelectBand({
   );
   if (!action) return band;
   return (
-    <div className={cn('flex items-center pe-4 transition-colors', tint)}>
+    <div
+      className={cn('flex items-center pe-4 transition-colors', tint)}
+      data-tour={TOUR_ANCHORS.cardBand}
+    >
       {band}
       <div className="shrink-0">{action}</div>
     </div>
