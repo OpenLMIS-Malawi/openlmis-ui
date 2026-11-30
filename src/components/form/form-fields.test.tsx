@@ -1,5 +1,5 @@
 import { revalidateLogic } from '@tanstack/react-form';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createInstance } from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
@@ -9,6 +9,7 @@ import { useAppForm } from '@/components/form/form';
 import { DatePicker } from '@/components/form/form-fields';
 import { FormMessagesProvider } from '@/components/form/form-messages';
 import { TranslatedFormMessages } from '@/components/i18n/translated-form-messages';
+import { dateValue } from '@/lib/date-value';
 
 afterEach(() => vi.useRealTimers());
 
@@ -430,6 +431,70 @@ it.each(['row', 'inline'] as const)(
   },
 );
 
+function TooltipSelectForm() {
+  const form = useAppForm({ defaultValues: { reason: 'r1' } });
+  return (
+    <form.AppField name="reason" validators={{ onMount: () => 'Reason not allowed' }}>
+      {(field) => (
+        <field.SelectField
+          hideErrors
+          items={[
+            { value: 'r1', label: 'Damage' },
+            { value: 'r2', label: 'Expired' },
+            { value: 'r3', label: 'Lost' },
+          ]}
+          label="Reason"
+          layout="inline"
+        />
+      )}
+    </form.AppField>
+  );
+}
+
+const openTooltip = () => document.querySelector('[role="tooltip"][data-open]');
+
+it('keeps the error tooltip closed while the field list is open', async () => {
+  const user = userEvent.setup();
+  render(<TooltipSelectForm />);
+  await user.click(screen.getByRole('combobox', { name: 'Reason' }));
+  const options = await screen.findAllByRole('option');
+  await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+
+  for (const option of options) {
+    await user.hover(option);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  }
+  await user.keyboard('{Escape}');
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Reason not allowed');
+});
+
+function TooltipDateForm() {
+  const form = useAppForm({ defaultValues: { received: '2026-10-01' } });
+  return (
+    <>
+      <button type="button">Before</button>
+      <form.AppField name="received" validators={{ onMount: () => 'Date not allowed' }}>
+        {(field) => <field.DateField hideErrors label="Received" layout="inline" />}
+      </form.AppField>
+    </>
+  );
+}
+
+it('hides the error tooltip while the date calendar is open', async () => {
+  const user = userEvent.setup();
+  render(<TooltipDateForm />);
+  await user.click(screen.getByRole('button', { name: 'Before' }));
+  await user.tab();
+  expect(await screen.findByRole('grid')).toBeInTheDocument();
+  await waitFor(() => expect(openTooltip()).toBeNull());
+  expect(screen.getByRole('textbox', { name: /Received/ })).toHaveAccessibleDescription(
+    'Date not allowed',
+  );
+
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(openTooltip()).toHaveTextContent('Date not allowed'));
+});
+
 describe('field layouts', () => {
   it('reads a row badge out with its field', () => {
     render(<LayoutForm />);
@@ -534,7 +599,7 @@ describe('a multi combobox', () => {
 const dateSchema = z.object({
   opened: z.string(),
   kept: z.string(),
-  started: z.string().min(1, 'started.required'),
+  started: dateValue({ optional: true }).pipe(z.string().min(1, 'started.required')),
 });
 
 function DateForm({ onSubmit }: { onSubmit: (value: z.infer<typeof dateSchema>) => void }) {
@@ -553,17 +618,16 @@ function DateForm({ onSubmit }: { onSubmit: (value: z.infer<typeof dateSchema>) 
       }}
     >
       <form.AppField name="opened">
-        {(field) => (
-          <field.DateField clearLabel="Clear Opened" label="Opened" placeholder="Pick A Date" />
-        )}
+        {(field) => <field.DateField clearLabel="Clear Opened" label="Opened" />}
       </form.AppField>
-      <form.AppField name="kept">
-        {(field) => <field.DateField label="Kept" placeholder="Pick A Date" />}
-      </form.AppField>
+      <form.AppField name="kept">{(field) => <field.DateField label="Kept" />}</form.AppField>
       <form.AppField name="started">
-        {(field) => <field.DateField label="Started" placeholder="Pick A Date" required />}
+        {(field) => <field.DateField label="Started" required />}
       </form.AppField>
       <button type="submit">Save</button>
+      <button type="button" onClick={() => form.reset()}>
+        Reset
+      </button>
     </form>
   );
 }
@@ -574,24 +638,116 @@ const openCalendar = async (user: ReturnType<typeof userEvent.setup>, name: RegE
 };
 
 describe('date field', () => {
-  it('names the picker by its label and its day, and stores the picked day as yyyy-MM-dd', async () => {
+  it('keeps typed text in focus, blocks invalid submits and submits valid text without a blur', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<DateForm onSubmit={onSubmit} />);
+    const input = screen.getByRole('textbox', { name: /^Started/ });
+    await user.click(input);
+    await user.paste('9999-01-01');
+    await user.keyboard('{Enter}');
+    expect(input).toHaveValue('9999-01-01');
+    expect(input).toHaveAccessibleDescription('form.date-invalid');
+    expect(onSubmit).not.toHaveBeenCalled();
+    await user.clear(input);
+    await user.type(input, '1/2/2024');
+    expect(input).toHaveValue('1/02/2024');
+    expect(await screen.findByRole('grid')).toHaveAttribute('aria-label', 'February 2024');
+    await user.keyboard('{Escape}');
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(input).toHaveFocus();
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ started: '2024-02-01' }));
+    await user.tab();
+    expect(input).toHaveValue('01/02/2024');
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+  });
+  it('advances through the date only when typing at the end', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<DateForm onSubmit={onSubmit} />);
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: /^Started/ });
+
+    await user.type(input, '5');
+    expect(input).toHaveValue('05/');
+    await user.keyboard('{Backspace}');
+    expect(input).toHaveValue('05');
+    await user.keyboard('/05/2026{Enter}');
+    expect(input).toHaveValue('05/05/2026');
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ started: '2026-05-05' }));
+
+    await user.clear(input);
+    await user.paste('5');
+    expect(input).toHaveValue('5');
+    input.setSelectionRange(0, 0);
+    await user.keyboard('5');
+    expect(input).toHaveValue('55');
+    input.setSelectionRange(1, 2);
+    await user.keyboard('8');
+    expect(input).toHaveValue('58');
+  });
+  it('advances IME input after composition ends, whichever event the browser sends last', async () => {
+    const user = userEvent.setup();
+    render(<DateForm onSubmit={vi.fn()} />);
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: /^Started/ });
+    input.focus();
+    const compose = (text: string, inputBeforeEnd: boolean) => {
+      fireEvent.compositionStart(input);
+      const commit = { target: { value: text }, inputType: 'insertCompositionText' };
+      if (inputBeforeEnd) fireEvent.input(input, { ...commit, isComposing: true });
+      fireEvent.compositionEnd(input);
+      if (!inputBeforeEnd) fireEvent.input(input, { ...commit, isComposing: false });
+    };
+
+    compose('٥', true);
+    expect(input).toHaveValue('٠٥/');
+    compose('٠٥/٠', true);
+    compose('٠٥/٠٣', false);
+    expect(input).toHaveValue('٠٥/٠٣/');
+    const separator = { target: { value: '٠٥/٠٣//' }, inputType: 'insertCompositionText' };
+    fireEvent.compositionStart(input);
+    fireEvent.input(input, { ...separator, isComposing: true });
+    fireEvent.compositionEnd(input);
+    fireEvent.input(input, { ...separator, isComposing: false });
+    expect(input).toHaveValue('٠٥/٠٣/');
+
+    input.setSelectionRange(0, input.value.length);
+    compose('5', true);
+    expect(input).toHaveValue('5');
+    await user.paste('8');
+    expect(input).toHaveValue('58');
+  });
+  it('replaces the focused spelling when an external form reset restores the same canonical value', async () => {
+    const user = userEvent.setup();
+    render(<DateForm onSubmit={vi.fn()} />);
+    const input = screen.getByRole('textbox', { name: 'Opened' });
+    await user.clear(input);
+    await user.type(input, '1/10/2026');
+    expect(input).toHaveValue('1/10/2026');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('01/10/2026');
+  });
+
+  it('names the textbox by its label and stores the picked day as yyyy-MM-dd', async () => {
     vi.useFakeTimers({ now: new Date(2026, 9, 13), toFake: ['Date'] });
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     render(<DateForm onSubmit={onSubmit} />);
 
-    const calendar = await openCalendar(user, /^Opened Oct 1, 2026$/);
+    const calendar = await openCalendar(user, /^Open Calendar Opened$/);
     expect(calendar).toHaveAccessibleName('Opened');
     await user.click(await within(calendar).findByRole('button', { name: /October 15th, 2026/ }));
-    expect(screen.getByRole('button', { name: 'Opened Oct 15, 2026' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Opened' })).toHaveValue('15/10/2026');
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /^Started/ })).toHaveAccessibleDescription(
+    expect(screen.getByRole('textbox', { name: /^Started/ })).toHaveAccessibleDescription(
       'started.required',
     );
 
-    const startedCalendar = await openCalendar(user, /^Started/);
+    const startedCalendar = await openCalendar(user, /^Open Calendar Started/);
     await user.click(
       await within(startedCalendar).findByRole('button', { name: /October 16th, 2026/ }),
     );
@@ -607,7 +763,11 @@ describe('date field', () => {
     const user = userEvent.setup();
     render(<DateForm onSubmit={vi.fn()} />);
 
-    const calendar = await openCalendar(user, /^Opened/);
+    const opened = screen.getByRole('textbox', { name: 'Opened' });
+    await user.tab();
+    expect(opened).toHaveFocus();
+    const calendar = await screen.findByRole('dialog', { name: 'Opened' });
+    await user.keyboard('{ArrowDown}');
     await waitFor(() =>
       expect(within(calendar).getByRole('button', { name: /October 1st, 2026/ })).toHaveFocus(),
     );
@@ -621,26 +781,115 @@ describe('date field', () => {
     );
     await user.keyboard('{Enter}');
 
-    expect(screen.getByRole('button', { name: 'Opened Oct 9, 2026' })).toBeInTheDocument();
+    expect(opened).toHaveValue('09/10/2026');
+    expect(opened).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('closes on Tab from the textbox and keeps moving through the form', async () => {
+    const user = userEvent.setup();
+    render(<DateForm onSubmit={vi.fn()} />);
+    const opened = screen.getByRole('textbox', { name: 'Opened' });
+    await user.click(opened);
+    await screen.findByRole('dialog', { name: 'Opened' });
+
+    await user.tab();
+    expect(screen.getByRole('textbox', { name: 'Kept' })).toHaveFocus();
+    expect(screen.queryByRole('dialog', { name: 'Opened' })).not.toBeInTheDocument();
+    await screen.findByRole('dialog', { name: 'Kept' });
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Clear Opened' })).toHaveFocus();
+  });
+
+  it('skips the calendar button on Tab and opens it with focus in the textbox on click', async () => {
+    const user = userEvent.setup();
+    render(<DateForm onSubmit={vi.fn()} />);
+    const opened = screen.getByRole('textbox', { name: 'Opened' });
+    const button = screen.getByRole('button', { name: 'Open Calendar Opened' });
+
+    await user.tab();
+    expect(opened).toHaveFocus();
+    await screen.findByRole('dialog', { name: 'Opened' });
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Opened' })).not.toBeInTheDocument();
+
+    const calendar = await openCalendar(user, /^Open Calendar Opened$/);
+    expect(opened).toHaveFocus();
+    await user.click(button);
+    expect(opened).toHaveFocus();
+    expect(calendar).toBeVisible();
+    await user.keyboard('{ArrowDown}');
+    expect(calendar).toContainElement(document.activeElement as HTMLElement);
+
+    await user.tab();
+    expect(screen.getByRole('textbox', { name: 'Kept' })).toHaveFocus();
+    expect(screen.queryByRole('dialog', { name: 'Opened' })).not.toBeInTheDocument();
+    await screen.findByRole('dialog', { name: 'Kept' });
+  });
+
+  it('reopens when the focused input is clicked after Escape', async () => {
+    const user = userEvent.setup();
+    render(<DateForm onSubmit={vi.fn()} />);
+    const opened = screen.getByRole('textbox', { name: 'Opened' });
+    await user.click(opened);
+    await screen.findByRole('dialog', { name: 'Opened' });
+    await user.keyboard('{Escape}');
+    expect(opened).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(opened);
+    await screen.findByRole('dialog', { name: 'Opened' });
+  });
+
+  it('interprets ambiguous year-first text identically when typed and pasted', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <FormMessagesProvider dateFormat="yyyy-dd-MM" formatError={String}>
+        <DateForm onSubmit={onSubmit} />
+      </FormMessagesProvider>,
+    );
+    const input = screen.getByRole('textbox', { name: /^Started/ });
+    await user.type(input, '2026-03-04{Enter}');
+    await user.clear(input);
+    await user.paste('2026-03-04');
+    await user.keyboard('{Enter}');
+
+    expect(onSubmit.mock.calls.map(([value]) => value.started)).toEqual([
+      '2026-04-03',
+      '2026-04-03',
+    ]);
+
+    onSubmit.mockClear();
+    await user.clear(input);
+    await user.paste('2026-01-13');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(input).toHaveAccessibleDescription('form.date-invalid');
+    expect(input).toHaveValue('2026-01-13');
   });
 
   it('keeps a required date when its day is picked again', async () => {
     const user = userEvent.setup();
     render(<DateForm onSubmit={vi.fn()} />);
 
-    let calendar = await openCalendar(user, /^Started/);
+    let calendar = await openCalendar(user, /^Open Calendar Started/);
     const today = (await within(calendar).findAllByRole('button', { name: /Today/ }))[0];
     if (!today) throw new Error('no today');
     await user.click(today);
-    const picked = screen.getByRole('button', { name: /^Started/ }).textContent;
+    const started = screen.getByRole<HTMLInputElement>('textbox', { name: 'Started Required' });
+    expect(started).toBeRequired();
+    const picked = started.value;
 
-    calendar = await openCalendar(user, /^Started/);
+    calendar = await openCalendar(user, /^Open Calendar Started/);
     await user.click(
       (await within(calendar).findAllByRole('button', { name: /Today/ }))[0] as HTMLElement,
     );
 
-    expect(screen.getByRole('button', { name: /^Started/ })).toHaveTextContent(picked ?? '');
-    expect(screen.getByRole('button', { name: /^Started/ })).not.toHaveTextContent('Pick A Date');
+    expect(started).toHaveValue(picked);
+    expect(started).not.toHaveValue('');
   });
 
   it('empties an optional date with its clear button and keeps the focus on the field', async () => {
@@ -649,118 +898,58 @@ describe('date field', () => {
 
     await user.click(screen.getByRole('button', { name: 'Clear Opened' }));
 
-    const opened = screen.getByRole('button', { name: 'Opened Pick A Date' });
+    const opened = screen.getByRole('textbox', { name: 'Opened' });
+    expect(opened).toHaveValue('');
     expect(opened).toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Clear Opened' })).toBeNull();
-  });
-
-  it('tells screen readers a date is required, with its label and value', async () => {
-    await act(async () => {
-      render(<DateForm onSubmit={vi.fn()} />);
-    });
-
-    expect(
-      screen.getByRole('button', { name: 'Started Required Pick A Date' }),
-    ).toBeInTheDocument();
   });
 
   it('keeps a date that has no clear button when its day is picked again', async () => {
     const user = userEvent.setup();
     render(<DateForm onSubmit={vi.fn()} />);
 
-    const calendar = await openCalendar(user, /^Kept/);
+    const calendar = await openCalendar(user, /^Open Calendar Kept/);
     await user.click(await within(calendar).findByRole('button', { name: /October 1st, 2026/ }));
 
-    expect(screen.getByRole('button', { name: 'Kept Oct 1, 2026' })).toBeInTheDocument();
-  });
-
-  it('shows the date in the language it is given', async () => {
-    await act(async () => {
-      render(
-        <FormMessagesProvider dateLanguage="pt" formatError={(message) => message}>
-          <DateForm onSubmit={vi.fn()} />
-        </FormMessagesProvider>,
-      );
-    });
-
-    expect(screen.getByRole('button', { name: /^Opened/ })).toHaveTextContent('1 de out. de 2026');
+    expect(screen.getByRole('textbox', { name: 'Kept' })).toHaveValue('01/10/2026');
   });
 });
 
-describe('date picker', () => {
-  it.each([1900, 2100, new Date().getFullYear() + 100])(
-    'picks a date in year %i through the year dropdown',
-    async (year) => {
-      const user = userEvent.setup();
-      const onValueChange = vi.fn();
-      render(
-        <DatePicker
-          id="expiry"
-          label="Expiry"
-          onValueChange={onValueChange}
-          placeholder="Expiry"
-          value="2026-01-15"
-        />,
-      );
-
-      const calendar = await openCalendar(user, /^Expiry/);
-      const years = await within(calendar).findByRole('combobox', { name: 'Choose the Year' });
-      await user.selectOptions(years, String(year));
-      await user.click(
-        within(calendar).getByRole('button', { name: new RegExp(`January 16th, ${year}`) }),
-      );
-
-      expect(onValueChange).toHaveBeenCalledWith(`${year}-01-16`);
-    },
+function BoundedDate() {
+  const form = useAppForm({ defaultValues: { date: '2019-01-15' } });
+  return (
+    <form.AppField name="date">
+      {(field) => (
+        <field.DateField label="Latest Expiry" earliest="2019-01-10" latest="2019-01-20" />
+      )}
+    </form.AppField>
   );
+}
 
-  it('is named by its label, then by its date once one is picked', async () => {
+describe('date picker', () => {
+  it.each([1900, 2126])('picks a date in year %i through the year dropdown', async (year) => {
     vi.useFakeTimers({ now: new Date(2026, 9, 13), toFake: ['Date'] });
     const user = userEvent.setup();
     const onValueChange = vi.fn();
-    const { rerender } = render(
-      <DatePicker
-        id="from"
-        label="Earliest Expiry"
-        onValueChange={onValueChange}
-        placeholder="Earliest Expiry"
-        value=""
-      />,
+    render(
+      <DatePicker id="expiry" label="Expiry" onValueChange={onValueChange} value="2026-01-15" />,
     );
 
-    const calendar = await openCalendar(user, /^Earliest Expiry$/);
-    await user.click(await within(calendar).findByRole('button', { name: /October 15th/ }));
-    expect(onValueChange).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-10-15$/));
-
-    rerender(
-      <DatePicker
-        id="from"
-        label="Earliest Expiry"
-        onValueChange={onValueChange}
-        placeholder="Earliest Expiry"
-        value="2019-01-30"
-      />,
+    const calendar = await openCalendar(user, /^Open Calendar Expiry/);
+    const years = await within(calendar).findByRole('combobox', { name: 'Choose the Year' });
+    await user.selectOptions(years, String(year));
+    await user.click(
+      within(calendar).getByRole('button', { name: new RegExp(`January 16th, ${year}`) }),
     );
-    expect(
-      screen.getByRole('button', { name: 'Earliest Expiry: Jan 30, 2019' }),
-    ).toBeInTheDocument();
+
+    expect(onValueChange).toHaveBeenCalledWith(`${year}-01-16`);
   });
 
   it('offers only the days between its earliest and latest', async () => {
     const user = userEvent.setup();
-    render(
-      <DatePicker
-        earliest="2019-01-10"
-        id="to"
-        label="Latest Expiry"
-        latest="2019-01-20"
-        onValueChange={vi.fn()}
-        placeholder="Latest Expiry"
-        value="2019-01-15"
-      />,
-    );
+    render(<BoundedDate />);
 
-    const calendar = await openCalendar(user, /^Latest Expiry/);
+    const calendar = await openCalendar(user, /^Open Calendar Latest Expiry/);
     expect(
       await within(calendar).findByRole('button', { name: /January 9th, 2019/ }),
     ).toBeDisabled();
@@ -772,42 +961,17 @@ describe('date picker', () => {
   it('keeps a click on the calendar that a page update interrupts', async () => {
     const user = userEvent.setup();
     const picker = (onValueChange: (value: string) => void) => (
-      <DatePicker
-        id="expiry"
-        label="Expiry"
-        onValueChange={onValueChange}
-        placeholder="Expiry"
-        value="2019-01-15"
-      />
+      <DatePicker id="expiry" label="Expiry" onValueChange={onValueChange} value="2019-01-15" />
     );
     const { rerender } = render(picker(vi.fn()));
 
-    const calendar = await openCalendar(user, /^Expiry/);
+    const calendar = await openCalendar(user, /^Open Calendar Expiry/);
     const next = await within(calendar).findByRole('button', { name: /next month/i });
     await user.pointer({ keys: '[MouseLeft>]', target: next });
     rerender(picker(vi.fn()));
     await user.pointer({ keys: '[/MouseLeft]', target: next });
 
     expect(within(calendar).getByRole('grid')).toHaveAttribute('aria-label', 'February 2019');
-  });
-
-  it('clears its date', async () => {
-    const user = userEvent.setup();
-    const onValueChange = vi.fn();
-    render(
-      <DatePicker
-        clearLabel="Clear Latest Expiry"
-        id="to"
-        label="Latest Expiry"
-        onValueChange={onValueChange}
-        placeholder="Latest Expiry"
-        value="2019-01-15"
-      />,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Clear Latest Expiry' }));
-
-    expect(onValueChange).toHaveBeenCalledWith('');
   });
 });
 
