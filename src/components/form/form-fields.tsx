@@ -1409,6 +1409,7 @@ type MultiComboboxFieldProps = FieldProps & {
   placeholder?: string;
   emptyMessage: ReactNode;
   removeLabel: (label: string) => string;
+  size?: 'default' | 'lg';
 };
 
 export function MultiComboboxField({
@@ -1421,6 +1422,7 @@ export function MultiComboboxField({
   placeholder,
   emptyMessage,
   removeLabel,
+  size,
 }: MultiComboboxFieldProps) {
   const field = useFieldContext<string[]>();
   const state = useFieldErrors(description);
@@ -1453,7 +1455,7 @@ export function MultiComboboxField({
         }}
         value={selected}
       >
-        <ComboboxChips ref={anchor}>
+        <ComboboxChips ref={anchor} size={size}>
           <ComboboxValue>
             {(values: ComboboxFieldItem[]) => (
               <>
