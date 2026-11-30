@@ -10,12 +10,9 @@ import {
   WorkspaceIcon,
   WorkspaceTitle,
 } from '@/components/workspace/workspace';
-import { requireRight } from '@/features/auth/lib/access';
-import {
-  availableDashboardsOptions,
-  reportCategoriesOptions,
-  templateReportsOptions,
-} from '@/features/reports/api/queries';
+import { requireRouteRights } from '@/features/auth/lib/access';
+import { reportCategoriesOptions } from '@/features/reference-data/api/queries';
+import { availableDashboardsOptions, templateReportsOptions } from '@/features/reports/api/queries';
 import { ReportCatalog, ReportCatalogSkeleton } from '@/features/reports/components/report-catalog';
 import { RIGHTS } from '@/lib/rights';
 import { getReportingModules } from '@/lib/runtime-config';
@@ -27,9 +24,10 @@ import {
 } from '@/lib/session-scope';
 
 export const Route = createFileRoute('/(protected)/_protected/reports')({
-  loader: async ({ context: { queryClient } }) => {
+  staticData: { rights: [RIGHTS.reportsView] },
+  loader: async ({ route, context: { queryClient } }) => {
     const scope = getSessionScope();
-    await requireRight(queryClient, RIGHTS.reportsView);
+    await requireRouteRights(queryClient, route);
     assertSessionScope(scope);
     const userId = getSessionUserId();
     if (!userId) throw new SessionEndedError();

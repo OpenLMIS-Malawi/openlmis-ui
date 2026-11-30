@@ -22,7 +22,6 @@ import { createContext } from 'react';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorFallback } from '@/components/app-shell/error-fallback';
-import { canOpen } from '@/components/app-shell/nav-access';
 import { fetchPermissionStrings } from '@/features/auth/api/api';
 import { ForbiddenError } from '@/features/auth/lib/access';
 import { useLoginData } from '@/features/auth/store/login-data';
@@ -35,10 +34,12 @@ import {
 import { deploymentTimeZoneOptions } from '@/features/reference-data/api/queries';
 import type { Facility } from '@/features/reference-data/lib/types';
 import {
+  createPhysicalInventoryLot,
   fetchEligibleInventoryProducts,
   fetchInventoryStockLines,
   fetchInventorySummaries,
   fetchPhysicalInventoryDraft,
+  savePhysicalInventory,
   startPhysicalInventory,
 } from '@/features/stock-events/api/physical-inventory-api';
 import {
@@ -50,6 +51,7 @@ import {
   inventoryLocalCopy,
 } from '@/features/stock-events/lib/physical-inventory-lines';
 import { inventoryReference } from '@/features/stock-events/lib/physical-inventory-local';
+import type { InventoryStockLine } from '@/features/stock-events/lib/physical-inventory-types';
 import { getLocalDb, LOCAL_TABLES } from '@/integrations/local-db';
 import { Route as ProtectedRoute } from '@/routes/(protected)/_protected';
 import { Route as PickerRoute } from '@/routes/(protected)/_protected.stock-management.physical-inventory';
@@ -57,6 +59,9 @@ import { Route as EditorRoute } from '@/routes/(protected)/_protected.stock-mana
 import { expectRouteWarning } from '@/test-utils/expect-route-warning';
 import { offlineAccessFixture } from '@/test-utils/offline-access';
 
+vi.mock('@/features/system-notifications/api/api', () => ({
+  fetchSystemNotifications: async () => [],
+}));
 vi.mock('@/components/app-shell/app-shell', () => ({
   AppShellContext: createContext(false),
   AppShell: ({ children }: { children: React.ReactNode }) => children,
@@ -77,10 +82,12 @@ vi.mock('@/features/reference-data/api/api', () => ({
 
 vi.mock('@/features/stock-events/api/physical-inventory-api', async (original) => ({
   ...(await original<typeof import('@/features/stock-events/api/physical-inventory-api')>()),
+  createPhysicalInventoryLot: vi.fn(),
   fetchInventoryStockLines: vi.fn(),
   fetchInventorySummaries: vi.fn().mockResolvedValue([]),
   fetchEligibleInventoryProducts: vi.fn(),
   fetchPhysicalInventoryDraft: vi.fn(),
+  savePhysicalInventory: vi.fn(),
   startPhysicalInventory: vi.fn(),
 }));
 
@@ -109,10 +116,27 @@ const homeFacility: Facility = {
   })),
 };
 
+function loadEditor(queryClient: QueryClient, cause: 'enter' | 'stay' = 'enter') {
+  const loader = EditorRoute.options.loader;
+  if (!loader || typeof loader === 'function')
+    throw new Error('Expected object-form editor loader');
+  return loader.handler({
+    route: EditorRoute,
+    context: { queryClient },
+    params: { programId: FP },
+    cause,
+  } as Parameters<typeof loader.handler>[0]);
+}
+
 function renderRoute(
   path = PICKER,
   seed?: (client: QueryClient) => void,
-  renderOptions: Pick<RenderOptions, 'onCaughtError'> = {},
+  {
+    onPickerRender,
+    ...renderOptions
+  }: Pick<RenderOptions, 'onCaughtError'> & {
+    onPickerRender?: () => void;
+  } = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -128,11 +152,16 @@ function renderRoute(
     beforeLoad: ProtectedRoute.options.beforeLoad,
     component: ProtectedRoute.options.component,
   } as never);
+  const PickerPage = PickerRoute.options.component;
   const picker = createRoute({
     getParentRoute: () => layout,
     path: 'stock-management/physical-inventory',
     loader: PickerRoute.options.loader as never,
-    component: PickerRoute.options.component as never,
+    staticData: PickerRoute.options.staticData,
+    component: () => {
+      onPickerRender?.();
+      return PickerPage ? <PickerPage /> : null;
+    },
     pendingComponent: PickerRoute.options.pendingComponent as never,
   });
   const editor = createRoute({
@@ -244,7 +273,7 @@ describe('physical inventory routes', () => {
     await screen.findByRole('heading', { name: 'physical-inventory.editor-title' });
     expect(fetchPhysicalInventoryDraft).toHaveBeenCalledWith({ programId: EM, facilityId: HOME });
   });
-  it('refuses missing rights before lookups and hides navigation', async () => {
+  it('keeps the picker unmounted while rights are pending and after denial', async () => {
     const assertRouteWarning = expectRouteWarning(
       `/(protected)/_protected/stock-management/physical-inventory${PICKER}`,
     );
@@ -252,17 +281,48 @@ describe('physical inventory routes', () => {
       expect(caught).toBeInstanceOf(ForbiddenError);
       expect(caught).toHaveProperty('message', 'Missing right STOCK_INVENTORIES_EDIT');
     });
-    vi.mocked(fetchPermissionStrings).mockResolvedValue([]);
-    renderRoute(PICKER, undefined, { onCaughtError });
+    const permissions = Promise.withResolvers<string[]>();
+    vi.mocked(fetchPermissionStrings).mockReturnValue(permissions.promise);
+    const onPickerRender = vi.fn();
+    renderRoute(PICKER, undefined, { onCaughtError, onPickerRender });
+    await waitFor(() => expect(fetchPermissionStrings).toHaveBeenCalledWith(USER));
+    expect(onPickerRender).not.toHaveBeenCalled();
+    expect(fetchInventorySummaries).not.toHaveBeenCalled();
+    permissions.resolve([]);
     expect(await screen.findByRole('heading', { name: 'no-access.title' })).toBeInTheDocument();
+    expect(onPickerRender).not.toHaveBeenCalled();
     expect(
       vi
         .mocked(fetchUserRecord)
         .mock.calls.every(([, config]) => config?.connectionStatus === false),
     ).toBe(true);
-    expect(canOpen(PICKER, new Set(['STOCK_CARDS_VIEW']))).toBe(false);
-    expect(canOpen(PICKER, new Set(['STOCK_INVENTORIES_EDIT']))).toBe(true);
     expect(onCaughtError).toHaveBeenCalled();
+    assertRouteWarning();
+  });
+  it('shows No Home Facility and links back to the program list', async () => {
+    const assertRouteWarning = expectRouteWarning(
+      `/(protected)/_protected/stock-management/physical-inventory_/$programId${PICKER}/${FP}`,
+    );
+    vi.mocked(fetchUserRecord).mockResolvedValue({
+      id: USER,
+      username: 'administrator',
+      firstName: 'Admin',
+      lastName: 'Istrator',
+      active: true,
+      homeFacilityId: null,
+      roleAssignments: [],
+    });
+    renderRoute(`${PICKER}/${FP}`, undefined, { onCaughtError: vi.fn() });
+    expect(
+      await screen.findByRole('heading', { name: 'stock-programs.no-home-title' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('facility-program.no-home')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'stock-programs.back' })).toHaveAttribute(
+      'href',
+      '/stock-management/physical-inventory',
+    );
+    expect(fetchFacility).not.toHaveBeenCalled();
+    expect(fetchPhysicalInventoryDraft).not.toHaveBeenCalled();
     assertRouteWarning();
   });
   it('refuses an unsupported program', async () => {
@@ -341,24 +401,15 @@ it('reads fresh stock on every entry and keeps the cached stock on stay', async 
     { ...stock, stockOnHand: 5 },
   ]);
   vi.mocked(fetchInventoryStockLines).mockResolvedValue([stock]);
-  const loader = (
-    typeof EditorRoute.options.loader === 'function'
-      ? EditorRoute.options.loader
-      : EditorRoute.options.loader?.handler
-  ) as (args: {
-    context: { queryClient: QueryClient };
-    params: { programId: string };
-    cause: string;
-  }) => Promise<unknown>;
-  await loader({ context: { queryClient }, params: { programId: FP }, cause: 'enter' });
+  await loadEditor(queryClient);
   await waitFor(() =>
     expect(queryClient.getQueryData(inventoryStockLinesOptions(draft).queryKey)).toEqual([stock]),
   );
   const lines = queryClient.getQueryData(inventoryStockLinesOptions(draft).queryKey);
   expect(buildInventoryLines(lines ?? [], [])[0].stockOnHand).toBe(42);
-  await loader({ context: { queryClient }, params: { programId: FP }, cause: 'stay' });
+  await loadEditor(queryClient, 'stay');
   expect(fetchInventoryStockLines).toHaveBeenCalledTimes(1);
-  await loader({ context: { queryClient }, params: { programId: FP }, cause: 'enter' });
+  await loadEditor(queryClient);
   await waitFor(() => expect(fetchInventoryStockLines).toHaveBeenCalledTimes(2));
   expect(fetchInventorySummaries).toHaveBeenCalledTimes(2);
 });
@@ -368,16 +419,7 @@ it('starts the user read alongside permissions and prefetches lookups before a b
   vi.mocked(fetchPermissionStrings).mockReturnValueOnce(permissions.promise);
   vi.mocked(fetchPhysicalInventoryDraft).mockReturnValueOnce(draft.promise);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const loader = (
-    typeof EditorRoute.options.loader === 'function'
-      ? EditorRoute.options.loader
-      : EditorRoute.options.loader?.handler
-  ) as (args: {
-    context: { queryClient: QueryClient };
-    params: { programId: string };
-    cause: string;
-  }) => Promise<unknown>;
-  const loading = loader({ context: { queryClient }, params: { programId: FP }, cause: 'enter' });
+  const loading = loadEditor(queryClient);
   await waitFor(() => expect(fetchUserRecord).toHaveBeenCalled());
   permissions.resolve([...grants, `STOCK_CARDS_VIEW|${HOME}|${FP}`]);
   await waitFor(() => expect(fetchEligibleInventoryProducts).toHaveBeenCalled());
@@ -448,16 +490,7 @@ it('starts eligible expansion while stock-line hydration is still pending', asyn
   const stock = Promise.withResolvers<[]>();
   vi.mocked(fetchInventoryStockLines).mockReturnValueOnce(stock.promise);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const loader = (
-    typeof EditorRoute.options.loader === 'function'
-      ? EditorRoute.options.loader
-      : EditorRoute.options.loader?.handler
-  ) as (args: {
-    context: { queryClient: QueryClient };
-    params: { programId: string };
-    cause: string;
-  }) => Promise<unknown>;
-  const loading = loader({ context: { queryClient }, params: { programId: FP }, cause: 'enter' });
+  const loading = loadEditor(queryClient);
   await waitFor(() => expect(fetchInventoryStockLines).toHaveBeenCalled());
   expect(fetchEligibleInventoryProducts).toHaveBeenCalled();
   stock.resolve([]);
@@ -564,16 +597,7 @@ it('does not start deferred eligibility for another user after summaries resolve
   const summaries = Promise.withResolvers<[]>();
   vi.mocked(fetchInventorySummaries).mockReturnValue(summaries.promise);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const loader = (
-    typeof EditorRoute.options.loader === 'function'
-      ? EditorRoute.options.loader
-      : EditorRoute.options.loader?.handler
-  ) as (args: {
-    context: { queryClient: QueryClient };
-    params: { programId: string };
-    cause: string;
-  }) => Promise<unknown>;
-  await loader({ context: { queryClient }, params: { programId: FP }, cause: 'enter' });
+  await loadEditor(queryClient);
   useLoginData.setState({ referenceDataUserId: 'another-user' });
   summaries.resolve([]);
   await waitFor(() => expect(queryClient.isFetching()).toBe(0));
@@ -638,7 +662,7 @@ async function seedDeviceEditor(formatVersion = 1) {
     userId: USER,
     home: homeFacility,
     programs,
-    rights: [...grants, `STOCK_CARDS_VIEW|${HOME}|${FP}`],
+    rights: [...grants, `STOCK_CARDS_VIEW|${HOME}|${FP}`, 'LOTS_MANAGE'],
   });
   await getLocalDb().table(LOCAL_TABLES.offlineAccess).put(access);
   await getLocalDb().table(LOCAL_TABLES.physicalInventoryDrafts).clear();
@@ -649,6 +673,7 @@ async function seedDeviceEditor(formatVersion = 1) {
         productCode: 'P',
         fullProductName: 'Stored Product',
         description: null,
+        identifiers: { tradeItem: 'trade' },
       },
       lot: null,
       stockOnHand: 5,
@@ -702,6 +727,147 @@ it('opens unmodified device lines offline and keeps their counts and source on r
   expect(fetchEligibleInventoryProducts).not.toHaveBeenCalled();
   expect(fetchValidReasons).not.toHaveBeenCalled();
 });
+
+it.each(['succeeds', 'times out'])(
+  'keeps page-only counts after a duplicate lot in an offline-opened draft when the picker refresh %s',
+  async (outcome) => {
+    const copy = await seedDeviceEditor();
+    const local = await import('@/features/stock-events/lib/physical-inventory-local');
+    const reference = await local.requireInventoryReference(copy);
+    vi.spyOn(local, 'writeInventoryLocal').mockRejectedValue(new Error('Device write failed'));
+    vi.mocked(fetchPhysicalInventoryDraft).mockResolvedValue({
+      id: copy.draftId,
+      facilityId: HOME,
+      programId: FP,
+      lineItems: [],
+    });
+    vi.mocked(createPhysicalInventoryLot).mockRejectedValueOnce(
+      new AxiosError('Duplicate lot', undefined, undefined, undefined, {
+        status: 400,
+        data: { messageKey: 'referenceData.error.lot.lotCode.mustBeUnique' },
+      } as never),
+    );
+    const refresh = Promise.withResolvers<InventoryStockLine[]>();
+    const refreshedProducts = [
+      ...reference.eligible,
+      {
+        ...reference.eligible[0],
+        lot: { id: 'lot', lotCode: 'New Batch', expirationDate: null, tradeItemId: 'trade' },
+        stockOnHand: null,
+        stockCardId: null,
+      },
+      {
+        ...reference.eligible[0],
+        orderable: {
+          id: 'new-product',
+          productCode: 'NEW',
+          fullProductName: 'Newly Eligible Product',
+          description: null,
+        },
+      },
+    ];
+    vi.mocked(fetchEligibleInventoryProducts)
+      .mockReset()
+      .mockResolvedValueOnce(reference.eligible)
+      .mockReturnValueOnce(refresh.promise);
+    onlineManager.setOnline(false);
+    const user = userEvent.setup();
+    renderRoute(`${PICKER}/${FP}`, (client) =>
+      client.setQueryData(deploymentTimeZoneOptions().queryKey, { zone: 'UTC', read: true }),
+    );
+    const count = await screen.findByRole('textbox', { name: 'stock-events.field-of' });
+    await user.clear(count);
+    await user.type(count, '12');
+    expect(fetchEligibleInventoryProducts).not.toHaveBeenCalled();
+    act(() => onlineManager.setOnline(true));
+
+    const openAddProducts = async () => {
+      await user.click(screen.getByRole('button', { name: 'physical-inventory.add-product' }));
+      return screen.findByRole('dialog', { name: 'physical-inventory.add-products-title' });
+    };
+    const add = await openAddProducts();
+    await user.type(
+      within(add).getByRole('textbox', { name: 'physical-inventory.new-lot-code' }),
+      'New Batch',
+    );
+    await user.click(within(add).getByRole('button', { name: 'stock-events.add' }));
+    await user.type(within(add).getByRole('textbox', { name: 'stock-events.field-of' }), '3');
+    await user.click(within(add).getByRole('button', { name: 'physical-inventory.add-items' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const save = screen.getByRole('button', { name: 'physical-inventory.save' });
+    const submit = screen.getByRole('button', { name: 'stock-events.submit' });
+    await user.click(save);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'physical-inventory.save' }),
+    );
+    const alert = await screen.findByRole('alertdialog');
+    expect(alert).toHaveTextContent('physical-inventory.lot-duplicate-error');
+    await user.click(within(alert).getByRole('button', { name: 'dialog.close' }));
+
+    await waitFor(() => expect(fetchEligibleInventoryProducts).toHaveBeenCalledTimes(2));
+    expect(save).toBeEnabled();
+    expect(submit).toBeEnabled();
+    await act(async () => {
+      if (outcome === 'succeeds') refresh.resolve(refreshedProducts);
+      else refresh.reject(new AxiosError('Picker timed out', AxiosError.ECONNABORTED));
+    });
+
+    expect(screen.getAllByRole('textbox', { name: 'stock-events.field-of' })[0]).toBe(count);
+    expect(count).toHaveValue('12');
+    expect(screen.getAllByRole('textbox', { name: 'stock-events.field-of' })[1]).toHaveValue('3');
+    expect(save).toBeEnabled();
+    expect(submit).toBeEnabled();
+    expect(savePhysicalInventory).not.toHaveBeenCalled();
+    expect(await local.readInventoryLocal(copy.draftId)).toEqual(copy);
+    expect(await local.requireInventoryReference(copy)).toEqual(reference);
+
+    if (outcome === 'succeeds') {
+      const pendingLot = screen.getByRole('row', { name: /New Batch/ });
+      await user.click(
+        within(pendingLot).getAllByRole('button', { name: 'stock-events.field-of' })[1],
+      );
+    }
+    const picker = await openAddProducts();
+    await user.click(within(picker).getByRole('combobox', { name: 'stock-events.product' }));
+    const storedProduct = await screen.findByRole('option', { name: 'Stored Product' });
+    expect(
+      screen.queryByRole('option', { name: 'Newly Eligible Product' }),
+    ).not.toBeInTheDocument();
+    await user.click(storedProduct);
+    await user.click(within(picker).getByRole('combobox', { name: 'stock-events.lot-code' }));
+    expect(
+      screen.getByRole('option', { name: 'physical-inventory.add-new-lot' }),
+    ).toBeInTheDocument();
+    if (outcome === 'times out') {
+      expect(screen.queryByRole('option', { name: 'New Batch' })).not.toBeInTheDocument();
+      return;
+    }
+
+    await user.click(screen.getByRole('option', { name: 'New Batch' }));
+    await user.click(within(picker).getByRole('button', { name: 'stock-events.add' }));
+    await user.type(within(picker).getByRole('textbox', { name: 'stock-events.field-of' }), '4');
+    await user.click(within(picker).getByRole('button', { name: 'physical-inventory.add-items' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByDisplayValue('4')).toBeInTheDocument();
+
+    vi.mocked(fetchEligibleInventoryProducts).mockResolvedValue(refreshedProducts);
+    await user.click(save);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'physical-inventory.save' }),
+    );
+    await waitFor(() =>
+      expect(savePhysicalInventory).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lineItems: expect.arrayContaining([
+            expect.objectContaining({ orderableId: 'p', lotId: 'lot', quantity: 4 }),
+          ]),
+        }),
+      ),
+    );
+  },
+);
+
 it.each(['absent', 'older format'])(
   'explains an %s copy inside the editor and reloads it on reconnect',
   async (kind) => {
@@ -711,7 +877,7 @@ it.each(['absent', 'older format'])(
     renderRoute(`${PICKER}/${FP}`);
     await screen.findByText('physical-inventory.not-on-device');
     expect(screen.getByText('physical-inventory.editor-title')).toBeInTheDocument();
-    expect(screen.getByText('physical-inventory.back').closest('a')).toHaveAttribute(
+    expect(screen.getByText('stock-programs.back').closest('a')).toHaveAttribute(
       'href',
       expect.stringContaining('/stock-management/physical-inventory'),
     );

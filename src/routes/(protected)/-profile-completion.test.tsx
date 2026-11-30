@@ -14,27 +14,31 @@ import { fetchPermissionStrings } from '@/features/auth/api/api';
 import { useLoginData } from '@/features/auth/store/login-data';
 import {
   fetchDigestConfigurations,
-  fetchProfile,
   fetchSubscriptions,
-  saveProfile,
   saveSubscriptions,
 } from '@/features/profile/api/api';
-import { profileOptions, subscriptionsOptions } from '@/features/profile/api/queries';
+import { subscriptionsOptions } from '@/features/profile/api/queries';
 import { BasicInformation } from '@/features/profile/components/basic-information';
 import { NotificationSettings } from '@/features/profile/components/notification-settings';
 import { ProfileWorkspace } from '@/features/profile/components/profile-workspace';
 import { fetchUserRecord } from '@/features/reference-data/api/api';
+import { fetchSystemNotifications } from '@/features/system-notifications/api/api';
+import { systemNotificationsOptions } from '@/features/system-notifications/api/queries';
+import { client } from '@/integrations/axios';
 import { queryClient } from '@/integrations/tanstack-query';
+import { userRecordKey } from '@/lib/key-factory';
 import { Route } from '@/routes/(protected)/_protected';
 
+vi.mock('@/features/system-notifications/api/api', () => ({
+  fetchSystemNotifications: vi.fn().mockResolvedValue([]),
+}));
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
 vi.mock('@/features/reference-data/api/api', async (original) => ({
   ...(await original<typeof import('@/features/reference-data/api/api')>()),
   fetchUserRecord: vi.fn(),
 }));
-vi.mock('@/features/profile/api/api', () => ({
-  saveProfile: vi.fn(),
-  fetchProfile: vi.fn(),
+vi.mock('@/features/profile/api/api', async (original) => ({
+  ...(await original<typeof import('@/features/profile/api/api')>()),
   fetchPendingEmail: vi.fn().mockResolvedValue(null),
   resendVerification: vi.fn(),
   fetchSubscriptions: vi.fn(),
@@ -107,9 +111,7 @@ beforeEach(() => {
   });
   vi.mocked(fetchPermissionStrings).mockResolvedValue([]);
   vi.mocked(fetchUserRecord).mockImplementation(async (id) => ({ ...profile.user, id }));
-  vi.mocked(saveProfile).mockResolvedValue();
   vi.mocked(saveSubscriptions).mockResolvedValue();
-  vi.mocked(fetchProfile).mockReturnValue(new Promise(() => {}));
   vi.mocked(fetchDigestConfigurations).mockResolvedValue([
     { id: 'd1', tag: 'requisition-actionRequired' },
   ]);
@@ -117,18 +119,74 @@ beforeEach(() => {
     { digestConfiguration: { id: 'd1' }, preferredChannel: 'SMS', useDigest: false },
   ]);
 });
+it('skips navigation prefetch for 30 seconds after a failed first notification read', async () => {
+  const fetch = vi.mocked(fetchSystemNotifications).mockRejectedValueOnce(new Error('Unavailable'));
+  const { queryKey } = systemNotificationsOptions();
+  const now = vi.spyOn(Date, 'now');
+  const beforeLoad = Route.options.beforeLoad as (args: unknown) => void;
+  const navigate = (pathname: string) =>
+    beforeLoad({ location: { pathname }, context: { queryClient } });
+  const settle = async () => {
+    await queryClient
+      .getQueryCache()
+      .find({ queryKey })
+      ?.promise?.catch(() => undefined);
+  };
+
+  navigate('/profile');
+  await settle();
+  const failedAt = queryClient.getQueryState(queryKey)?.errorUpdatedAt ?? 0;
+  expect(failedAt).toBeGreaterThan(0);
+  expect(fetch).toHaveBeenCalledOnce();
+
+  now.mockReturnValue(failedAt + 29_999);
+  navigate('/home');
+  await settle();
+  expect(fetch).toHaveBeenCalledOnce();
+
+  now.mockReturnValue(failedAt + 30_000);
+  navigate('/profile');
+  await settle();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(queryClient.getQueryData(queryKey)).toEqual([]);
+});
+
 it('profile completion must not repopulate the previous identity cache after the shared boundary unmounts', async () => {
   notifications = false;
-  queryClient.setQueryData(profileOptions('u1').queryKey, profile);
+  queryClient.setQueryData(userRecordKey('u1'), profile.user);
+  const late = Promise.withResolvers<typeof profile.user>();
+  const get = vi.spyOn(client, 'get').mockResolvedValue({ data: profile.user });
+  vi.spyOn(client, 'put').mockResolvedValue({ data: undefined });
+  vi.mocked(fetchUserRecord).mockReturnValueOnce(late.promise);
   const user = await open();
   await user.type(await screen.findByRole('textbox', { name: /users.form.first-name/ }), 'x');
   await user.click(screen.getByRole('button', { name: 'profile.save' }));
-  await waitFor(() => expect(fetchProfile).toHaveBeenCalledOnce());
+  await waitFor(() => expect(get).toHaveBeenCalledWith('/users/u1'));
+  await waitFor(() => expect(fetchUserRecord).toHaveBeenCalledWith('u1', expect.anything()));
   act(() => useLoginData.getState().setLoginData(alan));
   await screen.findByText('Alan page');
-  expect(queryClient.getQueryData(profileOptions('u1').queryKey)).toBeUndefined();
+  await act(async () => late.resolve({ ...profile.user, firstName: 'Adax' }));
+  expect(queryClient.getQueryData(userRecordKey('u1'))).toBeUndefined();
   expect(onSaved).not.toHaveBeenCalled();
 });
+it('does not start the user refresh when the session changes during the user write', async () => {
+  notifications = false;
+  queryClient.setQueryData(userRecordKey('u1'), profile.user);
+  const late = Promise.withResolvers<{ data: undefined }>();
+  vi.spyOn(client, 'get').mockResolvedValue({ data: profile.user });
+  const put = vi.spyOn(client, 'put').mockReturnValueOnce(late.promise);
+  const user = await open();
+  await user.type(await screen.findByRole('textbox', { name: /users.form.first-name/ }), 'x');
+  await user.click(screen.getByRole('button', { name: 'profile.save' }));
+  await waitFor(() => expect(put).toHaveBeenCalledWith('/users', expect.anything()));
+  act(() => useLoginData.getState().setLoginData(alan));
+  await screen.findByText('Alan page');
+  await act(async () => late.resolve({ data: undefined }));
+  expect(fetchUserRecord).not.toHaveBeenCalledWith('u1', expect.anything());
+  expect(queryClient.getQueryData(userRecordKey('u1'))).toBeUndefined();
+  expect(onSaved).not.toHaveBeenCalled();
+});
+
 it('notification completion must not repopulate the previous identity cache after the shared boundary unmounts', async () => {
   notifications = true;
   const user = await open();

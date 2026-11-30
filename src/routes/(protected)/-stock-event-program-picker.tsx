@@ -22,7 +22,7 @@ import {
   WorkspaceIcon,
   WorkspaceTitle,
 } from '@/components/workspace/workspace';
-import { ForbiddenError, isForbidden, requirePermissions } from '@/features/auth/lib/access';
+import { ForbiddenError, isForbidden, requireRouteRights } from '@/features/auth/lib/access';
 import { useLoginData } from '@/features/auth/store/login-data';
 import {
   homeFacilityOptions,
@@ -52,16 +52,17 @@ import { useDownloadedScopes } from '@/hooks/use-downloaded-scopes';
 import { type NamedRecord, recordLabel } from '@/lib/facility-program-selection';
 import { useOnline } from '@/lib/online';
 import { type Permissions, type ProgramGrant, programGrants } from '@/lib/permissions';
+import { type RouteWithRights, routeRights } from '@/lib/route-rights';
 import { homeStockPrograms } from '@/lib/stock-programs';
 
 export async function loadStockEventPrograms(
   queryClient: QueryClient,
-  right: string,
+  route: RouteWithRights,
 ): Promise<{ userId: string; permissions: Permissions }> {
   const userId = useLoginData.getState().referenceDataUserId;
-  const permissions = await requirePermissions(queryClient, right);
+  const permissions = await requireRouteRights(queryClient, route);
   if (!userId || useLoginData.getState().referenceDataUserId !== userId) {
-    throw new ForbiddenError(right);
+    throw new ForbiddenError(routeRights(route) ?? []);
   }
   queryClient.prefetchQuery(userProgramsOptions(userId));
   queryClient.prefetchQuery(userRecordOptions(userId)).then(() => {
@@ -91,6 +92,8 @@ function ProgramsHeader({ userId, copy }: { userId?: string; copy: PickerCopy })
             t(copy.title, { facility: recordLabel(home) })
           ) : copy.nav ? (
             t(copy.nav)
+          ) : user && !homeId && copy.plainTitle ? (
+            t(copy.plainTitle)
           ) : (
             <span className="block h-5 w-64 max-w-full @xl/main:w-96">
               <Skeleton fill />
@@ -108,8 +111,15 @@ type PickerCopy = {
   description: ParseKeys;
   action: ParseKeys;
   nav?: ParseKeys;
+  plainTitle?: ParseKeys;
   status?: ParseKeys;
   actions?: ParseKeys;
+};
+const KIND_NAV_TITLES: Record<ConfiguredEventKind, ParseKeys> = {
+  adjustment: 'nav.stock-management.adjustments',
+  issue: 'nav.stock-management.issue',
+  receive: 'nav.stock-management.receive',
+  unpack: 'nav.stock-management.unpack',
 };
 type PickerSource = { kind: ConfiguredEventKind } | { copy: PickerCopy };
 function pickerCopy(source: PickerSource): PickerCopy {
@@ -119,6 +129,7 @@ function pickerCopy(source: PickerSource): PickerCopy {
     title: copy.pickerTitle,
     description: copy.pageDescription,
     action: copy.make,
+    plainTitle: KIND_NAV_TITLES[source.kind],
   };
 }
 type PickerProps = {
