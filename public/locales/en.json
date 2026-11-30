@@ -1430,7 +1430,7 @@
   "onboarding.report-generate.options.title": "Report Options",
   "onboarding.reports.categories.content": "Reports are grouped by category. You see only the reports you may run.",
   "onboarding.reports.categories.title": "Report Categories",
-  "onboarding.reports.open.content": "Open a report to choose its options and generate it. Dashboards open in the previous version of the system.",
+  "onboarding.reports.open.content": "Open a report to choose its options and generate it, or open a dashboard to view it.",
   "onboarding.reports.open.title": "Open A Report",
   "onboarding.requisition-detail.actions.content": "Save your changes, submit the requisition or take its next step from here.",
   "onboarding.requisition-detail.actions.title": "Actions",

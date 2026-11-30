@@ -1430,7 +1430,7 @@
   "onboarding.report-generate.options.title": "Opciones del informe",
   "onboarding.reports.categories.content": "Los informes se agrupan por categoría. Solo ve los informes que puede ejecutar.",
   "onboarding.reports.categories.title": "Categorías de informes",
-  "onboarding.reports.open.content": "Abra un informe para elegir sus opciones y generarlo. Los paneles se abren en la versión anterior del sistema.",
+  "onboarding.reports.open.content": "Abra un informe para elegir sus opciones y generarlo, o abra un panel para verlo.",
   "onboarding.reports.open.title": "Abrir un informe",
   "onboarding.requisition-detail.actions.content": "Guarde sus cambios, envíe la requisición o dé su siguiente paso desde aquí.",
   "onboarding.requisition-detail.actions.title": "Acciones",
