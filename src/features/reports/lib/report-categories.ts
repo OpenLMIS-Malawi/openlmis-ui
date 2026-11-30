@@ -1,4 +1,5 @@
-import type { CatalogReport, ReportCategory, ReportGroup } from '@/features/reports/lib/types';
+import type { ReportCategory } from '@/features/reference-data/lib/types';
+import type { CatalogReport, ReportGroup } from '@/features/reports/lib/types';
 
 export function groupReports(
   categories: readonly ReportCategory[],
@@ -23,7 +24,3 @@ export function groupReports(
   }
   return [...groups.values()].filter(({ reports }) => reports.length > 0);
 }
-
-/** Dashboards still open in legacy. */
-export const dashboardLegacyHash = (id: string) =>
-  `#!/reports/list/dashboard/${encodeURIComponent(id)}`;

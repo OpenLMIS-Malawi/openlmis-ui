@@ -3,11 +3,9 @@ import {
   fetchApprovals,
   fetchConvertCount,
   fetchEquipmentStatusCounts,
-  fetchFirstName,
   fetchOpenOrdersCount,
   fetchRecentRequisitions,
   fetchRequisitionStatusCounts,
-  fetchSystemNotifications,
 } from '@/features/home/api/api';
 import { queryKeys } from '@/lib/key-factory';
 
@@ -53,16 +51,4 @@ export const equipmentStatusCountsOptions = () =>
   queryOptions({
     queryKey: key('equipment-statuses'),
     queryFn: ({ signal }) => fetchEquipmentStatusCounts({ signal }),
-  });
-
-export const systemNotificationsOptions = () =>
-  queryOptions({
-    queryKey: key('notifications'),
-    queryFn: ({ signal }) => fetchSystemNotifications({ signal }),
-  });
-
-export const firstNameOptions = (userId: string) =>
-  queryOptions({
-    queryKey: key('first-name', userId),
-    queryFn: ({ signal }) => fetchFirstName(userId, { signal }),
   });

@@ -136,9 +136,7 @@ vi.mock('@/features/requisitions/components/requisition-skeletons', async (impor
   ...(await importOriginal<
     typeof import('@/features/requisitions/components/requisition-skeletons')
   >()),
-  RequisitionTabsPending: ({ hideSkipped }: { hideSkipped?: boolean }) => (
-    <div role="status" aria-label={hideSkipped ? 'pending-skipped-filter' : 'pending-products'} />
-  ),
+  RequisitionTabsPending: () => <div role="status" aria-label="pending-products" />,
 }));
 
 function renderRoute(
@@ -286,18 +284,6 @@ it('shows total requisition cost on the default Patients tab', async () => {
   const { queryClient } = renderRoute('/requisitions/view/r');
   await screen.findByRole('tab', { name: 'requisitions.requisition.patients', selected: true });
   expect(await screen.findByText('requisitions.requisition.total-cost')).toBeInTheDocument();
-  queryClient.clear();
-});
-
-it('keeps the skipped filter out of the pending default Patients tab', async () => {
-  useLoginData.setState({ referenceDataUserId: 'u' });
-  vi.mocked(fetchPermissionStrings).mockResolvedValue(['REQUISITION_VIEW|f|program']);
-  vi.mocked(fetchRequisition).mockResolvedValue(patientRecord());
-  vi.mocked(fetchOrderablesByIdentities).mockImplementationOnce(() => new Promise(() => {}));
-  const { queryClient } = renderRoute('/requisitions/view/r');
-  await screen.findByRole('status', { name: 'pending-products' });
-  expect(screen.getByRole('status', { name: 'pending-products' })).toBeInTheDocument();
-  expect(screen.queryByRole('status', { name: 'pending-skipped-filter' })).not.toBeInTheDocument();
   queryClient.clear();
 });
 
@@ -2393,7 +2379,7 @@ it('uses the GET ETag after a failed Approve before retrying its PUT', async () 
   vi.mocked(fetchRequisition).mockResolvedValue({ ...base, eTag: '"fresh"' });
   vi.spyOn(client, 'post').mockRejectedValueOnce(httpError(400)).mockResolvedValue({ data: {} });
   await confirmApproval();
-  await screen.findByText('requisitions.edit.error-description');
+  await screen.findByText('error.description');
   const dialog = screen.getByRole('alertdialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'dialog.close' }));
   await confirmApproval();
@@ -2527,7 +2513,7 @@ it.each([true, false])(
     else post.mockRejectedValue(httpError(400));
     await confirmApproval();
     if (success) await screen.findByText('Approval List');
-    else await screen.findByText('requisitions.edit.error-description');
+    else await screen.findByText('error.description');
     expect(post).toHaveBeenCalledOnce();
     queryClient.clear();
   },
@@ -2665,7 +2651,8 @@ it.each(['submit', 'authorize', 'delete'] as const)(
         }),
       );
     } else await confirmAction(kind);
-    await screen.findByText('Action refused by server');
+    await screen.findByText('error.description');
+    expect(screen.queryByText('Action refused by server')).not.toBeInTheDocument();
     expect(put).toHaveBeenCalledTimes(kind === 'delete' ? 0 : 1);
     expect(success).not.toHaveBeenCalled();
     queryClient.clear();
@@ -2745,7 +2732,7 @@ it.each(['submitted', 'node'] as const)(
     });
     const put = vi.spyOn(client, 'put').mockResolvedValue({ data: base, headers: {} });
     fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' }));
-    await screen.findByText('requisitions.edit.error-description');
+    await screen.findByText('error.description');
     expect(put).not.toHaveBeenCalled();
     queryClient.clear();
   },
@@ -2774,7 +2761,7 @@ it('rechecks eligibility after the user resolves a field conflict on a submitted
   const dialog = await screen.findByRole('dialog');
   await user.click(within(dialog).getByRole('radio', { name: 'requisitions.merge.yours-value' }));
   await user.click(within(dialog).getByRole('button', { name: 'requisitions.merge.recover' }));
-  await screen.findByText('requisitions.edit.error-description');
+  await screen.findByText('error.description');
   expect(put).toHaveBeenCalledOnce();
   queryClient.clear();
 });
