@@ -120,7 +120,7 @@ import {
   RequisitionRetryConflict,
   toRequisitionFailure,
 } from '@/features/requisitions/lib/failure';
-import { buildLines, filterLines } from '@/features/requisitions/lib/lines';
+import { buildLines, filterLines, skippedLineIds } from '@/features/requisitions/lib/lines';
 import {
   prepareRequisitionAccess,
   requisitionNodesOptions,
@@ -153,12 +153,15 @@ import { useQuantityUnit } from '@/hooks/use-quantity-unit';
 import { useReloadForUser } from '@/hooks/use-reload-for-user';
 import { useSearchNavigation } from '@/hooks/use-search-navigation';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
+import { isSilentApiError } from '@/lib/api-error';
+import { DraftConflictError } from '@/lib/draft-store';
 import { queryKeys } from '@/lib/key-factory';
 import { LocalDataUnavailableError, onlineOrDevice, requireOnline } from '@/lib/local-data';
 import { isDeviceAccess } from '@/lib/offline-access';
 import { isOnline, useOnline } from '@/lib/online';
 import { openReport } from '@/lib/open-report';
 import { randomId } from '@/lib/random-id';
+import { reportApiError } from '@/lib/report-error';
 import { REQUISITION_STATUS, REQUISITION_STATUSES } from '@/lib/requisition-status';
 import { revealField } from '@/lib/reveal-field';
 import { RIGHTS } from '@/lib/rights';
@@ -207,6 +210,7 @@ let shownRequisitionId: string | undefined;
 export const Route = createFileRoute('/(protected)/_protected/requisitions/view_/$requisitionId')({
   validateSearch: searchSchema,
   staticData: {
+    rights: [RIGHTS.requisitionView],
     crumbKey: 'requisitions.requisition',
     crumbParentSearch: (search) => requisitionSearchSchema.parse(search),
   },
@@ -261,7 +265,7 @@ export const Route = createFileRoute('/(protected)/_protected/requisitions/view_
         throw error;
       })) ?? [];
     if (!userId || userChanged() || !access || !record) return;
-    if (needsUnskipSetting(record)) queryClient.prefetchQuery(unskipSettingOptions());
+    queryClient.prefetchQuery(unskipSettingOptions());
     queryClient.prefetchQuery(requisitionStatusMessagesOptions(record.id));
     queryClient.prefetchQuery(facilityOptions(record.facility.id));
     const [products, approvedProducts, period, currency, program] = requisitionGridQueries(record);
@@ -388,12 +392,12 @@ function RequisitionReadShell({
               <RequisitionTabsPending
                 record={record}
                 tab={search.tab}
+                search={{ product: search.product, skipped: search.skipped }}
                 showNonFullSupply={pending.showNonFullSupply}
                 editing={pending.editing}
                 supplyingStock={pending.supplyingStock}
                 unit={quantity.unit}
                 canSwitch={quantity.canSwitch}
-                hideSkipped={hidesSkipped(record.template, search.tab)}
               />
             )}
           </div>
@@ -415,6 +419,17 @@ function lifecycleLanded(kind: EditorAction, fresh: RequisitionRecord, node?: st
 }
 
 class PatientsPayloadError extends Error {}
+
+function reportRequisitionActionError(error: unknown) {
+  if (
+    !(
+      error instanceof DraftConflictError ||
+      error instanceof RequisitionRetryConflict ||
+      error instanceof ApprovalInProgress
+    )
+  )
+    reportApiError(error);
+}
 
 function RequisitionBody({
   data,
@@ -695,7 +710,9 @@ function RequisitionBody({
     if (refreshMode === 'wait') return refresh;
     savedRefresh.current = refresh;
     void refresh.catch((error: unknown) => {
-      if (scope === getSessionScope()) setFailure(toRequisitionFailure(error));
+      if (scope !== getSessionScope() || isSilentApiError(error)) return;
+      reportRequisitionActionError(error);
+      setFailure(toRequisitionFailure(error, false));
     });
     void refresh
       .finally(() => {
@@ -985,7 +1002,8 @@ function RequisitionBody({
     } catch (error) {
       if (!mutation.isCurrent()) return false;
       setAction(null);
-      if (error instanceof PatientsPayloadError) return false;
+      if (error instanceof PatientsPayloadError || isSilentApiError(error)) return false;
+      reportRequisitionActionError(error);
       const failure =
         uncertain.current && isApprovalKind(uncertain.current.kind)
           ? { kind: 'reconciling' as const }
@@ -1009,8 +1027,9 @@ function RequisitionBody({
             return mutation.isCurrent();
           }
         } catch (recoveryError) {
-          if (!mutation.isCurrent()) return false;
-          setFailure(toRequisitionFailure(recoveryError));
+          if (!mutation.isCurrent() || isSilentApiError(recoveryError)) return false;
+          reportRequisitionActionError(recoveryError);
+          setFailure(toRequisitionFailure(recoveryError, false));
           return false;
         }
       }
@@ -1044,7 +1063,7 @@ function RequisitionBody({
     successTitle: t('requisitions.requisition.printed-title'),
     successDescription: t('requisitions.requisition.printed'),
     errorTitle: t('requisitions.requisition.print-error-title'),
-    errorDescription: t('requisitions.requisition.print-error'),
+    errorDescription: t('error.description'),
     refusedDescription: t('requisitions.requisition.print-refused'),
   });
   const pending = busy || print.isPending;
@@ -1307,6 +1326,7 @@ function RequisitionBody({
                 <RequisitionTabsPending
                   record={record}
                   tab={search.tab}
+                  search={{ product: search.product, skipped: search.skipped }}
                   showNonFullSupply={!!program.showNonFullSupplyTab}
                   editing={{ ...policy, deviceAvailable: editor.device.deviceAvailable }}
                   supplyingStock={
@@ -1314,7 +1334,6 @@ function RequisitionBody({
                     !!record.template.columnsMap.supplyingFacilityStockOnHand?.isDisplayed
                   }
                   unit={unit}
-                  hideSkipped={hidesSkipped(record.template, search.tab)}
                   canSwitch={canSwitch}
                 />
               }
@@ -1469,10 +1488,17 @@ function RequisitionBody({
             }
             if (!target) return;
             const tab = target.fullSupply ? 'fullSupply' : 'nonFullSupply';
-            const lines = filterLines(
-              currentLines().filter((model) => model.fullSupply === target.fullSupply),
-              { hideSkipped: hidesSkipped(record.template, tab) },
+            document.dispatchEvent(
+              new CustomEvent('requisition-lines-refresh', {
+                detail: { requisitionId: record.id },
+              }),
             );
+            const tabLines = currentLines().filter(
+              (model) => model.fullSupply === target.fullSupply,
+            );
+            const lines = filterLines(tabLines, {
+              hidden: hidesSkipped(record.template, tab) ? skippedLineIds(tabLines) : undefined,
+            });
             const page =
               Math.floor(
                 lines.findIndex((model) => model.line.id === target.id) / (search.detailSize ?? 10),
@@ -1633,6 +1659,8 @@ function RequisitionPolicyTabs({
             approver: policy.approver,
             patientsEditable: policy.patientsEditable,
             skipLines: policy.skipLines,
+            skippedFilter: policy.skippedFilter,
+            productFilter: policy.productFilter,
             addFullSupplyProduct: policy.addFullSupplyProduct,
             addNonFullSupplyProduct: policy.addNonFullSupplyProduct,
           }
@@ -1645,6 +1673,8 @@ function RequisitionPolicyTabs({
       policy.approver,
       policy.patientsEditable,
       policy.skipLines,
+      policy.skippedFilter,
+      policy.productFilter,
       policy.addFullSupplyProduct,
       policy.addNonFullSupplyProduct,
     ],
@@ -1733,11 +1763,8 @@ function useRequisitionPolicy(data: RequisitionData) {
           ),
         )
         .map(({ id }) => id);
-  const { data: unskip } = useQuery({
-    ...unskipSettingOptions(),
-    enabled: needsUnskipSetting(record),
-  });
-  const context = capabilityContext(record, access, program, unskip?.unskipRequisition);
+  const unskip = unskipSetting(useQuery(unskipSettingOptions()));
+  const context = capabilityContext(record, access, program, unskip);
   const policies = (currentNodes.length ? currentNodes : [undefined]).map((currentNodeId) =>
     requisitionCapabilities({ ...context, currentNodeId }),
   );
@@ -1833,12 +1860,12 @@ function RequisitionPending() {
             <RequisitionTabsPending
               record={record}
               tab={search.tab}
+              search={{ product: search.product, skipped: search.skipped }}
               showNonFullSupply={pending?.showNonFullSupply}
               editing={pending?.editing}
               supplyingStock={pending?.supplyingStock}
               unit={quantity.unit}
               canSwitch={quantity.canSwitch}
-              hideSkipped={!!record && hidesSkipped(record.template, search.tab)}
             />
           </div>
         </WorkspaceContent>
@@ -1857,7 +1884,7 @@ function capabilityContext(
   record: RequisitionRecord,
   access: PendingAccess,
   program: Program | undefined,
-  unskipWhenApproving = false,
+  unskip: UnskipSetting = {},
 ) {
   const grants = access.permissions.grants
     .filter(
@@ -1874,7 +1901,7 @@ function capabilityContext(
         }
       : record.program,
     grants,
-    unskipWhenApproving,
+    ...unskip,
     approvalNodes: approvalNodesFor(access, record.program.id),
     isSplit: !!record.extraData?.originalRequisition,
   };
@@ -1883,10 +1910,10 @@ function pendingPolicy(
   record: RequisitionRecord,
   access: PendingAccess,
   program: Program | undefined,
-  unskipWhenApproving = false,
+  unskip: UnskipSetting = {},
 ) {
   const policy = requisitionCapabilities({
-    ...capabilityContext(record, access, program, unskipWhenApproving),
+    ...capabilityContext(record, access, program, unskip),
     currentNodeId: record.supervisoryNode,
   });
   const editing: PendingEditing = { ...policy, deviceAvailable: isSecureOrigin };
@@ -1927,9 +1954,16 @@ function SectionError(props: ErrorComponentProps) {
   );
 }
 
-function needsUnskipSetting(record: RequisitionRecord) {
-  return ['AUTHORIZED', 'IN_APPROVAL'].includes(record.status);
+type UnskipSetting = { unskipWhenApproving?: boolean; unskipSettingFailed?: boolean };
+function unskipSetting({
+  data,
+  isError,
+}: {
+  data?: { unskipRequisition: boolean };
+  isError: boolean;
+}): UnskipSetting {
+  return { unskipWhenApproving: data?.unskipRequisition, unskipSettingFailed: isError };
 }
 function useCachedUnskipSetting() {
-  return useQuery({ ...unskipSettingOptions(), enabled: false }).data?.unskipRequisition;
+  return unskipSetting(useQuery({ ...unskipSettingOptions(), enabled: false }));
 }
