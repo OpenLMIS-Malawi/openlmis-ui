@@ -1,5 +1,6 @@
 import * as React from "react"
 import { usePageGatedOpen, useRetainedPortal } from "@/components/shared/page-visibility"
+import { useTopmostModal } from "@/components/shared/topmost-modal"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
 import { cn } from "cn"
 
@@ -74,9 +75,10 @@ function AlertDialogContent({
 }: AlertDialogPrimitive.Popup.Props & {
   size?: "default" | "sm" | "lg"
 }) {
+  const topmost = useTopmostModal<HTMLDivElement>(React.use(AlertDialogOpenContext))
   return (
     <AlertDialogPortal>
-      <AlertDialogOverlay />
+      <AlertDialogOverlay ref={topmost} />
       <AlertDialogPrimitive.Popup
         data-slot="alert-dialog-content"
         data-size={size}

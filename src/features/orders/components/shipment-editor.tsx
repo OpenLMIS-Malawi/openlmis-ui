@@ -477,9 +477,10 @@ function ShipmentEditor({
     },
     onError: (error, kind) => fail(error, kind),
   });
-  const pending = save.isPending || mutation.isPending || print.isPending || blocked;
+  const saving = save.isPending || mutation.isPending || print.isPending;
+  const pending = saving || blocked;
   const guard = useDiscardGuard(access.canEdit && dirty, {
-    pending,
+    pending: saving,
     allowLeave: () => leaving.current,
   });
   return (
