@@ -1,4 +1,8 @@
-export function formatFileSize(bytes: number, language: string) {
+export function formatFileSize(
+  bytes: number,
+  language: string,
+  roundingMode?: Intl.NumberFormatOptions['roundingMode'],
+) {
   const [divisor, unit]: [number, 'megabyte' | 'kilobyte' | 'byte'] =
     bytes >= 1_000_000
       ? [1_000_000, 'megabyte']
@@ -10,5 +14,6 @@ export function formatFileSize(bytes: number, language: string) {
     unit,
     unitDisplay: unit === 'byte' ? 'long' : 'short',
     maximumFractionDigits: 1,
+    roundingMode,
   }).format(bytes / divisor);
 }

@@ -9,9 +9,15 @@ import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { TranslatedFormMessages } from '@/components/i18n/translated-form-messages';
 import { importData } from '@/features/data-import/api/api';
 import { DataImportForm } from '@/features/data-import/components/data-import-form';
-import { type FileResult, MAX_ARCHIVE_BYTES } from '@/features/data-import/lib/types';
+import type { FileResult } from '@/features/data-import/lib/types';
+import {
+  facilityTypeApprovedOrderablesOptions,
+  requisitionGroupOptions,
+  supervisedFacilitiesOptions,
+} from '@/features/reference-data/api/queries';
 import { whenLeaveAllowed } from '@/hooks/use-leave-guard';
 import { queryKeys } from '@/lib/key-factory';
+import { loadRuntimeConfig } from '@/lib/runtime-config';
 import { httpError } from '@/test-utils/http-error';
 import { renderPage } from '@/test-utils/render-page';
 import en from '../../../../public/locales/en.json';
@@ -36,7 +42,14 @@ beforeEach(() => {
   vi.mocked(importData).mockReset();
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.warning).mockReset();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
+
+const untranslatedReports = () =>
+  vi
+    .mocked(console.warn)
+    .mock.calls.filter(([label]) => label === 'Untranslated import row error')
+    .map(([, details]) => (details as { messageKey: string }).messageKey);
 
 async function renderForm() {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
@@ -93,7 +106,7 @@ it('keeps Import off until a type and a valid ZIP are chosen, checking the file 
     await screen.findByText('The ZIP is too large. Split it into smaller ZIP files.'),
   ).toBeVisible();
 
-  await user.upload(fileInput(), zip('users.zip', MAX_ARCHIVE_BYTES));
+  await user.upload(fileInput(), zip('users.zip', 1_024_000));
   expect(importButton()).toHaveAttribute('aria-disabled', 'false');
 
   await user.upload(fileInput(), zip('USERS.ZIP'));
@@ -146,6 +159,9 @@ it('imports once and shows a partial result with translated row errors', async (
           errors: ['referenceData.error.user.import.role.notFound'],
         },
         { username: 'nurse2', role: 'Clerk', errors: ['Home facility is missing'] },
+        { username: 'nurse3', role: 'Clerk', errors: ['referenceData.error.user.import.xyz'] },
+        { username: 'nurse4', role: 'Clerk', errors: ['referenceData.error.user.import.xyz'] },
+        { username: 'nurse5', role: 'Clerk', errors: ['jane.doe@example.org'] },
       ],
     },
   ]);
@@ -156,6 +172,7 @@ it('imports once and shows a partial result with translated row errors', async (
   expect(within(rowErrors).getByText('No role has this name.')).toBeVisible();
   expect(within(rowErrors).getByText('Home facility is missing')).toBeVisible();
   expect(screen.getByText('2 failed')).toBeVisible();
+  expect(untranslatedReports()).toEqual(['referenceData.error.user.import.xyz']);
   expect(importButton()).toHaveAttribute('aria-disabled', 'true');
 });
 
@@ -196,6 +213,13 @@ it('confirms a clean import and refreshes the imported data and rights', async (
   vi.mocked(importData).mockResolvedValue([imported('facility.csv', 3)]);
   const { user, queryClient } = await renderForm();
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  const readers = [
+    facilityTypeApprovedOrderablesOptions({ facilityTypeCodes: ['hc'], programCode: 'PRG' })
+      .queryKey,
+    requisitionGroupOptions('group').queryKey,
+    supervisedFacilitiesOptions({ parentNodeId: 'node', programId: 'program' }).queryKey,
+  ];
+  for (const queryKey of readers) queryClient.setQueryData(queryKey, []);
   await pickType(user, 'Facilities');
   await user.upload(fileInput(), zip());
   await user.click(importButton());
@@ -207,6 +231,34 @@ it('confirms a clean import and refreshes the imported data and rights', async (
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.facilities.all }),
   );
   expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.roles.all });
+  for (const queryKey of readers)
+    expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+});
+
+it('takes the archive size limit from the deployment configuration', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(JSON.stringify({ dataImportMaxBytes: '2050' }))),
+  );
+  await loadRuntimeConfig();
+  try {
+    const { user } = await renderForm();
+    await pickType(user, 'Users');
+    expect(screen.getByText('A .zip file of up to 2 kB.')).toBeVisible();
+
+    await user.upload(fileInput(), zip('users.zip', 2051));
+    expect(
+      await screen.findByText('The ZIP is too large. Split it into smaller ZIP files.'),
+    ).toBeVisible();
+    expect(screen.getByText('2.1 kB')).toBeVisible();
+    await user.upload(fileInput(), zip('users.zip', 2050));
+    expect(importButton()).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByText('2 kB')).toBeVisible();
+  } finally {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}')));
+    await loadRuntimeConfig();
+    vi.unstubAllGlobals();
+  }
 });
 
 it('signs out once an import that was running when asked has finished', async () => {

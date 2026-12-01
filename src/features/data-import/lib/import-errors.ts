@@ -1,7 +1,7 @@
 import { isAxiosError } from 'axios';
 import type { TFunction } from 'i18next';
 import { ZodError } from 'zod';
-import { apiErrorText, serverMessage, serverMessageKey } from '@/lib/api-error';
+import { apiErrorText, serverMessageKey } from '@/lib/api-error';
 
 /** `refused`: nothing was imported; `uncertain`: earlier files may already be saved. */
 export type ImportFailure = {
@@ -32,6 +32,9 @@ export function describeImportError(error: unknown, t: TFunction): ImportFailure
   if (error instanceof ZodError)
     return { kind: 'uncertain', message: t('data-import.unreadable-result') };
   const partlySaved = t('data-import.may-be-partly-saved');
-  if (!key && !serverMessage(error)) return { kind: 'uncertain', message: partlySaved };
+  if (!key) return { kind: 'uncertain', message: partlySaved };
   return { kind: 'uncertain', explanation: partlySaved, message };
 }
+
+/** Only OpenLMIS error keys, so emails, usernames and free text never reach the console. */
+export const isErrorKey = (text: string) => /^[a-z][A-Za-z]*\.error(\.[\w-]+)+$/.test(text);

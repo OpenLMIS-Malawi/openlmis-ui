@@ -49,6 +49,7 @@ it('keeps the server text beside the partly-saved warning after a later failure'
 
 it.each([
   ['a server error without text', httpError(500)],
+  ['a server error without a key', httpError(500, { message: 'Maximum upload size exceeded' })],
   ['no response', networkError()],
 ])('shows only the partly-saved warning after %s', (_, error) => {
   expect(describeImportError(error, i18n.t)).toEqual({

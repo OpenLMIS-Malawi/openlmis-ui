@@ -20,6 +20,7 @@ export function useProductSave(productId: string) {
     onSuccess: (saved) => {
       queryClient.setQueryData(productDetailOptions(productId).queryKey, saved);
       void queryClient.invalidateQueries({ queryKey: [...queryKeys.orderables.all, 'list'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.facilityTypeApprovedProducts.all });
     },
   });
 }
