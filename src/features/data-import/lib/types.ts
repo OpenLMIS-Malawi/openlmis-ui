@@ -1,5 +1,6 @@
 import type { ParseKeys } from 'i18next';
 import { z } from 'zod';
+import { getDataImportMaxBytes } from '@/lib/runtime-config';
 
 type ImportType = {
   value: string;
@@ -30,13 +31,11 @@ export const IMPORT_TYPES = [
 export const filesOf = (type: string): readonly string[] =>
   IMPORT_TYPES.find((option) => option.value === type)?.files ?? [];
 
-export const MAX_ARCHIVE_BYTES = 1_024_000;
-
 export const zipFileSchema = z
   .custom<File | undefined>()
   .refine((file) => !file || /\.zip$/i.test(file.name), 'data-import.file-zip')
   .refine((file) => !file || file.size > 0, 'file-transfer.file-empty')
-  .refine((file) => !file || file.size <= MAX_ARCHIVE_BYTES, 'data-import.file-too-large');
+  .refine((file) => !file || file.size <= getDataImportMaxBytes(), 'data-import.file-too-large');
 
 const rowErrorSchema = z.object({
   errors: z

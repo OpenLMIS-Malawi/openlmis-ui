@@ -25,13 +25,12 @@ import {
 } from '@/components/workspace/workspace';
 import { importData } from '@/features/data-import/api/api';
 import { ImportResult } from '@/features/data-import/components/import-result';
-import { describeImportError } from '@/features/data-import/lib/import-errors';
+import { describeImportError, isErrorKey } from '@/features/data-import/lib/import-errors';
 import { importOutcome } from '@/features/data-import/lib/import-outcome';
 import {
   type FileResult,
   filesOf,
   IMPORT_TYPES,
-  MAX_ARCHIVE_BYTES,
   zipFileSchema,
 } from '@/features/data-import/lib/types';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
@@ -39,7 +38,8 @@ import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { formatFileSize } from '@/lib/file-size';
 import { queryKeys } from '@/lib/key-factory';
 import { useOnline } from '@/lib/online';
-import { reportApiError } from '@/lib/report-error';
+import { reportApiError, reportUntranslatedKeys } from '@/lib/report-error';
+import { getDataImportMaxBytes } from '@/lib/runtime-config';
 import { getSessionUserId } from '@/lib/session-scope';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 import { invalidateUserQueries } from '@/lib/user-queries';
@@ -53,6 +53,9 @@ const IMPORTED_DATA = [
   queryKeys.programs.all,
   queryKeys.geographicZones.all,
   queryKeys.roles.all,
+  queryKeys.facilityTypeApprovedProducts.all,
+  queryKeys.requisitionGroups.all,
+  [...queryKeys.supervisoryNodes.all, 'facilities'],
 ];
 
 export function DataImportHeader() {
@@ -141,6 +144,13 @@ export function DataImportForm() {
         toast.warning(t('data-import.warning-title'), {
           description: t('data-import.warning-description'),
         });
+      reportUntranslatedKeys(
+        'Untranslated import row error',
+        results
+          .flatMap((result) => result.errors?.flatMap((row) => row.errors) ?? [])
+          .filter(isErrorKey),
+        { path: '/importData' },
+      );
       void refreshImportedData();
     },
     onError: (error) => {
@@ -244,13 +254,17 @@ export function DataImportForm() {
                         accept=".zip"
                         label={t('data-import.zip-file')}
                         description={t('data-import.zip-file-description', {
-                          size: formatFileSize(MAX_ARCHIVE_BYTES, i18n.language),
+                          size: formatFileSize(getDataImportMaxBytes(), i18n.language, 'floor'),
                         })}
                         emptyLabel={t('data-import.select-file')}
                         removeLabel={t('file-transfer.remove-file')}
                         fileSize={
                           field.state.value
-                            ? formatFileSize(field.state.value.size, i18n.language)
+                            ? formatFileSize(
+                                field.state.value.size,
+                                i18n.language,
+                                field.state.value.size > getDataImportMaxBytes() ? 'ceil' : 'floor',
+                              )
                             : undefined
                         }
                         describedBy={failure ? errorId : undefined}

@@ -179,7 +179,12 @@ function ApprovalForm({ product, approval, readOnly, onDone }: ApprovalFormProps
       return addApproval({ orderableId: product.id, facilityType, program, stock });
     },
     onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: productApprovalsOptions(product.id).queryKey }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: productApprovalsOptions(product.id).queryKey }),
+        queryClient.invalidateQueries({
+          queryKey: [...queryKeys.facilityTypeApprovedProducts.all, 'types'],
+        }),
+      ]),
   });
 
   const form = useAppForm({
