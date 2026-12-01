@@ -71,3 +71,29 @@ it('warns that users may have lost roles although none of their rows imported', 
     ),
   ).toBeVisible();
 });
+
+it('shows row errors ten at a time', () => {
+  const errors = Array.from({ length: 11 }, (_, index) => ({
+    username: `user${index + 1}`,
+    errors: ['Home facility is missing'],
+  }));
+  render(
+    <ImportResult
+      headingRef={createRef()}
+      results={[
+        {
+          fileName: 'user.csv',
+          totalEntriesCount: 11,
+          successfulEntriesCount: 0,
+          failedEntriesCount: 11,
+          errors,
+        },
+      ]}
+    />,
+  );
+
+  const rowErrors = screen.getByRole('region', { name: 'Errors In user.csv' });
+  expect(within(rowErrors).getByText('user10')).toBeVisible();
+  expect(within(rowErrors).queryByText('user11')).not.toBeInTheDocument();
+  expect(within(rowErrors).getByRole('button', { name: 'Next Page' })).toBeEnabled();
+});

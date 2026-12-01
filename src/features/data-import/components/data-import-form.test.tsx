@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from 'i18next';
@@ -98,6 +98,14 @@ it('keeps Import off until a type and a valid ZIP are chosen, checking the file 
 
   await user.upload(fileInput(), zip('USERS.ZIP'));
   expect(importButton()).toHaveAttribute('aria-disabled', 'false');
+
+  act(() => onlineManager.setOnline(false));
+  try {
+    expect(importButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(importButton()).toHaveAccessibleDescription('Connect to use this action.');
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
 });
 
 it('imports once and shows a partial result with translated row errors', async () => {
