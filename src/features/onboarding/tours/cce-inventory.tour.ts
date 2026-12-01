@@ -31,16 +31,16 @@ export const cceInventoryTour: Tour = {
       content: 'onboarding.cce-inventory.picker.content',
     },
     {
+      anchor: TOUR_ANCHORS.cceExport,
+      title: 'onboarding.cce-inventory.export.title',
+      content: 'onboarding.cce-inventory.export.content',
+    },
+    {
       anchor: TOUR_ANCHORS.listFilters,
       title: 'onboarding.cce-inventory.filters.title',
       content: 'onboarding.cce-inventory.filters.content',
     },
     viewSortStep,
-    {
-      anchor: TOUR_ANCHORS.cceExport,
-      title: 'onboarding.cce-inventory.export.title',
-      content: 'onboarding.cce-inventory.export.content',
-    },
     {
       anchor: TOUR_ANCHORS.cceAdd,
       title: 'onboarding.cce-inventory.add.title',

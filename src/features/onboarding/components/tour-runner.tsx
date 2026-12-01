@@ -50,6 +50,15 @@ const presentSteps = (tour: Tour, anyway = false) =>
         (step) => shownAnchor(step.anchor) && (!step.spotlight || shownAnchor(step.spotlight)),
       );
 
+/** Inside a sticky footer such as an editor's Save bar, which stays in view without scrolling. */
+const isPinnedBelow = (element: Element | null): boolean => {
+  for (let at = element; at; at = at.parentElement) {
+    const { position, bottom } = getComputedStyle(at);
+    if (position === 'fixed' || (position === 'sticky' && bottom !== 'auto')) return true;
+  }
+  return false;
+};
+
 const nextFrame = () =>
   new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
@@ -215,10 +224,11 @@ function TourPlayer({
           : undefined;
         const columnTarget = inColumn?.(targetElement);
         const spotlightTarget = inColumn?.(() => band() ?? holder()) ?? holder;
-        const centered = step.placement === 'center';
+        // Joyride never scrolls for centred steps but does for sticky parts, which are already shown.
+        const still = step.placement === 'center' || isPinnedBelow(targetElement());
         // A wide table scrolls sideways; bring the target into view so the tooltip can reach it.
         const reveal = async () => {
-          if (centered) return;
+          if (still) return;
           (columnTarget ?? targetElement)()?.scrollIntoView({
             block: 'nearest',
             inline: 'nearest',
@@ -232,6 +242,7 @@ function TourPlayer({
             spotlightTarget,
             scrollTarget: columnTarget ?? targetElement,
           }),
+          skipScroll: still,
           floatingOptions: {
             middleware: step.spotlight ? [fitHeight, clearSpotlight(spotlightTarget)] : [fitHeight],
           },

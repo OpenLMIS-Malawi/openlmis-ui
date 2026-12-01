@@ -6,14 +6,14 @@ export const stockCardTour: Tour = {
   routeIds: ['/(protected)/_protected/stock-management/stock-on-hand_/$stockCardId'],
   steps: [
     {
-      anchor: TOUR_ANCHORS.stockCardPrint,
-      title: 'onboarding.stock-card.print.title',
-      content: 'onboarding.stock-card.print.content',
-    },
-    {
       anchor: TOUR_ANCHORS.stockCardSummary,
       title: 'onboarding.stock-card.summary.title',
       content: 'onboarding.stock-card.summary.content',
+    },
+    {
+      anchor: TOUR_ANCHORS.stockCardPrint,
+      title: 'onboarding.stock-card.print.title',
+      content: 'onboarding.stock-card.print.content',
     },
     {
       anchor: TOUR_ANCHORS.stockCardUnit,
