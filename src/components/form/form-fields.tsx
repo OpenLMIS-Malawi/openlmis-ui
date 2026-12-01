@@ -891,6 +891,7 @@ type FileFieldProps = Omit<FieldProps, 'layout' | 'hideErrors'> & {
   removeLabel: string;
   fileSize?: string;
   describedBy?: string;
+  size?: 'default' | 'lg';
 };
 
 export function FileField({
@@ -903,6 +904,7 @@ export function FileField({
   removeLabel,
   fileSize,
   describedBy,
+  size = 'default',
 }: FileFieldProps) {
   const field = useFieldContext<File | undefined>();
   const input = useRef<HTMLInputElement>(null);
@@ -930,6 +932,7 @@ export function FileField({
           onBlur={field.handleBlur}
           onClick={() => input.current?.click()}
           ref={choose}
+          size={size}
           type="button"
           variant="outline"
           width="full"
