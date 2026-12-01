@@ -167,11 +167,6 @@ export function DataImportForm() {
   const busy = importing.isPending || submitting;
   const failure = importing.isError ? describeImportError(importing.error, t) : null;
   const guard = useDiscardGuard(file !== undefined, { pending: busy });
-  const { leaveIfAsked } = guard;
-  // A sign-out asked for during the import goes ahead once there is no file left to lose.
-  useEffect(() => {
-    if (!busy && file === undefined) leaveIfAsked();
-  }, [busy, file, leaveIfAsked]);
 
   const disabled = busy || !online || !type || !fileValid;
   const hint = busy
@@ -319,7 +314,6 @@ export function DataImportForm() {
       <DiscardChangesDialog
         description={t('file-transfer.discard-description')}
         {...guard.dialog}
-        open={guard.dialog.open && file !== undefined}
       />
     </>
   );
