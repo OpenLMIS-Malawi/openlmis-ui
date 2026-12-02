@@ -1103,7 +1103,7 @@ function RequisitionBody({
     );
   }, [data.record, data.accessEpoch, record, dirty, editor]);
   const guard = useDiscardGuard(dirty, {
-    pending: pending || refreshingSaved,
+    pending: pending || (refreshingSaved && !editor.device.deviceAvailable),
     allowLeave: () => finished.current,
     flushBeforeLeave: editor.device.deviceAvailable
       ? async () => {

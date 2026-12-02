@@ -1,6 +1,7 @@
 import { useBlocker } from '@tanstack/react-router';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { isUnloadAllowed, type LeaveIntent, useLeaveGuard } from '@/hooks/use-leave-guard';
+import { getSessionScope } from '@/lib/session-scope';
 
 type DiscardGuardOptions = {
   /** True once the page may be left without asking, e.g. right after a save. */
@@ -10,7 +11,7 @@ type DiscardGuardOptions = {
   flushBeforeLeave?: () => Promise<boolean>;
 };
 
-type PendingLeave = { proceed: () => void; intent: LeaveIntent };
+type PendingLeave = { proceed: () => void; intent: LeaveIntent; scope: number };
 
 /** While there are unsaved changes, leaving the page or signing out asks first; the dialog's props. */
 export function useDiscardGuard(
@@ -46,47 +47,60 @@ export function useDiscardGuard(
       holdingClick.current = false;
       return;
     }
-    if (!leaving && pending === holdingClick.current) return;
-    if (leaving || pending || dirty) blocker.reset?.();
-    else blocker.proceed?.();
-  }, [blocked, leaving, pending, dirty, blocker.reset, blocker.proceed]);
+    if (leaving || (pending ? !holdingClick.current : holdingClick.current && dirty)) {
+      blocker.reset?.();
+    } else if (!pending && !dirty && !deviceDraft) {
+      blocker.proceed?.();
+    }
+  }, [blocked, leaving, pending, dirty, deviceDraft, blocker.reset, blocker.proceed]);
 
   const [pendingLeave, setPendingLeave] = useState<PendingLeave | null>(null);
   const heldLeave = useRef<PendingLeave | null>(null);
-  const holdLeave = useCallback((leave: PendingLeave | null) => {
+  const attemptedFlush = useRef<PendingLeave | null>(null);
+  const [flushingLeave, setFlushingLeave] = useState(false);
+  const holdLeave = useCallback((leave: PendingLeave | null, flush = false) => {
     heldLeave.current = leave;
+    attemptedFlush.current = null;
     setPendingLeave(leave);
+    setFlushingLeave(flush);
   }, []);
   const leaveIfAsked = useCallback(() => {
     const leave = heldLeave.current;
     if (!leave) return false;
     holdLeave(null);
+    if (leave.scope !== getSessionScope()) return false;
     leave.proceed();
     return true;
   }, [holdLeave]);
-  const [flushingLeave, setFlushingLeave] = useState(false);
   const flushLeave = useEffectEvent(async (leave: PendingLeave) => {
+    attemptedFlush.current = leave;
     setFlushingLeave(true);
     try {
       if ((await flushBeforeLeave?.()) && heldLeave.current === leave) leaveIfAsked();
     } finally {
-      setFlushingLeave(false);
+      if (heldLeave.current === leave) setFlushingLeave(false);
     }
   });
   const askToLeave = useCallback(
     (proceed: () => void, intent: LeaveIntent) => {
-      setFlushingLeave(deviceDraft);
-      holdLeave({ proceed, intent });
+      holdLeave({ proceed, intent, scope: getSessionScope() }, deviceDraft);
     },
     [deviceDraft, holdLeave],
   );
   useLeaveGuard(!leaving && (dirty || deviceDraft), askToLeave);
   useEffect(() => {
-    if (!pendingLeave || pending) return;
-    if (deviceDraft) void flushLeave(pendingLeave);
-    // A page that takes the leave itself right after its save gets to it first.
-    else if (leaving || !dirty) queueMicrotask(leaveIfAsked);
-  }, [pendingLeave, pending, deviceDraft, leaving, dirty, leaveIfAsked]);
+    if (!pendingLeave || heldLeave.current !== pendingLeave || pending) return;
+    if (pendingLeave.scope !== getSessionScope()) {
+      holdLeave(null);
+    } else if (deviceDraft) {
+      if (attemptedFlush.current !== pendingLeave) void flushLeave(pendingLeave);
+    } else if (leaving || !dirty) {
+      // Give a page that handles the exit immediately after saving priority.
+      queueMicrotask(() => {
+        if (heldLeave.current === pendingLeave) leaveIfAsked();
+      });
+    }
+  }, [pendingLeave, pending, deviceDraft, leaving, dirty, holdLeave, leaveIfAsked]);
   // A page that returns to its list after a save is gone before its save settles.
   const leaveOnUnmount = useEffectEvent(() => {
     if (!deviceDraft && allowLeave?.()) leaveIfAsked();

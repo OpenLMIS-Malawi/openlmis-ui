@@ -36,6 +36,7 @@ import {
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { formatFileSize } from '@/lib/file-size';
+import { formatIsolatedList } from '@/lib/isolate-values';
 import { queryKeys } from '@/lib/key-factory';
 import { useOnline } from '@/lib/online';
 import { reportApiError, reportUntranslatedKeys } from '@/lib/report-error';
@@ -86,10 +87,7 @@ export function RolesWarning() {
 
 function TypeInstructions({ type }: { type: string }) {
   const { t, i18n } = useTranslation();
-  // Each name is isolated so the list keeps the page's reading order in Arabic.
-  const files = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
-    filesOf(type).map((file) => `\u2068${file}\u2069`),
-  );
+  const files = formatIsolatedList(filesOf(type), i18n.language);
   return (
     <Alert variant="info" role="note">
       <InfoIcon />
@@ -124,8 +122,10 @@ export function DataImportForm() {
   // Imported rows may change any list, and role assignments may change the user's own rights.
   const refreshImportedData = async () => {
     await Promise.all(IMPORTED_DATA.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    if (!importing.isCurrent()) return;
     const userId = getSessionUserId();
     if (userId !== null) await invalidateUserQueries(queryClient, userId);
+    if (!importing.isCurrent()) return;
     await router.invalidate();
   };
 

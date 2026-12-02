@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 
-const OPEN_MODAL =
-  '[data-slot="dialog-content"][data-open], [data-slot="alert-dialog-content"][data-open]';
+const OPEN_MODAL = [
+  '[data-slot="dialog-content"][data-open]',
+  '[data-slot="alert-dialog-content"][data-open]',
+  '[data-slot="sheet-content"][data-open]',
+].join(', ');
 
 function portalRoot(element: Element | null) {
   let node = element;

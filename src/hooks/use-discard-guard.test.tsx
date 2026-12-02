@@ -18,6 +18,7 @@ import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it, vi } from 'vitest';
 import en from '@/../public/locales/en.json';
 import { DiscardChangesDialog } from '@/components/display/discard-changes-dialog';
+import { useLoginData } from '@/features/auth/store/login-data';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { whenLeaveAllowed } from '@/hooks/use-leave-guard';
 
@@ -400,6 +401,47 @@ describe('leaving while saving', () => {
     act(() => whenLeaveAllowed(signOut, 'sign-out'));
     await user.click(screen.getByRole('button', { name: 'Back to list' }));
     expect(await screen.findByText('/profile/list')).toBeInTheDocument();
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it('drops a held external exit when the identity changes before unmount', async () => {
+    const { user } = await renderSaving();
+    const leave = vi.fn();
+    act(() => whenLeaveAllowed(leave, 'leave'));
+    try {
+      useLoginData.setState({ referenceDataUserId: 'new-user' });
+      await user.click(screen.getByRole('button', { name: 'Back to list' }));
+      await screen.findByText('/profile/list');
+      expect(leave).not.toHaveBeenCalled();
+    } finally {
+      act(() => useLoginData.getState().clearLoginData());
+    }
+  });
+
+  it('continues a blocked navigation when the changes clear while Discard is open', async () => {
+    const { router, user } = await renderSaving();
+    await user.click(screen.getByRole('button', { name: 'Save failed' }));
+    act(() => void router.navigate({ to: '/profile/roles' }));
+    await screen.findByText('asking');
+    await user.click(screen.getByRole('button', { name: 'Changes cleared' }));
+    expect(await screen.findByText('/profile/roles')).toBeInTheDocument();
+  });
+
+  it('leaves a failed device flush for the user to answer even if the draft becomes clean', async () => {
+    const saved = Promise.withResolvers<boolean>();
+    const flush = vi.fn().mockReturnValueOnce(saved.promise).mockResolvedValue(true);
+    const { user } = await renderSaving(undefined, true, flush);
+    const signOut = vi.fn();
+    act(() => whenLeaveAllowed(signOut, 'sign-out'));
+    await user.click(screen.getByRole('button', { name: 'Save failed' }));
+    await act(() => saved.resolve(false));
+    await screen.findByText('asking');
+
+    await user.click(screen.getByRole('button', { name: 'Changes cleared' }));
+    expect(flush).toHaveBeenCalledOnce();
+    expect(signOut).not.toHaveBeenCalled();
+    expect(screen.getByText('asking')).toBeInTheDocument();
+    act(() => guard.dialog.onDiscard());
     expect(signOut).toHaveBeenCalledOnce();
   });
 

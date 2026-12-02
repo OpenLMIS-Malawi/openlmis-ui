@@ -7,6 +7,7 @@ import { initReactI18next } from 'react-i18next';
 import { toast } from 'sonner';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { TranslatedFormMessages } from '@/components/i18n/translated-form-messages';
+import { useLoginData } from '@/features/auth/store/login-data';
 import { importData } from '@/features/data-import/api/api';
 import { DataImportForm } from '@/features/data-import/components/data-import-form';
 import type { FileResult } from '@/features/data-import/lib/types';
@@ -16,12 +17,15 @@ import {
   supervisedFacilitiesOptions,
 } from '@/features/reference-data/api/queries';
 import { whenLeaveAllowed } from '@/hooks/use-leave-guard';
-import { queryKeys } from '@/lib/key-factory';
+import { queryKeys, userRightsKey } from '@/lib/key-factory';
 import { loadRuntimeConfig } from '@/lib/runtime-config';
 import { httpError } from '@/test-utils/http-error';
 import { renderPage } from '@/test-utils/render-page';
 import en from '../../../../public/locales/en.json';
 
+vi.mock('@/features/auth/api/api', () => ({
+  fetchPermissionStrings: vi.fn(async () => ['REQUISITION_VIEW']),
+}));
 vi.mock('@/features/data-import/api/api', () => ({ importData: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn() } }));
 
@@ -53,14 +57,14 @@ const untranslatedReports = () =>
 
 async function renderForm() {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  renderPage(
+  const router = renderPage(
     <TranslatedFormMessages>
       <DataImportForm />
     </TranslatedFormMessages>,
     { queryClient },
   );
   await screen.findByRole('button', { name: 'Import' });
-  return { user: userEvent.setup({ applyAccept: false }), queryClient };
+  return { user: userEvent.setup({ applyAccept: false }), queryClient, router };
 }
 
 const imported = (fileName: string, total: number): FileResult => ({
@@ -233,6 +237,42 @@ it('confirms a clean import and refreshes the imported data and rights', async (
   expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.roles.all });
   for (const queryKey of readers)
     expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+});
+
+it.each([
+  { during: 'imported-data refresh', uncertain: false },
+  { during: 'rights refresh', uncertain: true },
+])('stops refreshing when the identity changes during $during', async ({ during, uncertain }) => {
+  if (uncertain) vi.mocked(importData).mockRejectedValue(httpError(500, {}));
+  else vi.mocked(importData).mockResolvedValue([imported('user.csv', 1)]);
+
+  useLoginData.setState({ referenceDataUserId: 'importer' });
+  try {
+    const { user, queryClient, router } = await renderForm();
+    const blockedKey =
+      during === 'rights refresh' ? userRightsKey('importer') : queryKeys.roles.all;
+    const refreshed = Promise.withResolvers<void>();
+    const invalidate = queryClient.invalidateQueries.bind(queryClient);
+    const refreshQueries = vi
+      .spyOn(queryClient, 'invalidateQueries')
+      .mockImplementation((filters) =>
+        filters?.queryKey?.join() === blockedKey.join() ? refreshed.promise : invalidate(filters),
+      );
+    const refreshRoute = vi.spyOn(router, 'invalidate');
+    await pickType(user, 'Users');
+    await user.upload(fileInput(), zip());
+    await user.click(importButton());
+    await waitFor(() => expect(refreshQueries).toHaveBeenCalledWith({ queryKey: blockedKey }));
+
+    await act(async () => {
+      useLoginData.setState({ referenceDataUserId: 'new-user' });
+      refreshed.resolve();
+    });
+    expect(refreshQueries).not.toHaveBeenCalledWith({ queryKey: userRightsKey('new-user') });
+    expect(refreshRoute).not.toHaveBeenCalled();
+  } finally {
+    await act(() => useLoginData.getState().clearLoginData());
+  }
 });
 
 it('takes the archive size limit from the deployment configuration', async () => {
