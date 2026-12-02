@@ -414,7 +414,7 @@ describe('leaving while saving', () => {
       await screen.findByText('/profile/list');
       expect(leave).not.toHaveBeenCalled();
     } finally {
-      useLoginData.getState().clearLoginData();
+      act(() => useLoginData.getState().clearLoginData());
     }
   });
 
