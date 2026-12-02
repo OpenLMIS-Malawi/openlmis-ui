@@ -31,9 +31,7 @@ export function describeImportError(error: unknown, t: TFunction): ImportFailure
   if (status === 403) return { kind: 'refused', message };
   if (error instanceof ZodError)
     return { kind: 'uncertain', message: t('data-import.unreadable-result') };
-  const partlySaved = t('data-import.may-be-partly-saved');
-  if (!key) return { kind: 'uncertain', message: partlySaved };
-  return { kind: 'uncertain', explanation: partlySaved, message };
+  return { kind: 'uncertain', explanation: t('data-import.may-be-partly-saved'), message };
 }
 
 /** Only OpenLMIS error keys, so emails, usernames and free text never reach the console. */
