@@ -25,6 +25,7 @@ export const homeTour: Tour = {
       anchor: TOUR_ANCHORS.shellNavigation,
       title: 'onboarding.home.navigation.title',
       content: 'onboarding.home.navigation.content',
+      points: ['onboarding.home.navigation.legacy'],
       placement: 'inline-end',
     },
     ...SECTIONS.map(
@@ -41,6 +42,7 @@ export const homeTour: Tour = {
       anchor: TOUR_ANCHORS.shellMenuToggle,
       title: 'onboarding.home.menu-toggle.title',
       content: 'onboarding.home.menu-toggle.content',
+      points: ['onboarding.home.menu-toggle.phone'],
     },
     {
       anchor: TOUR_ANCHORS.shellSearch,

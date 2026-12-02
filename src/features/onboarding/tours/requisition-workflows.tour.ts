@@ -75,6 +75,7 @@ const approveTour: Tour = {
       anchor: TOUR_ANCHORS.listSelect,
       title: 'onboarding.requisitions-approve.select.title',
       content: 'onboarding.requisitions-approve.select.content',
+      points: ['onboarding.requisitions-approve.select.bar'],
     },
   ],
 };
@@ -123,6 +124,10 @@ const batchTour: Tour = {
       anchor: TOUR_ANCHORS.batchActions,
       title: 'onboarding.requisitions-batch.actions.title',
       content: 'onboarding.requisitions-batch.actions.content',
+      points: [
+        'onboarding.requisitions-batch.actions.approve',
+        'onboarding.requisitions-batch.actions.result',
+      ],
       placement: 'top',
     },
   ],
@@ -147,6 +152,10 @@ const convertTour: Tour = {
       anchor: TOUR_ANCHORS.listSelect,
       title: 'onboarding.requisitions-convert.select.title',
       content: 'onboarding.requisitions-convert.select.content',
+      points: [
+        'onboarding.requisitions-convert.select.bar',
+        'onboarding.requisitions-convert.select.confirm',
+      ],
     },
     {
       anchor: TOUR_ANCHORS.convertDepot,
@@ -195,6 +204,10 @@ const orderDraftsTour: Tour = {
       anchor: TOUR_ANCHORS.orderTabs,
       title: 'onboarding.requisitions-order-drafts.tabs.title',
       content: 'onboarding.requisitions-order-drafts.tabs.content',
+      points: [
+        'onboarding.requisitions-order-drafts.tabs.marks',
+        'onboarding.requisitions-order-drafts.tabs.delete',
+      ],
     },
     {
       anchor: TOUR_ANCHORS.orderSummary,

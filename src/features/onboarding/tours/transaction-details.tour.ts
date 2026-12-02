@@ -31,6 +31,10 @@ export const transactionDetailsTour: Tour = {
       anchor: TOUR_ANCHORS.transactionDetailsLines,
       title: 'onboarding.transaction-details.lines.title',
       content: 'onboarding.transaction-details.lines.content',
+      points: [
+        'onboarding.transaction-details.lines.reversed',
+        'onboarding.transaction-details.lines.reversal',
+      ],
       placement: 'top',
     },
   ],

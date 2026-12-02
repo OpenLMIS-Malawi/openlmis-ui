@@ -38,6 +38,7 @@ export const stockOnHandTour: Tour = {
       spotlight: TOUR_ANCHORS.stockOnHandResults,
       title: 'onboarding.stock-on-hand.results.title',
       content: 'onboarding.stock-on-hand.results.content',
+      points: ['onboarding.stock-on-hand.results.lots', 'onboarding.stock-on-hand.results.view'],
     },
   ],
 };

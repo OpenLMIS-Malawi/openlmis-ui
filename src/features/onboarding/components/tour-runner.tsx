@@ -256,7 +256,7 @@ function TourPlayer({
               <p>
                 <TourText i18nKey={step.content} />
               </p>
-              {step.points && (
+              {!!step.points?.length && (
                 <ul className="mt-2 flex list-disc flex-col gap-1 ps-4">
                   {step.points.map((point) => (
                     <li key={point}>

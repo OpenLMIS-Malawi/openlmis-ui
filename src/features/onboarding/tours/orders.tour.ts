@@ -208,6 +208,10 @@ const podDetailTour: Tour = {
       column: 'orders.pod.accepted',
       title: 'onboarding.orders-pod-detail.accepted.title',
       content: 'onboarding.orders-pod-detail.accepted.content',
+      points: [
+        'onboarding.orders-pod-detail.accepted.returned',
+        'onboarding.orders-pod-detail.accepted.vvm',
+      ],
       placement: 'inline-start',
     },
     {

@@ -4,6 +4,9 @@ import {
   FilterIcon,
   HistoryIcon,
   type LucideIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SearchIcon,
   Settings2Icon,
 } from 'lucide-react';
 import { Children, type ReactElement } from 'react';
@@ -39,6 +42,9 @@ export const TOUR_TOKENS = {
   showGuide: <Control icon={CircleHelpIcon} label="onboarding.show-guide" />,
   filters: <Control icon={FilterIcon} label="data-table.filters" />,
   view: <Control icon={Settings2Icon} label="data-table.view" />,
+  search: <Control icon={SearchIcon} label="facility-program.search" />,
+  add: <Control icon={PlusIcon} label="stock-events.add" />,
+  refresh: <Control icon={RefreshCwIcon} label="home.refresh" />,
 } satisfies Record<string, ReactElement>;
 
 type TourToken = keyof typeof TOUR_TOKENS;

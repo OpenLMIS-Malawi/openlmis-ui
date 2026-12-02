@@ -34,6 +34,7 @@ export const reverseTour: Tour = {
       column: 'stock-event-reverse.cancel-reason',
       title: 'onboarding.reverse.reason.title',
       content: 'onboarding.reverse.reason.content',
+      points: ['onboarding.reverse.reason.balance'],
       placement: 'inline-start',
     },
     {

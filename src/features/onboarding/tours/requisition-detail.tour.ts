@@ -29,6 +29,11 @@ export const requisitionDetailTour: Tour = {
       anchor: TOUR_ANCHORS.requisitionGridToolbar,
       title: 'onboarding.requisition-detail.grid-toolbar.title',
       content: 'onboarding.requisition-detail.grid-toolbar.content',
+      points: [
+        'onboarding.requisition-detail.grid-toolbar.search',
+        'onboarding.requisition-detail.grid-toolbar.view',
+        'onboarding.requisition-detail.grid-toolbar.more',
+      ],
     },
     {
       // The grid fills the screen, so the tooltip hangs from its toolbar just above it.

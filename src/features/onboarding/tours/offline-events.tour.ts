@@ -27,6 +27,12 @@ export const offlineEventsTour: Tour = {
       anchor: TOUR_ANCHORS.offlineEventsTabs,
       title: 'onboarding.offline-events.tabs.title',
       content: 'onboarding.offline-events.tabs.content',
+      points: [
+        'onboarding.offline-events.tabs.pending',
+        'onboarding.offline-events.tabs.errors',
+        'onboarding.offline-events.tabs.synced',
+        'onboarding.offline-events.tabs.counts',
+      ],
     },
     {
       anchor: TOUR_ANCHORS.listFilters,
@@ -43,6 +49,10 @@ export const offlineEventsTour: Tour = {
       select: offlineEventsTab('pending'),
       title: 'onboarding.offline-events.events.title',
       content: 'onboarding.offline-events.events.content',
+      points: [
+        'onboarding.offline-events.events.details',
+        'onboarding.offline-events.events.extra',
+      ],
     },
     {
       ...ON_EVENTS,
@@ -117,6 +127,11 @@ export const offlineEventsTour: Tour = {
       select: offlineEventsTab('errors'),
       title: 'onboarding.offline-events.refused.title',
       content: 'onboarding.offline-events.refused.content',
+      points: [
+        'onboarding.offline-events.refused.retry',
+        'onboarding.offline-events.refused.copy',
+        'onboarding.offline-events.refused.dismiss',
+      ],
       column: 'offline-events.error-message',
       placement: 'inline-start',
       legend: [
@@ -145,6 +160,12 @@ export const offlineEventsTour: Tour = {
       select: offlineEventsTab('errors'),
       title: 'onboarding.offline-events.review.title',
       content: 'onboarding.offline-events.review.content',
+      points: [
+        'onboarding.offline-events.review.check',
+        'onboarding.offline-events.review.choose',
+        'onboarding.offline-events.review.twice',
+        'onboarding.offline-events.review.rights',
+      ],
       column: 'offline-events.error-message',
       placement: 'inline-start',
       legend: [
@@ -161,6 +182,10 @@ export const offlineEventsTour: Tour = {
       select: offlineEventsTab('synced'),
       title: 'onboarding.offline-events.synced.title',
       content: 'onboarding.offline-events.synced.content',
+      points: [
+        'onboarding.offline-events.synced.details',
+        'onboarding.offline-events.synced.remove',
+      ],
     },
   ],
 };

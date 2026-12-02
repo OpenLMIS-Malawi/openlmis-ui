@@ -20,6 +20,13 @@ describe('tour copy tokens', () => {
     expect(unknown).toEqual([]);
   });
 
+  it('keeps every English text within 35 words, each point counted on its own', () => {
+    const long = tourCopy
+      .map(([key, text]) => `${key}: ${text.split(/\s+/).filter(Boolean).length}`)
+      .filter((entry) => Number(entry.split(': ').at(-1)) > 35);
+    expect(long).toEqual([]);
+  });
+
   it.each(Object.entries({ ar, es, fr, pt }))('keeps every token in %s', (_language, catalog) => {
     const translations: Record<string, string> = catalog;
     const differ = tourCopy

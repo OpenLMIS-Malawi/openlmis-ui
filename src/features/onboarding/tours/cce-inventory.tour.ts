@@ -56,6 +56,11 @@ export const cceInventoryTour: Tour = {
       column: 'cce-inventory.functional-status',
       title: 'onboarding.cce-inventory.status.title',
       content: 'onboarding.cce-inventory.status.content',
+      points: [
+        'onboarding.cce-inventory.status.reason',
+        'onboarding.cce-inventory.status.bell',
+        'onboarding.cce-inventory.status.pencil',
+      ],
       placement: 'inline-start',
       legend: statusLegend,
     },
