@@ -52,6 +52,10 @@ address. The container writes this as `legacySupersetUrl`. For local development
 same keys in the ignored `public/config.json`. These addresses are independent of
 `VITE_API_PROXY_TARGET`. See the [deployment guide](docs/deployment/deployment.md#dashboards).
 
+`DATA_IMPORT_MAX_BYTES` sets the largest archive Data Import accepts, in bytes, written as
+`dataImportMaxBytes`; it defaults to 1024000. See the
+[deployment guide](docs/deployment/deployment.md#runtime-configuration) before raising it.
+
 `VITE_BASE_PATH` remains a build input and must match container `BASE_PATH`; see the
 [deployment guide](docs/deployment/deployment.md).
 

@@ -58,6 +58,7 @@ export function ProductGeneralForm({ product, readOnly, onDone }: ProductGeneral
     onSuccess: (saved) => {
       queryClient.setQueryData(productDetailOptions(product.id).queryKey, saved);
       void queryClient.invalidateQueries({ queryKey: [...queryKeys.orderables.all, 'list'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.facilityTypeApprovedProducts.all });
       toast.success(t('products.edit.saved-title'), {
         description: t('products.edit.saved', {
           product: productName(saved),

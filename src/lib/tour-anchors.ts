@@ -90,6 +90,7 @@ export const TOUR_ANCHORS = {
   csvInstructions: 'csv-instructions',
   dataTransferType: 'data-transfer-type',
   dataTransferData: 'data-transfer-data',
+  dataTransferFile: 'data-transfer-file',
   dataTransferSubmit: 'data-transfer-submit',
   profilePassword: 'profile-password',
   profileDetails: 'profile-details',

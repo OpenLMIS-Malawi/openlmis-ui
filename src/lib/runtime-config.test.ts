@@ -173,3 +173,15 @@ describe('getSupersetUrl', () => {
     },
   );
 });
+
+describe('getDataImportMaxBytes', () => {
+  it.each(['', 'abc', '1e6', '0'])('keeps the default limit for %j', async (value) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ dataImportMaxBytes: value }))),
+    );
+    const { getDataImportMaxBytes, loadRuntimeConfig } = await load();
+    await loadRuntimeConfig();
+    expect(getDataImportMaxBytes()).toBe(1_024_000);
+  });
+});

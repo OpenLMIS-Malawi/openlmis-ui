@@ -495,6 +495,7 @@ function RequisitionBody({
   const finished = useRef(false);
   const [attempt] = useState(createRequisitionActionAttempt);
   const [busy, setBusy] = useState(false);
+  const [refreshingSaved, setRefreshingSaved] = useState(false);
   const uncertain = useRef<{
     kind: 'submit' | 'submitAndAuthorize' | 'authorize' | 'approve' | 'reject';
     node?: string | null;
@@ -709,6 +710,7 @@ function RequisitionBody({
     const refresh = refreshSaved();
     if (refreshMode === 'wait') return refresh;
     savedRefresh.current = refresh;
+    setRefreshingSaved(true);
     void refresh.catch((error: unknown) => {
       if (scope !== getSessionScope() || isSilentApiError(error)) return;
       reportRequisitionActionError(error);
@@ -716,7 +718,9 @@ function RequisitionBody({
     });
     void refresh
       .finally(() => {
-        if (savedRefresh.current === refresh) savedRefresh.current = undefined;
+        if (savedRefresh.current !== refresh) return;
+        savedRefresh.current = undefined;
+        setRefreshingSaved(false);
       })
       .catch(() => undefined);
     return response;
@@ -1099,7 +1103,7 @@ function RequisitionBody({
     );
   }, [data.record, data.accessEpoch, record, dirty, editor]);
   const guard = useDiscardGuard(dirty, {
-    pending,
+    pending: pending || (refreshingSaved && !editor.device.deviceAvailable),
     allowLeave: () => finished.current,
     flushBeforeLeave: editor.device.deviceAvailable
       ? async () => {

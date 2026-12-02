@@ -125,7 +125,7 @@ export const NAV_GROUPS: NavGroup[] = [
         items: [
           { titleKey: 'nav.administration.manage-buq', to: '/administration/manage-buq' },
           { titleKey: 'nav.administration.data-export', to: '/administration/data-export' },
-          { titleKey: 'nav.administration.data-import', to: '#' },
+          { titleKey: 'nav.administration.data-import', to: '/administration/data-import' },
           { titleKey: 'nav.administration.reports', to: '/administration/reports' },
           {
             titleKey: 'nav.administration.report-categories',

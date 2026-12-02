@@ -55,6 +55,10 @@ function AddFacilityPage() {
           description: t('facilities.form.created', { name: saved.name || saved.code }),
         });
         void queryClient.invalidateQueries({ queryKey: queryKeys.facilities.all });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.requisitionGroups.all });
+        void queryClient.invalidateQueries({
+          queryKey: [...queryKeys.supervisoryNodes.all, 'facilities'],
+        });
         void backToList();
       }}
       onTabChange={(next) =>

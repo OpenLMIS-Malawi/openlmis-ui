@@ -1,5 +1,6 @@
 import * as React from "react"
 import { usePageGatedOpen, useRetainedPortal } from "@/components/shared/page-visibility"
+import { useTopmostModal } from "@/components/shared/topmost-modal"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
@@ -125,9 +126,10 @@ function DialogContent({
     showCloseButton?: boolean
   }) {
   const closeLabel = React.use(DialogCloseLabelContext)
+  const topmost = useTopmostModal<HTMLDivElement>(React.use(DialogOpenContext))
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay ref={topmost} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(dialogContentVariants({ size, height, layout }), className)}

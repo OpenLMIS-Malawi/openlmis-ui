@@ -24,6 +24,7 @@ import { productName } from '@/features/reference-data/lib/product-name';
 import { programName } from '@/features/reference-data/lib/programs';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { apiErrorText } from '@/lib/api-error';
+import { queryKeys } from '@/lib/key-factory';
 import { reportApiError } from '@/lib/report-error';
 
 type RemoveApprovalDialogProps = {
@@ -48,7 +49,12 @@ export function RemoveApprovalDialog({
     onError: reportApiError,
     mutationFn: (removed: Approval) => removeApproval(removed.id),
     onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: productApprovalsOptions(product.id).queryKey }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: productApprovalsOptions(product.id).queryKey }),
+        queryClient.invalidateQueries({
+          queryKey: [...queryKeys.facilityTypeApprovedProducts.all, 'types'],
+        }),
+      ]),
   });
   const approval = approvals.data?.find((item) => item.id === shown);
   const named = remove.isSuccess ? remove.variables : approval;

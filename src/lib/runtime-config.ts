@@ -10,13 +10,22 @@ type RuntimeConfig = {
   unpackedFromKitReasonId?: string;
   authServerClientId?: string;
   authServerClientSecret?: string;
+  dataImportMaxBytes?: number;
   featureFlags: Record<string, unknown>;
 };
+
+const DEFAULT_DATA_IMPORT_MAX_BYTES = 1_024_000;
 
 const useRuntimeConfigStore = create<RuntimeConfig>(() => ({ featureFlags: {} }));
 
 function asString(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined;
+}
+
+function asPositiveWholeNumber(value: unknown): number | undefined {
+  const text = String(value).trim();
+  const number = Number(text);
+  return /^\d+$/.test(text) && Number.isSafeInteger(number) && number > 0 ? number : undefined;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -36,6 +45,7 @@ export async function loadRuntimeConfig(): Promise<void> {
     const {
       authServerClientId,
       authServerClientSecret,
+      dataImportMaxBytes,
       defaultIssueReasonId,
       defaultReceiveReasonId,
       kitUnpackReasonId,
@@ -58,6 +68,7 @@ export async function loadRuntimeConfig(): Promise<void> {
       unpackedFromKitReasonId: asString(unpackedFromKitReasonId),
       authServerClientId: asString(authServerClientId),
       authServerClientSecret: asString(authServerClientSecret),
+      dataImportMaxBytes: asPositiveWholeNumber(dataImportMaxBytes),
       featureFlags: asRecord(featureFlags),
     });
   } catch {
@@ -72,6 +83,10 @@ export function getAuthClientCredentials(): { clientId?: string; clientSecret?: 
     clientSecret:
       runtimeConfig.authServerClientSecret || import.meta.env.VITE_AUTH_SERVER_CLIENT_SECRET,
   };
+}
+
+export function getDataImportMaxBytes(): number {
+  return useRuntimeConfigStore.getState().dataImportMaxBytes ?? DEFAULT_DATA_IMPORT_MAX_BYTES;
 }
 
 export function getDeploymentFlags(): Record<string, unknown> {
