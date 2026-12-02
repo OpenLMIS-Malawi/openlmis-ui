@@ -53,13 +53,13 @@ type TourToken = keyof typeof TOUR_TOKENS;
 
 const isToken = (name: string): name is TourToken => Object.hasOwn(TOUR_TOKENS, name);
 
-/** Tour copy with its `<token/>`s drawn; odd split parts are token names. */
+/** Tour copy with its `<token/>`s drawn; an unknown token stays as its name. */
 export function TourText({ i18nKey }: { i18nKey: ParseKeys }) {
   const { t } = useTranslation();
   // toArray keys the parts by position, which is fixed for a given text.
   return Children.toArray(
     t(i18nKey)
       .split(/<(\w+)\/>/)
-      .map((part, at) => (at % 2 === 0 ? part : isToken(part) && TOUR_TOKENS[part])),
+      .map((part, at) => (at % 2 === 1 && isToken(part) ? TOUR_TOKENS[part] : part)),
   );
 }

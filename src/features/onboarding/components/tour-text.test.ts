@@ -1,5 +1,8 @@
+import { render } from '@testing-library/react';
+import type { ParseKeys } from 'i18next';
+import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { TOUR_TOKENS } from '@/features/onboarding/components/tour-text';
+import { TOUR_TOKENS, TourText } from '@/features/onboarding/components/tour-text';
 import ar from '../../../../public/locales/ar.json';
 import en from '../../../../public/locales/en.json';
 import es from '../../../../public/locales/es.json';
@@ -39,5 +42,14 @@ describe('tour copy tokens', () => {
       .filter(([key, text]) => tags(translations[key] ?? '').join() !== tags(text).join())
       .map(([key]) => key);
     expect(differ).toEqual([]);
+  });
+});
+
+describe('TourText', () => {
+  it('keeps an unknown token readable as its name', () => {
+    // The test catalog is empty, so t() returns the key as the text.
+    const i18nKey = 'Open <filter/> to narrow the list.' as ParseKeys;
+    const { container } = render(createElement(TourText, { i18nKey }));
+    expect(container).toHaveTextContent('Open filter to narrow the list.');
   });
 });

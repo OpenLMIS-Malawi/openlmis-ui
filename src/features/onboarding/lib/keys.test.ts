@@ -64,7 +64,13 @@ describe('tourMove', () => {
     '<div role="searchbox" tabindex="0"></div>',
     '<div role="combobox" tabindex="0"></div>',
     '<div role="spinbutton" tabindex="0"></div>',
-  ])('leaves arrows to the text field %s', (html) => {
+    '<input type="radio" />',
+    '<div role="radio" tabindex="0"></div>',
+    '<div role="tab" tabindex="0"></div>',
+    '<div role="slider" tabindex="0"></div>',
+    '<div role="option" tabindex="0"></div>',
+    '<div role="menuitem" tabindex="0"></div>',
+  ])('leaves arrows to the control %s', (html) => {
     expect(tourMove(press('ArrowRight', {}, element(html)), 'ltr')).toBeNull();
   });
 
