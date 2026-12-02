@@ -278,10 +278,10 @@ edits, which have no prop for TypeScript to detect:
 
 | File | Required customization |
 |---|---|
-| `dialog.tsx` | Keep the app `@/components/shared/page-visibility` dependency, hidden portal state and release after visible close |
+| `dialog.tsx` | Keep the app `@/components/shared/page-visibility` dependency, hidden portal state, release after visible close and `useTopmostModal` wiring |
 | `sheet.tsx` / `dropdown-menu.tsx` / `popover.tsx` / `select.tsx` | Keep page-visibility gates and close transient overlays when the page hides |
 | `popover.tsx` | Pass the `anchor` and `collisionAvoidance` props to the positioner; keep auto-width content within the available height |
-| `alert-dialog.tsx` | Keep the page-visibility gate and retained close target; DiscardChangesDialog opts out so navigation/logout remain answerable. Preserve destructive media, the `lg` size and header/media/title `group-not-data-[size=sm]` classes so large dialogs retain the default layout |
+| `alert-dialog.tsx` | Keep the page-visibility gate, retained close target and `useTopmostModal` wiring. DiscardChangesDialog opts out of the visibility gate so navigation and logout remain answerable. Preserve destructive media, the `lg` size and header/media/title `group-not-data-[size=sm]` classes so large dialogs retain the default layout |
 | `breadcrumb.tsx` | Keep Breadcrumb `min-w-0`, BreadcrumbList `flex-nowrap whitespace-nowrap`, BreadcrumbPage `truncate`, BreadcrumbSeparator `shrink-0`, BreadcrumbItem `current` prop and no sr-only "More" in BreadcrumbEllipsis |
 | `dropdown-menu.tsx` | Preserve the warning item variant for Back To Legacy |
 | `command.tsx` | Keep disabled items muted without lowering their explanation opacity |
@@ -672,9 +672,9 @@ Follow `src/routes/(protected)/_protected.administration.users.tsx` for server-p
   `Button align="start"` becomes `justify-start font-normal`; `InputGroup size="lg"` becomes `h-9`. `selectionColumn` ships the checkbox's indeterminate-minus
   customization too.
 - Dialog, AlertDialog, Popover, Select, Combobox, DropdownMenu and Sheet import the app
-  `@/components/shared/page-visibility` gate. Its context defaults to false, keeping these
-  primitives stock-like outside the app. This is an accepted app dependency exception; strip the
-  gate when moving them into the registry.
+  `@/components/shared/page-visibility` gate, whose context defaults to false. Dialog and
+  AlertDialog also import `@/components/shared/topmost-modal`. Both app imports are accepted
+  exceptions. Strip the app wiring when moving these primitives into the registry.
 - `isRowInvalid` row tint depends on app `table.tsx` aria-invalid styling; carry that styling
   into the registry.
 - Text comes from `DataTableLabelsProvider` (English defaults); the shell's
@@ -844,9 +844,10 @@ features or i18next. Allowed variants: `DialogContent size/height/layout`, `Dial
 `ComboboxVirtualList` and `useComboboxFilter` are accepted UI exports for virtualized fields;
 keep their filtering and virtualization dependencies behind `ui/combobox.tsx`.
 The app Dialog, AlertDialog, Popover, Select, Combobox, DropdownMenu and Sheet primitives
-import `@/components/shared/page-visibility`; form-dialog and form-fields inherit this dependency.
-This is an accepted app dependency exception. The context defaults to false, keeping them
-stock-like outside the app. Strip the gate when moving these components into the registry.
+import `@/components/shared/page-visibility`, whose context defaults to false. Dialog and
+AlertDialog also import `@/components/shared/topmost-modal`. Form-dialog and form-fields
+inherit these accepted app dependencies. Strip the app wiring when moving the primitives into
+the registry.
 
 **Every toast has a short Title Case title and a detail sentence as `description`**, displayed
 at most two lines. `Toaster` supplies the translated close button; callers never pass one.
@@ -932,10 +933,12 @@ home facility, user programs, all facilities and page grants, following legacy:
 router navigation. It registers `useLeaveGuard` for exits outside the router. Reloads, updates,
 chunk Try Again and Back To Legacy call `whenLeaveAllowed` with `'leave'` for neutral wording;
 sign-outs, including password changes, pass `'sign-out'` explicitly.
-Both use `src/components/display/discard-changes-dialog.tsx`. Its `pending` option keeps leaving
-blocked during a save without offering Discard. Device drafts pass `flushBeforeLeave` to commit
-staged edits before navigation or external leave; only a failed flush asks first. Every external
-leave, including reload, update, Back To Legacy and sign-out, keeps the saved device draft.
+Both use `src/components/display/discard-changes-dialog.tsx`. During a save, `pending` holds link
+clicks on dirty pages and external exits until the save leaves nothing unsaved. Back, Forward and
+in-app navigation on device-draft pages are reset during the save. Device drafts pass
+`flushBeforeLeave` to commit staged edits before navigation or an external exit. Only a failed
+flush asks first. Every external exit, including reload, update, Back To Legacy and sign-out,
+keeps the saved device draft.
 `useBackToLegacy(hash)` appends an optional legacy hash path while keeping leave guards and
 unload handling.
 Browser reload and tab close use the native prompt. External identity changes follow
