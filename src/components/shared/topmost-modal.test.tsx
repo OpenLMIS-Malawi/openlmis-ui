@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 
 const portalOf = (element: HTMLElement) => {
   let node = element;
@@ -62,4 +63,30 @@ it('keeps a parent dialog covered while a dialog opened from it is open', async 
   const parent = screen.getByRole('dialog', { name: 'Parent', hidden: true });
   await waitFor(() => expect(portalOf(parent)).toHaveAttribute('aria-hidden', 'true'));
   expect(portalOf(child)).not.toHaveAttribute('aria-hidden');
+});
+
+it('keeps a discard dialog covered while a sheet above it is open', async () => {
+  const modals = (sheetOpen: boolean) => (
+    <>
+      <AlertDialog open>
+        <AlertDialogContent>
+          <AlertDialogTitle>Discard Changes?</AlertDialogTitle>
+        </AlertDialogContent>
+      </AlertDialog>
+      <Sheet open={sheetOpen}>
+        <SheetContent>
+          <SheetTitle>Sidebar</SheetTitle>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+  const { rerender } = render(modals(false));
+  const discard = await screen.findByRole('alertdialog', { name: 'Discard Changes?' });
+  rerender(modals(true));
+
+  await screen.findByRole('dialog', { name: 'Sidebar' });
+  await waitFor(() => expect(portalOf(discard)).toHaveAttribute('aria-hidden', 'true'));
+
+  rerender(modals(false));
+  expect(await screen.findByRole('alertdialog', { name: 'Discard Changes?' })).toBeVisible();
 });
