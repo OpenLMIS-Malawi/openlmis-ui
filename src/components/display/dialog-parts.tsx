@@ -89,6 +89,8 @@ type FieldSkeletonProps = {
   description?: string;
   /** `textarea` for the taller box of a multi-line field. */
   control?: 'input' | 'textarea';
+  /** `lg` for 36px page-level controls. */
+  size?: 'default' | 'lg';
 };
 
 /** The field's real label and help text around a placeholder input, since only the value is still loading. */
@@ -97,13 +99,18 @@ export function FieldSkeleton({
   required = false,
   description,
   control = 'input',
+  size = 'default',
 }: FieldSkeletonProps) {
   return (
     <Field aria-busy spacing="tight">
       <FieldLabel>
         <FieldLabelText label={label} required={required} />
       </FieldLabel>
-      <div className={control === 'textarea' ? 'h-16 w-full' : 'h-8 w-full'}>
+      <div
+        className={
+          control === 'textarea' ? 'h-16 w-full' : size === 'lg' ? 'h-9 w-full' : 'h-8 w-full'
+        }
+      >
         <Skeleton fill />
       </div>
       {description && <FieldDescription>{description}</FieldDescription>}

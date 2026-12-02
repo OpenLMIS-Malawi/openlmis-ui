@@ -17,10 +17,10 @@ const initiateTour: Tour = {
       content: 'onboarding.requisitions-initiate.type.content',
     },
     {
-      anchor: TOUR_ANCHORS.listTable,
+      anchor: TOUR_ANCHORS.requisitionType,
+      spotlight: TOUR_ANCHORS.listTable,
       title: 'onboarding.requisitions-initiate.periods.title',
       content: 'onboarding.requisitions-initiate.periods.content',
-      placement: 'top',
     },
     {
       anchor: TOUR_ANCHORS.requisitionProceed,
@@ -124,17 +124,17 @@ const convertTour: Tour = {
       content: 'onboarding.requisitions-convert.results.content',
     },
     {
+      anchor: TOUR_ANCHORS.listSelect,
+      title: 'onboarding.requisitions-convert.select.title',
+      content: 'onboarding.requisitions-convert.select.content',
+    },
+    {
       anchor: TOUR_ANCHORS.convertDepot,
       spotlight: TOUR_ANCHORS.listTable,
       column: 'requisitions.convert.supplying-depot',
       title: 'onboarding.requisitions-convert.depot.title',
       content: 'onboarding.requisitions-convert.depot.content',
       placement: 'inline-start',
-    },
-    {
-      anchor: TOUR_ANCHORS.listSelect,
-      title: 'onboarding.requisitions-convert.select.title',
-      content: 'onboarding.requisitions-convert.select.content',
     },
   ],
 };
