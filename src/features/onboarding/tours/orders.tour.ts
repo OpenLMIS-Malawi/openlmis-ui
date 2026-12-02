@@ -1,29 +1,30 @@
+import type { ParseKeys } from 'i18next';
 import type { Tour, TourLegendItem, TourStep } from '@/features/onboarding/lib/types';
 import { ON_LIST, sortStep, viewSortStep } from '@/features/onboarding/tours/list-steps';
+import { ORDER_STATUS, ORDER_STATUS_TONES, type OrderStatus } from '@/lib/order-status';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
-const STATUS_TONES = {
-  creating: 'secondary',
-  ordered: 'info',
-  fulfilling: 'warning',
-  shipped: 'info',
-  'in-route': 'info',
-  'ready-to-pack': 'warning',
-  received: 'success',
-  'transfer-failed': 'destructive',
-  cancelled: 'secondary',
-} as const;
-type StatusKey = keyof typeof STATUS_TONES;
+const STATUS_TEXT = {
+  CREATING: 'onboarding.orders-status.creating',
+  ORDERED: 'onboarding.orders-status.ordered',
+  FULFILLING: 'onboarding.orders-status.fulfilling',
+  SHIPPED: 'onboarding.orders-status.shipped',
+  RECEIVED: 'onboarding.orders-status.received',
+  TRANSFER_FAILED: 'onboarding.orders-status.transfer-failed',
+  IN_ROUTE: 'onboarding.orders-status.in-route',
+  READY_TO_PACK: 'onboarding.orders-status.ready-to-pack',
+  CANCELLED: 'onboarding.orders-status.cancelled',
+} satisfies Record<OrderStatus, ParseKeys>;
 
 /** Status badges drawn as the list draws them, so the step reads true on an empty list too. */
-const statusLegend = (statuses: readonly StatusKey[]): TourLegendItem[] =>
+const statusLegend = (statuses: readonly OrderStatus[]): TourLegendItem[] =>
   statuses.map((status) => ({
-    label: `orders.status.${status}`,
-    text: `onboarding.orders-status.${status}`,
-    tone: STATUS_TONES[status],
+    label: ORDER_STATUS[status],
+    text: STATUS_TEXT[status],
+    tone: ORDER_STATUS_TONES[status],
   }));
 
-const statusStep = (column: TourStep['column'], statuses: readonly StatusKey[]): TourStep => ({
+const statusStep = (column: TourStep['column'], statuses: readonly OrderStatus[]): TourStep => ({
   ...ON_LIST,
   column,
   title: 'onboarding.orders-status.title',
@@ -53,15 +54,15 @@ const ordersViewTour: Tour = {
       content: 'onboarding.orders-view.results.content',
     },
     statusStep('orders.view.columns.status', [
-      'creating',
-      'ordered',
-      'fulfilling',
-      'ready-to-pack',
-      'shipped',
-      'in-route',
-      'received',
-      'transfer-failed',
-      'cancelled',
+      'CREATING',
+      'ORDERED',
+      'FULFILLING',
+      'READY_TO_PACK',
+      'SHIPPED',
+      'IN_ROUTE',
+      'RECEIVED',
+      'TRANSFER_FAILED',
+      'CANCELLED',
     ]),
     sortStep,
     {
@@ -94,7 +95,7 @@ const fulfillmentTour: Tour = {
       title: 'onboarding.orders-fulfillment.results.title',
       content: 'onboarding.orders-fulfillment.results.content',
     },
-    statusStep('orders.fulfill.columns.status', ['ordered', 'fulfilling']),
+    statusStep('orders.fulfill.columns.status', ['ORDERED', 'FULFILLING']),
     {
       anchor: TOUR_ANCHORS.fulfillStart,
       title: 'onboarding.orders-fulfillment.start.title',
@@ -164,11 +165,11 @@ const podTour: Tour = {
       content: 'onboarding.orders-pod.results.content',
     },
     statusStep('orders.pod.columns.status', [
-      'ready-to-pack',
-      'shipped',
-      'in-route',
-      'received',
-      'transfer-failed',
+      'READY_TO_PACK',
+      'SHIPPED',
+      'IN_ROUTE',
+      'RECEIVED',
+      'TRANSFER_FAILED',
     ]),
     sortStep,
     {

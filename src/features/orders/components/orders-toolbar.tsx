@@ -8,12 +8,8 @@ import {
 import { DataTableFilters } from '@/components/data-table/data-table-filters-popover';
 import { DateFilter } from '@/components/pickers/date-filter';
 import type { ViewOrdersSearch } from '@/features/orders/lib/order-search';
-import type { OrderKind } from '@/features/orders/lib/order-status';
-import {
-  FULFILL_STATUSES,
-  ORDER_STATUS,
-  VIEW_FILTER_STATUSES,
-} from '@/features/orders/lib/order-status';
+import type { OrderKind } from '@/lib/order-status';
+import { FULFILL_STATUSES, ORDER_STATUS, VIEW_FILTER_STATUSES } from '@/lib/order-status';
 
 export const CLEARED_ORDER_FILTERS = {
   requestingFacilityId: undefined,

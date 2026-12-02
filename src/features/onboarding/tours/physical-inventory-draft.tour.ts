@@ -26,6 +26,12 @@ export const physicalInventoryDraftTour: Tour = {
       anchor: TOUR_ANCHORS.physicalInventorySaved,
       title: 'onboarding.physical-inventory-draft.saved.title',
       content: 'onboarding.physical-inventory-draft.saved.content',
+      points: [
+        'onboarding.draft-status.saved',
+        'onboarding.draft-status.saving',
+        'onboarding.draft-status.failed',
+        'onboarding.physical-inventory-draft.saved.server',
+      ],
     },
     {
       anchor: TOUR_ANCHORS.physicalInventoryUnit,

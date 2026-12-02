@@ -6,8 +6,8 @@ import {
   ORDER_DEFAULT_SORT,
   type ViewOrdersSearch,
 } from '@/features/orders/lib/order-search';
-import type { OrderKind } from '@/features/orders/lib/order-status';
 import type { useCardView } from '@/hooks/use-card-view';
+import type { OrderKind } from '@/lib/order-status';
 import { type SearchChange, searchSort } from '@/lib/table-search';
 
 export function OrdersViewOptions<T extends ViewOrdersSearch>({

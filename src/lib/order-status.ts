@@ -26,6 +26,21 @@ export const ORDER_STATUS: Record<OrderStatus, ParseKeys> = {
   CANCELLED: 'orders.status.cancelled',
 };
 
+export const ORDER_STATUS_TONES = {
+  CREATING: 'secondary',
+  ORDERED: 'info',
+  FULFILLING: 'warning',
+  SHIPPED: 'info',
+  RECEIVED: 'success',
+  TRANSFER_FAILED: 'destructive',
+  IN_ROUTE: 'info',
+  READY_TO_PACK: 'warning',
+  CANCELLED: 'secondary',
+} as const satisfies Record<
+  OrderStatus,
+  'secondary' | 'info' | 'warning' | 'success' | 'destructive'
+>;
+
 export const VIEW_FILTER_STATUSES = ORDER_STATUSES.filter((status) => status !== 'CREATING');
 export const FULFILL_STATUSES = ['ORDERED', 'FULFILLING'] as const;
 

@@ -1,5 +1,6 @@
 import type { Tour } from '@/features/onboarding/lib/types';
 import { ON_LIST, viewMenuStep, viewSortStep } from '@/features/onboarding/tours/list-steps';
+import { requisitionStatusLegend } from '@/features/onboarding/tours/requisition-statuses';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 const initiateTour: Tour = {
@@ -21,6 +22,19 @@ const initiateTour: Tour = {
       spotlight: TOUR_ANCHORS.listTable,
       title: 'onboarding.requisitions-initiate.periods.title',
       content: 'onboarding.requisitions-initiate.periods.content',
+    },
+    {
+      anchor: TOUR_ANCHORS.requisitionType,
+      spotlight: TOUR_ANCHORS.listTable,
+      column: 'requisitions.initiate.status',
+      title: 'onboarding.requisitions-status.title',
+      content: 'onboarding.requisitions-initiate.status.content',
+      points: [
+        'onboarding.requisitions-initiate.status.not-started',
+        'onboarding.requisitions-initiate.status.previous-pending',
+      ],
+      placement: 'inline-start',
+      legend: requisitionStatusLegend(['INITIATED', 'REJECTED', 'SUBMITTED', 'AUTHORIZED']),
     },
     {
       anchor: TOUR_ANCHORS.requisitionProceed,
@@ -73,6 +87,12 @@ const batchTour: Tour = {
       anchor: TOUR_ANCHORS.batchStatus,
       title: 'onboarding.requisitions-batch.status.title',
       content: 'onboarding.requisitions-batch.status.content',
+      points: [
+        'onboarding.requisitions-batch.status.offline',
+        'onboarding.draft-status.saved',
+        'onboarding.draft-status.saving',
+        'onboarding.draft-status.failed',
+      ],
     },
     {
       anchor: TOUR_ANCHORS.batchRequisition,

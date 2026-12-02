@@ -37,11 +37,11 @@ import {
   toOrderParams,
   type ViewOrdersSearch,
 } from '@/features/orders/lib/order-search';
-import type { OrderKind } from '@/features/orders/lib/order-status';
 import type { OrderSummary } from '@/features/orders/lib/types';
 import { useDeploymentTimeZone } from '@/hooks/use-deployment-time-zone';
 import { usePagedTableSearch } from '@/hooks/use-page-start';
 import { tableValue } from '@/lib/empty-value';
+import type { OrderKind } from '@/lib/order-status';
 import { type SearchChange, toPaginationState } from '@/lib/table-search';
 
 const helper = createColumnHelper<DataTableFeatures, OrderSummary>();

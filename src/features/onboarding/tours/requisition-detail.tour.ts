@@ -1,4 +1,6 @@
 import type { Tour } from '@/features/onboarding/lib/types';
+import { requisitionStatusLegend } from '@/features/onboarding/tours/requisition-statuses';
+import { REQUISITION_STATUSES } from '@/lib/requisition-status';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 export const requisitionDetailTour: Tour = {
@@ -9,6 +11,9 @@ export const requisitionDetailTour: Tour = {
       anchor: TOUR_ANCHORS.requisitionHeader,
       title: 'onboarding.requisition-detail.header.title',
       content: 'onboarding.requisition-detail.header.content',
+      legend: requisitionStatusLegend(
+        REQUISITION_STATUSES.filter((status) => status !== 'SKIPPED'),
+      ),
     },
     {
       anchor: TOUR_ANCHORS.requisitionComments,
