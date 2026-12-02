@@ -248,6 +248,8 @@ function TourPlayer({
             middleware: step.spotlight ? [fitHeight, clearSpotlight(spotlightTarget)] : [fitHeight],
           },
           title: t(step.title),
+          // Legends need room for a badge column beside its meaning.
+          data: { wide: !!step.legend },
           content: step.legend ? (
             <>
               <p>{t(step.content)}</p>
