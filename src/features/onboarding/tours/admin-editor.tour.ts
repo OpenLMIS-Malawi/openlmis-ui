@@ -111,4 +111,39 @@ const adminCsvTour: Tour = {
   ],
 };
 
-export const adminEditorTours: readonly Tour[] = [adminEditorTour, adminCsvTour];
+const adminDataTransferTour: Tour = {
+  id: 'admin-data-transfer',
+  routeIds: [
+    '/(protected)/_protected/administration/data-export',
+    '/(protected)/_protected/administration/data-import',
+  ],
+  steps: [
+    {
+      anchor: TOUR_ANCHORS.dataTransferType,
+      title: 'onboarding.admin-data-transfer.type.title',
+      content: 'onboarding.admin-data-transfer.type.content',
+    },
+    {
+      anchor: TOUR_ANCHORS.dataTransferData,
+      title: 'onboarding.admin-data-transfer.data.title',
+      content: 'onboarding.admin-data-transfer.data.content',
+    },
+    {
+      anchor: TOUR_ANCHORS.dataTransferFile,
+      title: 'onboarding.admin-data-transfer.zip-file.title',
+      content: 'onboarding.admin-data-transfer.zip-file.content',
+    },
+    {
+      anchor: TOUR_ANCHORS.dataTransferSubmit,
+      title: 'onboarding.admin-data-transfer.submit.title',
+      content: 'onboarding.admin-data-transfer.submit.content',
+      placement: 'top',
+    },
+  ],
+};
+
+export const adminEditorTours: readonly Tour[] = [
+  adminEditorTour,
+  adminCsvTour,
+  adminDataTransferTour,
+];

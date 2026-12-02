@@ -87,6 +87,21 @@ When either container variable is unset or empty, the container uses the standar
 `VITE_KIT_UNPACK_REASON_ID` and `VITE_UNPACKED_FROM_KIT_REASON_ID` in `.env`. The app has no built-in
 reason ids: missing or incorrect reasons prevent kit unpacking and show the setting to fix.
 
+`DATA_IMPORT_MAX_BYTES` is the largest archive, in bytes, that Data Import lets users send. When
+it is unset, empty or not a whole number above zero, the limit is 1024000 bytes, which matches the
+server's defaults. This value only mirrors the server and must not exceed any of the server's own
+limits. Raise them together:
+
+- referencedata `ZIPMAXSIZE`, in bytes (its `zipMaxSize`, 1024000 by default);
+- referencedata `SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE` and `SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE`
+  (`1MB` and `10MB` by default);
+- the gateway's `CLIENT_MAX_BODY_SIZE` (`1m` by default), a little above the archive size, since
+  the upload adds a few hundred bytes of form data.
+
+The server settings take sizes such as `5MB`; this one and `ZIPMAXSIZE` take plain bytes. If only
+the gateway is raised, archives above Spring's limit fail with a server error that the page cannot
+tell apart from a partly saved import.
+
 Approve a kit's contents for the facility types that unpack it. Otherwise, unpacking can add
 stock that does not appear on Stock On Hand for those facilities.
 

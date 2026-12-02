@@ -47,16 +47,27 @@ export function reportApiError(error: unknown) {
     const { config } = error;
     const status = error.response?.status;
     const path = diagnosticPath(config?.url);
-    for (const key of keys) {
-      if (key && hasApiErrorTranslation(key, (translation) => i18n.exists(translation))) continue;
-      console.warn('API request failed', {
-        method: config?.method?.toUpperCase(),
-        ...(path === undefined ? {} : { path }),
-        status,
-        messageKey: key,
-      });
-    }
+    reportUntranslatedKeys('API request failed', keys, {
+      method: config?.method?.toUpperCase(),
+      ...(path === undefined ? {} : { path }),
+      status,
+    });
   } catch {
     // Diagnostics must not interrupt failure handling.
+  }
+}
+
+export function reportUntranslatedKeys(
+  label: string,
+  keys: Iterable<string | undefined>,
+  details: Record<string, unknown>,
+) {
+  try {
+    for (const key of new Set(keys)) {
+      if (key && hasApiErrorTranslation(key, (translation) => i18n.exists(translation))) continue;
+      console.warn(label, { ...details, messageKey: key });
+    }
+  } catch {
+    // Diagnostics must not interrupt the caller.
   }
 }

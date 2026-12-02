@@ -2373,6 +2373,58 @@ it('uses neutral discard wording when device drafts are unavailable', async () =
   queryClient.clear();
 });
 
+it.each([false, true])(
+  'opens the clicked page when Sync is refreshing (device drafts: %s)',
+  async (deviceAvailable) => {
+    const drafts = await import('@/features/requisitions/hooks/use-requisition-draft');
+    const useDraft = drafts.useRequisitionDraft;
+    vi.spyOn(drafts, 'useRequisitionDraft').mockImplementation((...args) => ({
+      ...useDraft(...args),
+      deviceAvailable,
+    }));
+    const { base, router, queryClient } = await openEditor();
+    const saved = {
+      ...base,
+      eTag: '"fresh"',
+      modifiedDate: 'fresh',
+      requisitionLineItems: [
+        { ...base.requisitionLineItems[0], beginningBalance: 42 },
+        base.requisitionLineItems[1],
+      ],
+    };
+    const refreshed = Promise.withResolvers<typeof saved>();
+    vi.mocked(fetchRequisition).mockReturnValueOnce(refreshed.promise).mockResolvedValue(saved);
+    const put = Promise.withResolvers<unknown>();
+    vi.spyOn(client, 'put').mockReturnValueOnce(put.promise as never);
+    fireEvent.change(screen.getByRole('textbox', { name: 'beginningBalance: Product (P1)' }), {
+      target: { value: '42' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' }));
+    const navigateToList = () => {
+      act(() => void router.navigate({ to: '/requisitions/view' }));
+    };
+    if (!deviceAvailable) navigateToList();
+
+    put.resolve({ data: saved, headers: { etag: '"saved"' } });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' })).toBeEnabled(),
+    );
+    expect(router.state.location.pathname).not.toBe('/requisitions/view');
+    try {
+      if (deviceAvailable) {
+        navigateToList();
+        await waitFor(() => expect(router.state.location.pathname).toBe('/requisitions/view'));
+      }
+    } finally {
+      await act(() => refreshed.resolve(saved));
+    }
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/requisitions/view'));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    queryClient.clear();
+  },
+);
+
 it('uses the GET ETag after a failed Approve before retrying its PUT', async () => {
   const { base, queryClient } = await openApprover();
   const put = vi.spyOn(client, 'put').mockResolvedValue({ data: base, headers: { etag: '"old"' } });

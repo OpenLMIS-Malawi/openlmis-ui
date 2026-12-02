@@ -7,15 +7,18 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
+  useNavigate,
 } from '@tanstack/react-router';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createInstance } from 'i18next';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it, vi } from 'vitest';
 import en from '@/../public/locales/en.json';
 import { DiscardChangesDialog } from '@/components/display/discard-changes-dialog';
+import { useLoginData } from '@/features/auth/store/login-data';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { whenLeaveAllowed } from '@/hooks/use-leave-guard';
 
@@ -286,4 +289,229 @@ it('keeps comma and encoded-comma links on the same draft when switching tabs', 
   );
   await waitFor(() => expect(router.state.location.searchStr).toBe('?tab=b'));
   expect(guard.dialog.open).toBe(false);
+});
+
+let asked = false;
+let takenOnSave = false;
+
+function SavingDraft({ changed, flush }: { changed: boolean; flush?: () => Promise<boolean> }) {
+  const [dirty, setDirty] = useState(changed);
+  const [saving, setSaving] = useState(true);
+  const allowed = useRef(false);
+  const navigate = useNavigate();
+  guard = useDiscardGuard(dirty, {
+    allowLeave: () => allowed.current,
+    pending: saving,
+    flushBeforeLeave: flush,
+  });
+  if (guard.dialog.open) asked = true;
+  return (
+    <>
+      <p>{guard.dialog.open ? 'asking' : 'editing'}</p>
+      <button type="button" onClick={() => [setSaving(false), setDirty(false)]}>
+        Saved
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          flushSync(() => [setSaving(false), setDirty(false)]);
+          takenOnSave = guard.leaveIfAsked();
+        }}
+      >
+        Saved and checked
+      </button>
+      <button type="button" onClick={() => setSaving(false)}>
+        Save failed
+      </button>
+      <button type="button" onClick={() => setDirty(false)}>
+        Changes cleared
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          allowed.current = true;
+          void navigate({ to: '/profile/list' } as never);
+        }}
+      >
+        Back to list
+      </button>
+    </>
+  );
+}
+
+async function renderSaving(
+  history = createMemoryHistory({ initialEntries: ['/profile'] }),
+  changed = true,
+  flush?: () => Promise<boolean>,
+) {
+  asked = false;
+  const root = createRootRoute({ component: Outlet });
+  const routes = ['/', '/profile', '/profile/roles', '/profile/list'].map((path) =>
+    createRoute({
+      getParentRoute: () => root,
+      path,
+      component: () =>
+        path === '/profile' ? <SavingDraft changed={changed} flush={flush} /> : <p>{path}</p>,
+    }),
+  );
+  const router = createRouter({ routeTree: root.addChildren(routes), history });
+  render(<RouterProvider router={router} />);
+  await screen.findByText('editing');
+  return { router, user: userEvent.setup() };
+}
+
+describe('leaving while saving', () => {
+  it('opens a page clicked during the save once it is saved', async () => {
+    const { router, user } = await renderSaving();
+    act(() => void router.navigate({ to: '/profile/roles' }));
+    await act(async () => {});
+    expect(router.state.location.pathname).toBe('/profile');
+    await user.click(screen.getByRole('button', { name: 'Saved' }));
+    expect(await screen.findByText('/profile/roles')).toBeInTheDocument();
+    expect(asked).toBe(false);
+  });
+
+  it('signs out once the save is done, without asking', async () => {
+    const { user } = await renderSaving();
+    const signOut = vi.fn();
+    act(() => whenLeaveAllowed(signOut, 'sign-out'));
+    await user.click(screen.getByRole('button', { name: 'Saved' }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    expect(asked).toBe(false);
+  });
+
+  it('drops a page clicked during a failed save and asks before signing out', async () => {
+    const { router, user } = await renderSaving();
+    act(() => void router.navigate({ to: '/profile/roles' }));
+    await act(async () => {});
+    await user.click(screen.getByRole('button', { name: 'Save failed' }));
+    await act(async () => {});
+    expect(router.state.location.pathname).toBe('/profile');
+    expect(asked).toBe(false);
+
+    const signOut = vi.fn();
+    act(() => whenLeaveAllowed(signOut, 'sign-out'));
+    expect(await screen.findByText('asking')).toBeInTheDocument();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('signs out when the page leaves for its list before the save has settled', async () => {
+    const { user } = await renderSaving();
+    const signOut = vi.fn();
+    act(() => whenLeaveAllowed(signOut, 'sign-out'));
+    await user.click(screen.getByRole('button', { name: 'Back to list' }));
+    expect(await screen.findByText('/profile/list')).toBeInTheDocument();
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it('drops a held external exit when the identity changes before unmount', async () => {
+    const { user } = await renderSaving();
+    const leave = vi.fn();
+    act(() => whenLeaveAllowed(leave, 'leave'));
+    try {
+      useLoginData.setState({ referenceDataUserId: 'new-user' });
+      await user.click(screen.getByRole('button', { name: 'Back to list' }));
+      await screen.findByText('/profile/list');
+      expect(leave).not.toHaveBeenCalled();
+    } finally {
+      act(() => useLoginData.getState().clearLoginData());
+    }
+  });
+
+  it('continues a blocked navigation when the changes clear while Discard is open', async () => {
+    const { router, user } = await renderSaving();
+    await user.click(screen.getByRole('button', { name: 'Save failed' }));
+    act(() => void router.navigate({ to: '/profile/roles' }));
+    await screen.findByText('asking');
+    await user.click(screen.getByRole('button', { name: 'Changes cleared' }));
+    expect(await screen.findByText('/profile/roles')).toBeInTheDocument();
+  });
+
+  it('leaves a failed device flush for the user to answer even if the draft becomes clean', async () => {
+    const saved = Promise.withResolvers<boolean>();
+    const flush = vi.fn().mockReturnValueOnce(saved.promise).mockResolvedValue(true);
+    const { user } = await renderSaving(undefined, true, flush);
+    const signOut = vi.fn();
+    act(() => whenLeaveAllowed(signOut, 'sign-out'));
+    await user.click(screen.getByRole('button', { name: 'Save failed' }));
+    await act(() => saved.resolve(false));
+    await screen.findByText('asking');
+
+    await user.click(screen.getByRole('button', { name: 'Changes cleared' }));
+    expect(flush).toHaveBeenCalledOnce();
+    expect(signOut).not.toHaveBeenCalled();
+    expect(screen.getByText('asking')).toBeInTheDocument();
+    act(() => guard.dialog.onDiscard());
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it('signs out once changes kept after the save are cleared', async () => {
+    const { user } = await renderSaving();
+    const signOut = vi.fn();
+    act(() => whenLeaveAllowed(signOut, 'sign-out'));
+    await user.click(screen.getByRole('button', { name: 'Save failed' }));
+    await screen.findByText('asking');
+    await user.click(screen.getByRole('button', { name: 'Changes cleared' }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+  });
+
+  it('lets the page take a sign-out itself right after its save, so it runs once', async () => {
+    const { user } = await renderSaving();
+    const signOut = vi.fn();
+    act(() => whenLeaveAllowed(signOut, 'sign-out'));
+    await user.click(screen.getByRole('button', { name: 'Saved and checked' }));
+    await act(async () => {});
+    expect(takenOnSave).toBe(true);
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it('runs a sign-out held while flushing device edits once, even if the page takes it', async () => {
+    let finish!: (saved: boolean) => void;
+    const flush = () =>
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      });
+    await renderAt(true, false, flush);
+    const signOut = vi.fn();
+    act(() => whenLeaveAllowed(signOut, 'sign-out'));
+    act(() => void guard.leaveIfAsked());
+    await act(async () => finish(true));
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it('undoes browser Back during the save rather than holding it', async () => {
+    const history = createBrowserHistory();
+    try {
+      history.push('/');
+      history.push('/profile');
+      const { router, user } = await renderSaving(history);
+      await act(async () => {
+        history.back();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      await user.click(screen.getByRole('button', { name: 'Saved' }));
+      await act(async () => {});
+      expect(router.state.location.pathname).toBe('/profile');
+    } finally {
+      history.destroy();
+    }
+  });
+
+  it('keeps undoing a page clicked during a save on a page with device drafts', async () => {
+    const { router, user } = await renderSaving(undefined, true, async () => true);
+    act(() => void router.navigate({ to: '/profile/roles' }));
+    await act(async () => {});
+    await user.click(screen.getByRole('button', { name: 'Saved' }));
+    await act(async () => {});
+    expect(router.state.location.pathname).toBe('/profile');
+  });
+
+  it('drops a page clicked while an unchanged page runs an action that fails', async () => {
+    const { router, user } = await renderSaving(undefined, false);
+    act(() => void router.navigate({ to: '/profile/roles' }));
+    await act(async () => {});
+    await user.click(screen.getByRole('button', { name: 'Save failed' }));
+    await act(async () => {});
+    expect(router.state.location.pathname).toBe('/profile');
+  });
 });

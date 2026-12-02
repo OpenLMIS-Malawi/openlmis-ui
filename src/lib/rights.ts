@@ -53,4 +53,6 @@ export const RIGHTS = {
   stockEventsCancel: 'STOCK_EVENTS_CANCEL',
   stockInventoriesEdit: 'STOCK_INVENTORIES_EDIT',
   stockAdjust: 'STOCK_ADJUST',
+  dataExport: 'DATA_EXPORT',
+  dataImport: 'DATA_IMPORT',
 } as const;

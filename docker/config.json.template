@@ -8,6 +8,7 @@
   "unpackedFromKitReasonId": "${UNPACKED_FROM_KIT_REASON_ID}",
   "authServerClientId": "${AUTH_SERVER_CLIENT_ID}",
   "authServerClientSecret": "${AUTH_SERVER_CLIENT_SECRET}",
+  "dataImportMaxBytes": "${DATA_IMPORT_MAX_BYTES}",
   "featureFlags": {
     "CATCHMENT_POPULATION_CALC_AUTO": "${CATCHMENT_POPULATION_CALC_AUTO}",
     "BATCH_APPROVE_SCREEN": "${BATCH_APPROVE_SCREEN}",
