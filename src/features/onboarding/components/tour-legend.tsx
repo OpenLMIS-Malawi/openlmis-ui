@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
+import { TourText } from '@/features/onboarding/components/tour-text';
 import type { TourLegendItem } from '@/features/onboarding/lib/types';
 
 /** Badges in a fixed column, so every meaning starts at the same edge. */
@@ -20,7 +21,9 @@ export function TourLegend({ items }: { items: readonly TourLegendItem[] }) {
                 {t(label)}
               </Badge>
             </th>
-            <td className="py-1 text-muted-foreground">{t(text)}</td>
+            <td className="py-1 text-muted-foreground">
+              <TourText i18nKey={text} />
+            </td>
           </tr>
         ))}
       </tbody>

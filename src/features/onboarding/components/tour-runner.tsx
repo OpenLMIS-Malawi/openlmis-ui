@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { EVENTS, LIFECYCLE, ORIGIN, PORTAL_ELEMENT_ID, type Step, useJoyride } from 'react-joyride';
 import { useDirection } from '@/components/ui/direction';
 import { TourLegend } from '@/features/onboarding/components/tour-legend';
+import { TourText } from '@/features/onboarding/components/tour-text';
 import { TourTooltip } from '@/features/onboarding/components/tour-tooltip';
 import { clearSpotlight, fitHeight } from '@/features/onboarding/lib/fit';
 import { tourMove } from '@/features/onboarding/lib/keys';
@@ -250,13 +251,22 @@ function TourPlayer({
           title: t(step.title),
           // Legends need room for a badge column beside its meaning.
           data: { wide: !!step.legend },
-          content: step.legend ? (
+          content: (
             <>
-              <p>{t(step.content)}</p>
-              <TourLegend items={step.legend} />
+              <p>
+                <TourText i18nKey={step.content} />
+              </p>
+              {step.points && (
+                <ul className="mt-2 flex list-disc flex-col gap-1 ps-4">
+                  {step.points.map((point) => (
+                    <li key={point}>
+                      <TourText i18nKey={point} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {step.legend && <TourLegend items={step.legend} />}
             </>
-          ) : (
-            t(step.content)
           ),
           placement: toJoyridePlacement(step.placement ?? 'bottom', direction),
           before: async () => {
