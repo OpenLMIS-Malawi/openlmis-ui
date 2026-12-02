@@ -1,6 +1,13 @@
 import type { TourStep } from '@/features/onboarding/lib/types';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
+/** What the draft status badge shows, for steps that point at it. */
+export const DRAFT_STATUS_POINTS = [
+  'onboarding.draft-status.saved',
+  'onboarding.draft-status.saving',
+  'onboarding.draft-status.failed',
+] as const;
+
 /** A tall list leaves no room for a tooltip, so list steps hang from View just above it. */
 export const ON_LIST = {
   anchor: TOUR_ANCHORS.listView,

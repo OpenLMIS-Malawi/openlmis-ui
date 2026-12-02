@@ -1,7 +1,12 @@
 import type { ParseKeys } from 'i18next';
 import type { Tour, TourLegendItem, TourStep } from '@/features/onboarding/lib/types';
 import { ON_LIST, sortStep, viewSortStep } from '@/features/onboarding/tours/list-steps';
-import { ORDER_STATUS, ORDER_STATUS_TONES, type OrderStatus } from '@/lib/order-status';
+import {
+  FULFILL_STATUSES,
+  ORDER_STATUS,
+  ORDER_STATUS_TONES,
+  type OrderStatus,
+} from '@/lib/order-status';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 const STATUS_TEXT = {
@@ -95,7 +100,7 @@ const fulfillmentTour: Tour = {
       title: 'onboarding.orders-fulfillment.results.title',
       content: 'onboarding.orders-fulfillment.results.content',
     },
-    statusStep('orders.fulfill.columns.status', ['ORDERED', 'FULFILLING']),
+    statusStep('orders.fulfill.columns.status', FULFILL_STATUSES),
     {
       anchor: TOUR_ANCHORS.fulfillStart,
       title: 'onboarding.orders-fulfillment.start.title',

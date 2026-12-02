@@ -1,4 +1,4 @@
-export type TourMove = 'next' | 'prev';
+type TourMove = 'next' | 'prev';
 
 const TEXT_FIELD =
   'input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"]), textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"], [role="searchbox"], [role="combobox"], [role="spinbutton"]';

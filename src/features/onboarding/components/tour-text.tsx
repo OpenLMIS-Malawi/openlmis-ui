@@ -8,6 +8,7 @@ import {
   RefreshCwIcon,
   SearchIcon,
   Settings2Icon,
+  XIcon,
 } from 'lucide-react';
 import { Children, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +43,7 @@ export const TOUR_TOKENS = {
   showGuide: <Control icon={CircleHelpIcon} label="onboarding.show-guide" />,
   filters: <Control icon={FilterIcon} label="data-table.filters" />,
   view: <Control icon={Settings2Icon} label="data-table.view" />,
+  clearSelection: <Control icon={XIcon} label="data-table.clear-selection" />,
   search: <Control icon={SearchIcon} label="facility-program.search" />,
   add: <Control icon={PlusIcon} label="stock-events.add" />,
   refresh: <Control icon={RefreshCwIcon} label="home.refresh" />,

@@ -1,5 +1,5 @@
 import type { Tour } from '@/features/onboarding/lib/types';
-import { viewMenuStep } from '@/features/onboarding/tours/list-steps';
+import { DRAFT_STATUS_POINTS, viewMenuStep } from '@/features/onboarding/tours/list-steps';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 // The grid fills the screen, so the tooltip hangs from the toolbar just above it.
@@ -27,12 +27,7 @@ export const physicalInventoryDraftTour: Tour = {
       anchor: TOUR_ANCHORS.physicalInventorySaved,
       title: 'onboarding.physical-inventory-draft.saved.title',
       content: 'onboarding.physical-inventory-draft.saved.content',
-      points: [
-        'onboarding.draft-status.saved',
-        'onboarding.draft-status.saving',
-        'onboarding.draft-status.failed',
-        'onboarding.physical-inventory-draft.saved.server',
-      ],
+      points: [...DRAFT_STATUS_POINTS, 'onboarding.physical-inventory-draft.saved.server'],
     },
     {
       anchor: TOUR_ANCHORS.physicalInventoryUnit,

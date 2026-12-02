@@ -11,9 +11,7 @@ export const requisitionDetailTour: Tour = {
       anchor: TOUR_ANCHORS.requisitionHeader,
       title: 'onboarding.requisition-detail.header.title',
       content: 'onboarding.requisition-detail.header.content',
-      legend: requisitionStatusLegend(
-        REQUISITION_STATUSES.filter((status) => status !== 'SKIPPED'),
-      ),
+      legend: requisitionStatusLegend(REQUISITION_STATUSES),
     },
     {
       anchor: TOUR_ANCHORS.requisitionComments,
@@ -33,6 +31,7 @@ export const requisitionDetailTour: Tour = {
         'onboarding.requisition-detail.grid-toolbar.search',
         'onboarding.requisition-detail.grid-toolbar.view',
         'onboarding.requisition-detail.grid-toolbar.more',
+        'onboarding.draft-status.saved',
       ],
     },
     {

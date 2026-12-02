@@ -1,6 +1,6 @@
 import type { ParseKeys } from 'i18next';
 import type { Tour } from '@/features/onboarding/lib/types';
-import { viewMenuStep } from '@/features/onboarding/tours/list-steps';
+import { DRAFT_STATUS_POINTS, viewMenuStep } from '@/features/onboarding/tours/list-steps';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 const KINDS = ['issue', 'receive', 'adjustments', 'unpack'] as const;
@@ -88,12 +88,7 @@ export const stockEventTours: readonly Tour[] = KINDS.flatMap((kind): Tour[] => 
         anchor: TOUR_ANCHORS.stockEventSaved,
         title: 'onboarding.stock-event.saved.title',
         content: 'onboarding.stock-event.saved.content',
-        points: [
-          'onboarding.draft-status.saved',
-          'onboarding.draft-status.saving',
-          'onboarding.draft-status.failed',
-          'onboarding.stock-event.saved.archived',
-        ],
+        points: [...DRAFT_STATUS_POINTS, 'onboarding.stock-event.saved.archived'],
       },
       {
         anchor: TOUR_ANCHORS.stockEventUnit,

@@ -6,31 +6,37 @@ import es from '../../../../public/locales/es.json';
 import fr from '../../../../public/locales/fr.json';
 import pt from '../../../../public/locales/pt.json';
 
-const tokens = (text: string) => [...text.matchAll(/<(\w+)\/>/g)].map(([, name]) => name).sort();
+/** Every tag as written, so a malformed one such as `<view />` or `<view>` is caught too. */
+const tags = (text: string) => [...text.matchAll(/<[^>]*>/g)].map(([tag]) => tag).sort();
+const isKnownToken = (tag: string) => {
+  const name = tag.match(/^<(\w+)\/>$/)?.[1];
+  return name !== undefined && name in TOUR_TOKENS;
+};
+const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 const tourCopy = Object.entries(en).filter(([key]) => key.startsWith('onboarding.'));
 
 describe('tour copy tokens', () => {
-  it('uses only tokens the tour can draw', () => {
+  it('uses only well-formed tokens the tour can draw', () => {
     const unknown = tourCopy.flatMap(([key, text]) =>
-      tokens(text)
-        .filter((name) => !(name in TOUR_TOKENS))
-        .map((name) => `${key}: <${name}/>`),
+      tags(text)
+        .filter((tag) => !isKnownToken(tag))
+        .map((tag) => `${key}: ${tag}`),
     );
     expect(unknown).toEqual([]);
   });
 
   it('keeps every English text within 35 words, each point counted on its own', () => {
     const long = tourCopy
-      .map(([key, text]) => `${key}: ${text.split(/\s+/).filter(Boolean).length}`)
-      .filter((entry) => Number(entry.split(': ').at(-1)) > 35);
+      .filter(([, text]) => words(text) > 35)
+      .map(([key, text]) => `${key}: ${words(text)}`);
     expect(long).toEqual([]);
   });
 
   it.each(Object.entries({ ar, es, fr, pt }))('keeps every token in %s', (_language, catalog) => {
     const translations: Record<string, string> = catalog;
     const differ = tourCopy
-      .filter(([key, text]) => tokens(translations[key] ?? '').join() !== tokens(text).join())
+      .filter(([key, text]) => tags(translations[key] ?? '').join() !== tags(text).join())
       .map(([key]) => key);
     expect(differ).toEqual([]);
   });

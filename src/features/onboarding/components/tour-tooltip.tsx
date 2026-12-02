@@ -29,7 +29,7 @@ function joyrideButton({
 /** The key a button answers to, shown only where a keyboard is likely. */
 function KeyHint({ children }: { children: ReactNode }) {
   return (
-    <span aria-hidden="true" className="hidden pointer-fine:inline-flex">
+    <span aria-hidden="true" className="hidden any-pointer-fine:inline-flex">
       <Kbd size="sm">{children}</Kbd>
     </span>
   );
@@ -139,7 +139,7 @@ export function TourTooltip({
               <Button
                 {...joyrideButton(primaryProps)}
                 ref={primary}
-                {...(!isLastStep && { 'aria-keyshortcuts': rtl ? 'ArrowLeft' : 'ArrowRight' })}
+                aria-keyshortcuts={isLastStep ? undefined : rtl ? 'ArrowLeft' : 'ArrowRight'}
               >
                 {t(isLastStep ? 'onboarding.finish' : 'onboarding.next')}
                 {!isLastStep && (

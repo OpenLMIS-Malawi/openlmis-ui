@@ -1,5 +1,10 @@
 import type { Tour } from '@/features/onboarding/lib/types';
-import { ON_LIST, viewMenuStep, viewSortStep } from '@/features/onboarding/tours/list-steps';
+import {
+  DRAFT_STATUS_POINTS,
+  ON_LIST,
+  viewMenuStep,
+  viewSortStep,
+} from '@/features/onboarding/tours/list-steps';
 import { requisitionStatusLegend } from '@/features/onboarding/tours/requisition-statuses';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
@@ -88,12 +93,7 @@ const batchTour: Tour = {
       anchor: TOUR_ANCHORS.batchStatus,
       title: 'onboarding.requisitions-batch.status.title',
       content: 'onboarding.requisitions-batch.status.content',
-      points: [
-        'onboarding.requisitions-batch.status.offline',
-        'onboarding.draft-status.saved',
-        'onboarding.draft-status.saving',
-        'onboarding.draft-status.failed',
-      ],
+      points: ['onboarding.requisitions-batch.status.offline', ...DRAFT_STATUS_POINTS],
     },
     {
       anchor: TOUR_ANCHORS.batchRequisition,
