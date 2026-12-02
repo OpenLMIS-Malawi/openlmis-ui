@@ -47,15 +47,24 @@ it('keeps the server text beside the partly-saved warning after a later failure'
   });
 });
 
+it('says the import failed beside the partly-saved warning when the server gives no key', () => {
+  expect(
+    describeImportError(httpError(500, { message: 'Maximum upload size exceeded' }), i18n.t),
+  ).toEqual({
+    kind: 'uncertain',
+    explanation: en['data-import.may-be-partly-saved'],
+    message: en['data-import.error-fallback'],
+  });
+});
+
 it.each([
   ['a server error without text', httpError(500)],
-  ['a server error without a key', httpError(500, { message: 'Maximum upload size exceeded' })],
   ['no response', networkError()],
-])('shows only the partly-saved warning after %s', (_, error) => {
-  expect(describeImportError(error, i18n.t)).toEqual({
-    kind: 'uncertain',
-    message: en['data-import.may-be-partly-saved'],
-  });
+])('keeps the partly-saved warning after %s', (_, error) => {
+  const failure = describeImportError(error, i18n.t);
+  expect(failure?.kind).toBe('uncertain');
+  expect(failure?.explanation).toBe(en['data-import.may-be-partly-saved']);
+  expect(failure?.message).not.toBe('');
 });
 
 it('says the result could not be read when a finished import returns an unexpected body', () => {
