@@ -496,7 +496,7 @@
   "data-export.success-description": "{filename} foi descarregado.",
   "data-export.success-title": "Dados Exportados",
   "data-export.timeout": "A exportação demorou demasiado. Tente com menos ficheiros.",
-  "data-export.title": "Exportação de Dados",
+  "data-export.title": "Exportar Dados",
   "data-export.type": "Tipo",
   "data-export.type-placeholder": "Selecionar Tipo",
   "data-export.type.facilities": "Instalações",
