@@ -19,6 +19,7 @@ import { Route as protectedProtectedOfflineEventsRouteImport } from './routes/(p
 import { Route as protectedProtectedProfileRouteImport } from './routes/(protected)/_protected.profile'
 import { Route as protectedProtectedReportsRouteImport } from './routes/(protected)/_protected.reports'
 import { Route as protectedProtectedSettingsRouteImport } from './routes/(protected)/_protected.settings'
+import { Route as protectedProtectedAdministrationDataExportRouteImport } from './routes/(protected)/_protected.administration.data-export'
 import { Route as protectedProtectedAdministrationEquipmentCatalogRouteImport } from './routes/(protected)/_protected.administration.equipment-catalog'
 import { Route as protectedProtectedAdministrationFacilitiesRouteImport } from './routes/(protected)/_protected.administration.facilities'
 import { Route as protectedProtectedAdministrationFacilityTypesRouteImport } from './routes/(protected)/_protected.administration.facility-types'
@@ -160,6 +161,12 @@ const protectedProtectedSettingsRoute =
   protectedProtectedSettingsRouteImport.update({
     id: '/settings',
     path: '/settings',
+    getParentRoute: () => protectedProtectedRoute,
+  } as any)
+const protectedProtectedAdministrationDataExportRoute =
+  protectedProtectedAdministrationDataExportRouteImport.update({
+    id: '/administration/data-export',
+    path: '/administration/data-export',
     getParentRoute: () => protectedProtectedRoute,
   } as any)
 const protectedProtectedAdministrationEquipmentCatalogRoute =
@@ -713,6 +720,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof protectedProtectedProfileRouteWithChildren
   '/reports': typeof protectedProtectedReportsRoute
   '/settings': typeof protectedProtectedSettingsRouteWithChildren
+  '/administration/data-export': typeof protectedProtectedAdministrationDataExportRoute
   '/administration/equipment-catalog': typeof protectedProtectedAdministrationEquipmentCatalogRoute
   '/administration/facilities': typeof protectedProtectedAdministrationFacilitiesRoute
   '/administration/facility-types': typeof protectedProtectedAdministrationFacilityTypesRoute
@@ -811,6 +819,7 @@ export interface FileRoutesByTo {
   '/home': typeof protectedProtectedHomeRoute
   '/offline-events': typeof protectedProtectedOfflineEventsRoute
   '/reports': typeof protectedProtectedReportsRoute
+  '/administration/data-export': typeof protectedProtectedAdministrationDataExportRoute
   '/administration/equipment-catalog': typeof protectedProtectedAdministrationEquipmentCatalogRoute
   '/administration/facilities': typeof protectedProtectedAdministrationFacilitiesRoute
   '/administration/facility-types': typeof protectedProtectedAdministrationFacilityTypesRoute
@@ -912,6 +921,7 @@ export interface FileRoutesById {
   '/(protected)/_protected/profile': typeof protectedProtectedProfileRouteWithChildren
   '/(protected)/_protected/reports': typeof protectedProtectedReportsRoute
   '/(protected)/_protected/settings': typeof protectedProtectedSettingsRouteWithChildren
+  '/(protected)/_protected/administration/data-export': typeof protectedProtectedAdministrationDataExportRoute
   '/(protected)/_protected/administration/equipment-catalog': typeof protectedProtectedAdministrationEquipmentCatalogRoute
   '/(protected)/_protected/administration/facilities': typeof protectedProtectedAdministrationFacilitiesRoute
   '/(protected)/_protected/administration/facility-types': typeof protectedProtectedAdministrationFacilityTypesRoute
@@ -1014,6 +1024,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/reports'
     | '/settings'
+    | '/administration/data-export'
     | '/administration/equipment-catalog'
     | '/administration/facilities'
     | '/administration/facility-types'
@@ -1112,6 +1123,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/offline-events'
     | '/reports'
+    | '/administration/data-export'
     | '/administration/equipment-catalog'
     | '/administration/facilities'
     | '/administration/facility-types'
@@ -1212,6 +1224,7 @@ export interface FileRouteTypes {
     | '/(protected)/_protected/profile'
     | '/(protected)/_protected/reports'
     | '/(protected)/_protected/settings'
+    | '/(protected)/_protected/administration/data-export'
     | '/(protected)/_protected/administration/equipment-catalog'
     | '/(protected)/_protected/administration/facilities'
     | '/(protected)/_protected/administration/facility-types'
@@ -1381,6 +1394,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof protectedProtectedSettingsRouteImport
+      parentRoute: typeof protectedProtectedRoute
+    }
+    '/(protected)/_protected/administration/data-export': {
+      id: '/(protected)/_protected/administration/data-export'
+      path: '/administration/data-export'
+      fullPath: '/administration/data-export'
+      preLoaderRoute: typeof protectedProtectedAdministrationDataExportRouteImport
       parentRoute: typeof protectedProtectedRoute
     }
     '/(protected)/_protected/administration/equipment-catalog': {
@@ -2080,6 +2100,7 @@ interface protectedProtectedRouteChildren {
   protectedProtectedProfileRoute: typeof protectedProtectedProfileRouteWithChildren
   protectedProtectedReportsRoute: typeof protectedProtectedReportsRoute
   protectedProtectedSettingsRoute: typeof protectedProtectedSettingsRouteWithChildren
+  protectedProtectedAdministrationDataExportRoute: typeof protectedProtectedAdministrationDataExportRoute
   protectedProtectedAdministrationEquipmentCatalogRoute: typeof protectedProtectedAdministrationEquipmentCatalogRoute
   protectedProtectedAdministrationFacilitiesRoute: typeof protectedProtectedAdministrationFacilitiesRoute
   protectedProtectedAdministrationFacilityTypesRoute: typeof protectedProtectedAdministrationFacilityTypesRoute
@@ -2166,6 +2187,8 @@ const protectedProtectedRouteChildren: protectedProtectedRouteChildren = {
   protectedProtectedProfileRoute: protectedProtectedProfileRouteWithChildren,
   protectedProtectedReportsRoute: protectedProtectedReportsRoute,
   protectedProtectedSettingsRoute: protectedProtectedSettingsRouteWithChildren,
+  protectedProtectedAdministrationDataExportRoute:
+    protectedProtectedAdministrationDataExportRoute,
   protectedProtectedAdministrationEquipmentCatalogRoute:
     protectedProtectedAdministrationEquipmentCatalogRoute,
   protectedProtectedAdministrationFacilitiesRoute:
