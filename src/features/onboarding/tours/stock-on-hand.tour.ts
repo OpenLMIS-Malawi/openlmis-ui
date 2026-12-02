@@ -33,10 +33,11 @@ export const stockOnHandTour: Tour = {
       content: 'onboarding.stock-on-hand.print.content',
     },
     {
-      anchor: TOUR_ANCHORS.stockOnHandResults,
+      // Hangs from the toolbar like the steps before it, so the page does not scroll back up.
+      anchor: TOUR_ANCHORS.listView,
+      spotlight: TOUR_ANCHORS.stockOnHandResults,
       title: 'onboarding.stock-on-hand.results.title',
       content: 'onboarding.stock-on-hand.results.content',
-      placement: 'top',
     },
   ],
 };
