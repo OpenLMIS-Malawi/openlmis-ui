@@ -239,6 +239,24 @@ it('holds the switch after a failed read and Check Again only reads', async () =
   expect(put).toHaveBeenCalledOnce();
 });
 
+it('keeps Check Again blocked after remount while its status read runs', async () => {
+  const check = Promise.withResolvers<{ enabled: boolean }>();
+  const { user, read, queryClient } = await renderIntegration({ enabled: true });
+  read.mockRejectedValueOnce(httpError(500)).mockReturnValueOnce(check.promise);
+  await user.click(button('Disable Integration'));
+  await user.click(await screen.findByRole('button', { name: 'Check Again' }));
+
+  cleanup();
+  renderPage(<OneNetworkIntegration />, { queryClient });
+  expect(await screen.findByRole('button', { name: 'Check Again' })).toBeDisabled();
+  await user.click(button('Check Again'));
+  expect(read).toHaveBeenCalledTimes(3);
+
+  check.resolve({ enabled: false });
+  expect(await screen.findByRole('button', { name: 'Enable Integration' })).toBeEnabled();
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
 it('drops a status response after the signed-in user changes', async () => {
   const reread = Promise.withResolvers<{ enabled: boolean }>();
   const { user, read, queryClient } = await renderIntegration({ enabled: false });

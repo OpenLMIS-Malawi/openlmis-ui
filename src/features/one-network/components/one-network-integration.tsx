@@ -134,12 +134,9 @@ function IntegrationStatus() {
 
   async function changeOrCheck(action: NonNullable<typeof pending>) {
     if (running.current || !isOnline() || !isCurrent()) return;
-    if (queryClient.isMutating(switchMutation) > 0) return;
-    if (
-      action !== 'check' &&
-      (queryClient.getQueryData(unconfirmedKey) || queryClient.isFetching(statusQuery) > 0)
-    )
+    if (queryClient.isMutating(switchMutation) > 0 || queryClient.isFetching(statusQuery) > 0)
       return;
+    if (action !== 'check' && queryClient.getQueryData(unconfirmedKey)) return;
     running.current = true;
     setPending(action);
     let timedOut = false;
@@ -215,7 +212,7 @@ function IntegrationStatus() {
           <AlertTitle>{t('one-network.unconfirmed')}</AlertTitle>
           <AlertAction>
             <Button
-              disabled={!online || pending !== null}
+              disabled={!online || pending !== null || switchInFlight || statusFetching}
               onClick={() => void changeOrCheck('check')}
               size="sm"
               variant="warning"
