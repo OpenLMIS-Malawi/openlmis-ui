@@ -61,7 +61,9 @@ async function renderIntegration(initial: { enabled?: boolean | null } | null) {
     return { data, status: 200, statusText: 'OK', headers: {}, config };
   });
   client.defaults.adapter = adapter;
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
   renderPage(<OneNetworkIntegration />, { queryClient });
   await screen.findByText(initial?.enabled ? enabledMessage : disabledMessage);
   return { adapter, put, read, queryClient, user: userEvent.setup() };
@@ -124,6 +126,83 @@ it('allows just one PUT and stays busy until the status read finishes', async ()
   reread.resolve({ enabled: true });
   expect(await screen.findByRole('button', { name: 'Disable Integration' })).toBeEnabled();
 });
+
+it('blocks another switch after remount during the PUT and status read', async () => {
+  const write = Promise.withResolvers<void>();
+  const reread = Promise.withResolvers<{ enabled: boolean }>();
+  const { user, put, read, queryClient } = await renderIntegration({ enabled: false });
+  put.mockReturnValue(write.promise);
+  read.mockReturnValue(reread.promise);
+  await user.click(button('Enable Integration'));
+
+  cleanup();
+  renderPage(<OneNetworkIntegration />, { queryClient });
+  expect(await screen.findByRole('button', { name: 'Enable Integration' })).toBeDisabled();
+  await user.click(button('Enable Integration'));
+  expect(put).toHaveBeenCalledOnce();
+
+  write.resolve();
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  cleanup();
+  renderPage(<OneNetworkIntegration />, { queryClient });
+  expect(await screen.findByRole('button', { name: 'Enable Integration' })).toBeDisabled();
+  await user.click(button('Enable Integration'));
+  expect(put).toHaveBeenCalledOnce();
+
+  reread.resolve({ enabled: true });
+  await waitFor(() => expect(button('Disable Integration')).toBeEnabled());
+});
+
+it('starts a new status read after the PUT even if a status read is in flight', async () => {
+  const write = Promise.withResolvers<void>();
+  const olderRead = Promise.withResolvers<{ enabled: boolean }>();
+  const { put, read, queryClient, user } = await renderIntegration({ enabled: false });
+  put.mockReturnValue(write.promise);
+  read.mockReturnValueOnce(olderRead.promise).mockResolvedValue({ enabled: true });
+  await user.click(button('Enable Integration'));
+
+  const options = oneNetworkStatusOptions();
+  await act(async () => {
+    void queryClient.prefetchQuery({ ...options, staleTime: 0 });
+  });
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+
+  write.resolve();
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+  expect(await screen.findByText(enabledMessage)).toBeVisible();
+
+  await act(async () => olderRead.resolve({ enabled: false }));
+  expect(screen.getByText(enabledMessage)).toBeVisible();
+});
+
+it.each([new AxiosError('timeout', AxiosError.ECONNABORTED), httpError(504)])(
+  'requires Check Again after a timed-out PUT even if the status read succeeds',
+  async (error) => {
+    const { user, put, read, queryClient } = await renderIntegration({ enabled: false });
+    put.mockRejectedValueOnce(error);
+    read.mockResolvedValueOnce({ enabled: false }).mockResolvedValue({ enabled: true });
+    await user.click(button('Enable Integration'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The change could not be confirmed.',
+    );
+    expect(button('Enable Integration')).toBeDisabled();
+    expect(read).toHaveBeenCalledTimes(2);
+
+    cleanup();
+    renderPage(<OneNetworkIntegration />, { queryClient });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The change could not be confirmed.',
+    );
+    expect(button('Enable Integration')).toBeDisabled();
+
+    await user.click(button('Check Again'));
+    await waitFor(() => expect(button('Disable Integration')).toBeEnabled());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(put).toHaveBeenCalledOnce();
+    expect(read).toHaveBeenCalledTimes(3);
+  },
+);
 
 it.each([
   [

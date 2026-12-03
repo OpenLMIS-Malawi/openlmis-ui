@@ -3,7 +3,7 @@ import { client } from '@/integrations/axios';
 
 const INTEGRATION_TIMEOUT = 300_000;
 
-export async function fetchOneNetworkStatus(signal: AbortSignal) {
+export async function fetchOneNetworkStatus(signal?: AbortSignal) {
   const { data } = await client.get<OneNetworkStatus>('/integration/status', { signal });
   return data;
 }
