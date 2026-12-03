@@ -142,8 +142,26 @@ const adminDataTransferTour: Tour = {
   ],
 };
 
+const adminOneNetworkTour: Tour = {
+  id: 'admin-one-network',
+  routeIds: ['/(protected)/_protected/administration/one-network-integration'],
+  steps: [
+    {
+      anchor: TOUR_ANCHORS.oneNetworkStatus,
+      title: 'onboarding.admin-one-network.status.title',
+      content: 'onboarding.admin-one-network.status.content',
+    },
+    {
+      anchor: TOUR_ANCHORS.oneNetworkToggle,
+      title: 'onboarding.admin-one-network.toggle.title',
+      content: 'onboarding.admin-one-network.toggle.content',
+    },
+  ],
+};
+
 export const adminEditorTours: readonly Tour[] = [
   adminEditorTour,
   adminCsvTour,
   adminDataTransferTour,
+  adminOneNetworkTour,
 ];

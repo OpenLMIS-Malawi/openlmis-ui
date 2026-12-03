@@ -22,6 +22,7 @@ export const queryKeys = {
   inventoryItems: createQueryKeys('inventoryItems'),
   localeSettings: createQueryKeys('localeSettings'),
   lots: createQueryKeys('lots'),
+  oneNetwork: { status: ['oneNetwork', 'status'] as const },
   orderableDisplayCategories: createQueryKeys('orderableDisplayCategories'),
   orderables: createQueryKeys('orderables'),
   orders: createQueryKeys('orders'),
