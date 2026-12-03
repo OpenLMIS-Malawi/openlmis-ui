@@ -76,10 +76,9 @@ it.each([
   'switches the current state when enabled is %s',
   async (enabled, action, path, nextMessage) => {
     const { adapter, read, user } = await renderIntegration({ enabled });
-    expect(screen.getByText(enabled ? enabledMessage : disabledMessage)).toHaveAttribute(
-      'aria-live',
-      'polite',
-    );
+    expect(
+      screen.getByText(enabled ? enabledMessage : disabledMessage).closest('[role="status"]'),
+    ).not.toBeNull();
     read.mockResolvedValue({ enabled: !enabled });
     await user.click(button(action));
 

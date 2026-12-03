@@ -7,13 +7,13 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { PlugIcon, TriangleAlertIcon } from 'lucide-react';
+import { CircleCheckIcon, CircleOffIcon, PlugIcon, TriangleAlertIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ListError } from '@/components/app-shell/list-error';
 import { QueryBoundary } from '@/components/app-shell/query-boundary';
-import { Alert, AlertAction, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
@@ -99,13 +99,8 @@ function IntegrationHeader() {
 
 function IntegrationBodyPending() {
   return (
-    <div aria-busy className="flex flex-col gap-4">
-      <div className="h-5 w-full max-w-sm">
-        <Skeleton />
-      </div>
-      <div className="h-9 w-full @xl/main:w-40">
-        <Skeleton />
-      </div>
+    <div aria-busy className="h-28 w-full @xl/main:h-20">
+      <Skeleton />
     </div>
   );
 }
@@ -191,21 +186,32 @@ function IntegrationStatus() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p aria-live="polite" className="text-sm" data-tour={TOUR_ANCHORS.oneNetworkStatus}>
-        {t(enabled ? 'one-network.enabled-message' : 'one-network.disabled-message')}
-      </p>
-      <div className="grid @xl/main:self-start" data-tour={TOUR_ANCHORS.oneNetworkToggle}>
-        <Button
-          disabled={!online || pending !== null || switchBusy || unconfirmed}
-          onClick={() => void changeOrCheck(action)}
-          size="lg"
-        >
-          {switchBusy && pending !== 'check' && (
-            <Spinner aria-hidden="true" data-icon="inline-start" role="presentation" />
-          )}
-          {t(switching ? switchLabels[pending].pending : switchLabels[action].idle)}
-        </Button>
-      </div>
+      <Alert
+        actionLayout="inline"
+        data-tour={TOUR_ANCHORS.oneNetworkStatus}
+        role="status"
+        variant={enabled ? 'success' : 'default'}
+      >
+        {enabled ? <CircleCheckIcon /> : <CircleOffIcon />}
+        <AlertTitle>
+          {t(enabled ? 'one-network.enabled-title' : 'one-network.disabled-title')}
+        </AlertTitle>
+        <AlertDescription>
+          {t(enabled ? 'one-network.enabled-message' : 'one-network.disabled-message')}
+        </AlertDescription>
+        <AlertAction>
+          <Button
+            data-tour={TOUR_ANCHORS.oneNetworkToggle}
+            disabled={!online || pending !== null || switchBusy || unconfirmed}
+            onClick={() => void changeOrCheck(action)}
+          >
+            {switchBusy && pending !== 'check' && (
+              <Spinner aria-hidden="true" data-icon="inline-start" role="presentation" />
+            )}
+            {t(switching ? switchLabels[pending].pending : switchLabels[action].idle)}
+          </Button>
+        </AlertAction>
+      </Alert>
       {unconfirmed && (
         <Alert actionLayout="inline" variant="warning">
           <TriangleAlertIcon />
