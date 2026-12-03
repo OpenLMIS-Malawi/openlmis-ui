@@ -115,6 +115,8 @@ export const TOUR_ANCHORS = {
   reportFirstOption: 'report-first-option',
   reportFormat: 'report-format',
   reportGenerate: 'report-generate',
+  oneNetworkStatus: 'one-network-status',
+  oneNetworkToggle: 'one-network-toggle',
   csvExport: 'csv-export',
   csvUpload: 'csv-upload',
   cardBand: 'card-band',

@@ -143,7 +143,10 @@ export const NAV_GROUPS: NavGroup[] = [
             to: '/administration/ideal-stock-amounts',
           },
           { titleKey: 'nav.administration.lots', to: '/administration/lots' },
-          { titleKey: 'nav.administration.one-network-integration', to: '#' },
+          {
+            titleKey: 'nav.administration.one-network-integration',
+            to: '/administration/one-network-integration',
+          },
           { titleKey: 'nav.administration.products', to: '/administration/products' },
           {
             titleKey: 'nav.administration.processing-schedules',

@@ -46,6 +46,7 @@ Today the new UI has these screens:
 | Administration / Lots | Find lots by product and expiry dates, and correct a lot's code or dates. Needs the Manage Lots right |
 | Administration / Programs | Find programs, and add or edit one. Needs the Manage Programs right |
 | Administration / Processing Schedules | See processing schedules, add one, and view or add its reporting periods in the Edit dialog. Needs the Manage Processing Schedules right |
+| Administration / One Network Integration | Check whether the integration is enabled and turn it on or off. Needs the Manage System Settings right |
 | Administration / Products | Find products by code, name or program, add one, and edit its details, programs, facility types and kit contents. Needs the Manage Orderables right or the Manage Facility Approved Orderables right; adding needs Manage Orderables |
 | Administration / Reasons | See the reasons stock moves for, add one, and edit one with its tags and the programs and facility types it is offered in. Needs the Manage Stock Card Line Item Reasons right |
 | Administration / Requisition Groups | Find requisition groups by name, zone or program, view their programs, schedules and member facilities, and add or edit a group. Needs the Manage Requisition Groups right |
