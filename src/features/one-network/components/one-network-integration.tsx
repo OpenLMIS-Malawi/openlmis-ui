@@ -187,7 +187,7 @@ function IntegrationStatus() {
   return (
     <div className="flex flex-col gap-4">
       <Alert
-        actionLayout="inline"
+        actionLayout="inline-start"
         data-tour={TOUR_ANCHORS.oneNetworkStatus}
         role="status"
         variant={enabled ? 'success' : 'default'}
@@ -204,6 +204,7 @@ function IntegrationStatus() {
             data-tour={TOUR_ANCHORS.oneNetworkToggle}
             disabled={!online || pending !== null || switchBusy || unconfirmed}
             onClick={() => void changeOrCheck(action)}
+            variant={enabled ? 'destructive' : 'default'}
           >
             {switchBusy && pending !== 'check' && (
               <Spinner aria-hidden="true" data-icon="inline-start" role="presentation" />
