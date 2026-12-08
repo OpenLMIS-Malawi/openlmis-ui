@@ -1,5 +1,7 @@
 import type { Tour } from '@/features/onboarding/lib/types';
 import { viewSortStep } from '@/features/onboarding/tours/list-steps';
+import { requisitionStatusLegend } from '@/features/onboarding/tours/requisition-statuses';
+import { REQUISITION_STATUSES } from '@/lib/requisition-status';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 export const requisitionsViewTour: Tour = {
@@ -23,6 +25,15 @@ export const requisitionsViewTour: Tour = {
       spotlight: TOUR_ANCHORS.requisitionsResults,
       title: 'onboarding.requisitions-view.results.title',
       content: 'onboarding.requisitions-view.results.content',
+    },
+    {
+      anchor: TOUR_ANCHORS.listView,
+      spotlight: TOUR_ANCHORS.requisitionsResults,
+      column: 'requisitions.columns.status',
+      title: 'onboarding.requisitions-status.title',
+      content: 'onboarding.requisitions-status.content',
+      placement: 'inline-start',
+      legend: requisitionStatusLegend(REQUISITION_STATUSES),
     },
   ],
 };

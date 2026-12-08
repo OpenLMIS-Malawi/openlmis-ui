@@ -1,10 +1,12 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EVENTS, PORTAL_ELEMENT_ID, type Step, useJoyride } from 'react-joyride';
+import { EVENTS, LIFECYCLE, ORIGIN, PORTAL_ELEMENT_ID, type Step, useJoyride } from 'react-joyride';
 import { useDirection } from '@/components/ui/direction';
 import { TourLegend } from '@/features/onboarding/components/tour-legend';
+import { TourText } from '@/features/onboarding/components/tour-text';
 import { TourTooltip } from '@/features/onboarding/components/tour-tooltip';
 import { clearSpotlight, fitHeight } from '@/features/onboarding/lib/fit';
+import { tourMove } from '@/features/onboarding/lib/keys';
 import { toJoyridePlacement } from '@/features/onboarding/lib/placement';
 import type { Tour, TourStep } from '@/features/onboarding/lib/types';
 import { useResolvedAppearance } from '@/lib/appearance';
@@ -247,13 +249,24 @@ function TourPlayer({
             middleware: step.spotlight ? [fitHeight, clearSpotlight(spotlightTarget)] : [fitHeight],
           },
           title: t(step.title),
-          content: step.legend ? (
+          // Legends need room for a badge column beside its meaning.
+          data: { wide: !!step.legend },
+          content: (
             <>
-              <p>{t(step.content)}</p>
-              <TourLegend items={step.legend} />
+              <p>
+                <TourText i18nKey={step.content} />
+              </p>
+              {!!step.points?.length && (
+                <ul className="mt-2 flex list-disc flex-col gap-1 ps-4">
+                  {step.points.map((point) => (
+                    <li key={point}>
+                      <TourText i18nKey={point} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {step.legend && <TourLegend items={step.legend} />}
             </>
-          ) : (
-            t(step.content)
           ),
           placement: toJoyridePlacement(step.placement ?? 'bottom', direction),
           before: async () => {
@@ -317,7 +330,18 @@ function TourPlayer({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') controls.skip(null);
+      if (event.key === 'Escape') {
+        controls.skip(null);
+        return;
+      }
+      const move = tourMove(event, direction);
+      if (!move) return;
+      const { index, lifecycle, size } = controls.info();
+      // Mid-step hooks would race a move; Finish stays an explicit click.
+      if (lifecycle !== LIFECYCLE.TOOLTIP) return;
+      if (move === 'next' ? index >= size - 1 : index <= 0) return;
+      event.preventDefault();
+      controls[move](ORIGIN.KEYBOARD);
     };
     // Collapsing the menu mid-tour would swap an opened section for its icon, out of reach.
     const blockSidebarShortcut = (event: KeyboardEvent) => {
@@ -338,7 +362,7 @@ function TourPlayer({
       window.removeEventListener('keydown', blockSidebarShortcut, true);
       observer.disconnect();
     };
-  }, [controls]);
+  }, [controls, direction]);
 
   return Tour;
 }

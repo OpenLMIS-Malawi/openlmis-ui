@@ -18,6 +18,8 @@ export type TourStep = {
   anchor: TourAnchor;
   title: ParseKeys;
   content: ParseKeys;
+  /** Details after the lead sentence, one key per bullet. */
+  points?: readonly ParseKeys[];
   placement?: TourPlacement;
   /** Opens the anchored menu section for this step and closes it afterwards. */
   expand?: boolean;

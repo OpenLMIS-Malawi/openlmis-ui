@@ -1,5 +1,11 @@
 import type { Tour } from '@/features/onboarding/lib/types';
-import { ON_LIST, viewMenuStep, viewSortStep } from '@/features/onboarding/tours/list-steps';
+import {
+  DRAFT_STATUS_POINTS,
+  ON_LIST,
+  viewMenuStep,
+  viewSortStep,
+} from '@/features/onboarding/tours/list-steps';
+import { requisitionStatusLegend } from '@/features/onboarding/tours/requisition-statuses';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 const initiateTour: Tour = {
@@ -21,6 +27,19 @@ const initiateTour: Tour = {
       spotlight: TOUR_ANCHORS.listTable,
       title: 'onboarding.requisitions-initiate.periods.title',
       content: 'onboarding.requisitions-initiate.periods.content',
+    },
+    {
+      anchor: TOUR_ANCHORS.requisitionType,
+      spotlight: TOUR_ANCHORS.listTable,
+      column: 'requisitions.initiate.status',
+      title: 'onboarding.requisitions-status.title',
+      content: 'onboarding.requisitions-initiate.status.content',
+      points: [
+        'onboarding.requisitions-initiate.status.not-started',
+        'onboarding.requisitions-initiate.status.previous-pending',
+      ],
+      placement: 'inline-start',
+      legend: requisitionStatusLegend(['INITIATED', 'REJECTED', 'SUBMITTED', 'AUTHORIZED']),
     },
     {
       anchor: TOUR_ANCHORS.requisitionProceed,
@@ -61,6 +80,7 @@ const approveTour: Tour = {
       anchor: TOUR_ANCHORS.listSelect,
       title: 'onboarding.requisitions-approve.select.title',
       content: 'onboarding.requisitions-approve.select.content',
+      points: ['onboarding.requisitions-approve.select.bar'],
     },
   ],
 };
@@ -73,6 +93,7 @@ const batchTour: Tour = {
       anchor: TOUR_ANCHORS.batchStatus,
       title: 'onboarding.requisitions-batch.status.title',
       content: 'onboarding.requisitions-batch.status.content',
+      points: ['onboarding.requisitions-batch.status.offline', ...DRAFT_STATUS_POINTS],
     },
     {
       anchor: TOUR_ANCHORS.batchRequisition,
@@ -103,6 +124,10 @@ const batchTour: Tour = {
       anchor: TOUR_ANCHORS.batchActions,
       title: 'onboarding.requisitions-batch.actions.title',
       content: 'onboarding.requisitions-batch.actions.content',
+      points: [
+        'onboarding.requisitions-batch.actions.approve',
+        'onboarding.requisitions-batch.actions.result',
+      ],
       placement: 'top',
     },
   ],
@@ -127,6 +152,10 @@ const convertTour: Tour = {
       anchor: TOUR_ANCHORS.listSelect,
       title: 'onboarding.requisitions-convert.select.title',
       content: 'onboarding.requisitions-convert.select.content',
+      points: [
+        'onboarding.requisitions-convert.select.bar',
+        'onboarding.requisitions-convert.select.confirm',
+      ],
     },
     {
       anchor: TOUR_ANCHORS.convertDepot,
@@ -175,6 +204,10 @@ const orderDraftsTour: Tour = {
       anchor: TOUR_ANCHORS.orderTabs,
       title: 'onboarding.requisitions-order-drafts.tabs.title',
       content: 'onboarding.requisitions-order-drafts.tabs.content',
+      points: [
+        'onboarding.requisitions-order-drafts.tabs.marks',
+        'onboarding.requisitions-order-drafts.tabs.delete',
+      ],
     },
     {
       anchor: TOUR_ANCHORS.orderSummary,

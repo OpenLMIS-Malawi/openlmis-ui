@@ -27,6 +27,7 @@ const profileTour: Tour = {
       spotlight: TOUR_ANCHORS.profileDetails,
       title: 'onboarding.profile.details.title',
       content: 'onboarding.profile.details.content',
+      points: ['onboarding.profile.details.admin', 'onboarding.profile.details.verify'],
       legend: [
         {
           label: 'users.form.email-verified',
@@ -64,6 +65,7 @@ const profileTour: Tour = {
       spotlight: TOUR_ANCHORS.listTable,
       title: 'onboarding.profile.roles.title',
       content: 'onboarding.profile.roles.content',
+      points: ['onboarding.profile.roles.rights', 'onboarding.profile.roles.change'],
       legend: [
         {
           label: 'users.roles.ignored',
@@ -129,6 +131,11 @@ const settingsTour: Tour = {
       spotlight: TOUR_ANCHORS.settingsFlags,
       title: 'onboarding.settings.flags.title',
       content: 'onboarding.settings.flags.content',
+      points: [
+        'onboarding.settings.flags.about',
+        'onboarding.settings.flags.deployment',
+        'onboarding.settings.flags.changed',
+      ],
     },
     {
       anchor: TOUR_ANCHORS.accountSave,

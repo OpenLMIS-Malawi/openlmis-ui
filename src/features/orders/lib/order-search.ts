@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ORDER_KINDS, type OrderKind } from '@/features/orders/lib/order-status';
+import { ORDER_KINDS, type OrderKind } from '@/lib/order-status';
 import {
   dateFilterSchema,
   tableSearchSchema,

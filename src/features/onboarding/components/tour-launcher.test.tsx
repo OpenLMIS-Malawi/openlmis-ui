@@ -139,6 +139,27 @@ describe('TourLauncher', () => {
     expect(button).toHaveFocus();
   });
 
+  it('moves between steps with the arrow keys and leaves finishing to the button', async () => {
+    const user = userEvent.setup();
+    renderLauncher();
+    await user.click(await screen.findByRole('button', { name: 'onboarding.show-guide' }));
+    const first = 'onboarding.requisitions-view.picker.title';
+    const second = 'onboarding.requisitions-view.filters.title';
+    await screen.findByRole('alertdialog', { name: first });
+
+    await user.keyboard('{ArrowRight}');
+    expect(await screen.findByRole('alertdialog', { name: second })).toBeInTheDocument();
+
+    await user.keyboard('{ArrowLeft}');
+    expect(await screen.findByRole('alertdialog', { name: first })).toBeInTheDocument();
+
+    await user.keyboard('{ArrowRight}');
+    await screen.findByRole('alertdialog', { name: second });
+    await user.keyboard('{ArrowRight}');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByRole('alertdialog', { name: second })).toBeInTheDocument();
+  });
+
   it('keeps focus in the tour between steps, so Escape on a later step still ends it', async () => {
     const user = userEvent.setup();
     renderLauncher();

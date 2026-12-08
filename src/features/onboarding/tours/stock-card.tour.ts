@@ -24,6 +24,7 @@ export const stockCardTour: Tour = {
       anchor: TOUR_ANCHORS.listView,
       title: 'onboarding.stock-card.view.title',
       content: 'onboarding.stock-card.view.content',
+      points: ['onboarding.stock-card.view.hidden'],
     },
     {
       anchor: TOUR_ANCHORS.stockCardLines,

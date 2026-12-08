@@ -1,5 +1,5 @@
 import type { Tour } from '@/features/onboarding/lib/types';
-import { viewMenuStep } from '@/features/onboarding/tours/list-steps';
+import { DRAFT_STATUS_POINTS, viewMenuStep } from '@/features/onboarding/tours/list-steps';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 // The grid fills the screen, so the tooltip hangs from the toolbar just above it.
@@ -21,11 +21,13 @@ export const physicalInventoryDraftTour: Tour = {
       anchor: TOUR_ANCHORS.listFilters,
       title: 'onboarding.physical-inventory-draft.filters.title',
       content: 'onboarding.physical-inventory-draft.filters.content',
+      points: ['onboarding.physical-inventory-draft.filters.inactive'],
     },
     {
       anchor: TOUR_ANCHORS.physicalInventorySaved,
       title: 'onboarding.physical-inventory-draft.saved.title',
       content: 'onboarding.physical-inventory-draft.saved.content',
+      points: [...DRAFT_STATUS_POINTS, 'onboarding.physical-inventory-draft.saved.server'],
     },
     {
       anchor: TOUR_ANCHORS.physicalInventoryUnit,
@@ -42,6 +44,11 @@ export const physicalInventoryDraftTour: Tour = {
       ...ON_LINES,
       title: 'onboarding.physical-inventory-draft.lines.title',
       content: 'onboarding.physical-inventory-draft.lines.content',
+      points: [
+        'onboarding.physical-inventory-draft.lines.expected',
+        'onboarding.physical-inventory-draft.lines.vvm',
+        'onboarding.physical-inventory-draft.lines.remove',
+      ],
       column: 'physical-inventory.current-stock',
       placement: 'inline-start',
     },
@@ -49,6 +56,12 @@ export const physicalInventoryDraftTour: Tour = {
       ...ON_LINES,
       title: 'onboarding.physical-inventory-draft.reasons.title',
       content: 'onboarding.physical-inventory-draft.reasons.content',
+      points: [
+        'onboarding.physical-inventory-draft.reasons.start',
+        'onboarding.physical-inventory-draft.reasons.add',
+        'onboarding.physical-inventory-draft.reasons.missing',
+        'onboarding.physical-inventory-draft.reasons.extra',
+      ],
       column: 'physical-inventory.unaccounted',
       placement: 'inline-start',
     },
@@ -62,6 +75,11 @@ export const physicalInventoryDraftTour: Tour = {
       anchor: TOUR_ANCHORS.physicalInventoryActions,
       title: 'onboarding.physical-inventory-draft.actions.title',
       content: 'onboarding.physical-inventory-draft.actions.content',
+      points: [
+        'onboarding.physical-inventory-draft.actions.lots',
+        'onboarding.physical-inventory-draft.actions.submit',
+        'onboarding.physical-inventory-draft.actions.fix',
+      ],
       placement: 'top',
     },
   ],
