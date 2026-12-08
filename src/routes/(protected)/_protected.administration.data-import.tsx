@@ -15,8 +15,10 @@ import {
 
 export const Route = createFileRoute('/(protected)/_protected/administration/data-import')({
   staticData: { rights: [RIGHTS.dataImport] },
-  loader: ({ route, context: { queryClient } }) =>
-    requireRouteRights(queryClient, route).then(({ rights }) => rights),
+  loader: async ({ route, context: { queryClient } }) => {
+    const { rights } = await requireRouteRights(queryClient, route);
+    return rights;
+  },
   pendingComponent: DataImportPending,
   component: DataImportForm,
 });
