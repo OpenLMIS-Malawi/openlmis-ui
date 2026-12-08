@@ -7,7 +7,7 @@ import { DataTableViewOptions } from '@/components/data-table/data-table-view-op
 import { QuantityUnitToggle } from '@/components/display/quantity-unit-toggle';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldLabel } from '@/components/ui/field';
-import type { GridSearch } from '@/features/requisitions/components/requisition-grid';
+import type { GridSearch } from '@/features/requisitions/lib/requisition-grid-types';
 import type { GridColumn } from '@/features/requisitions/lib/template';
 import type { useCardView } from '@/hooks/use-card-view';
 import type { QuantityUnit } from '@/lib/quantity';

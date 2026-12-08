@@ -1124,6 +1124,30 @@ it.each([true, false])(
   },
 );
 
+it('reserves the pending footer when reopening an editable device requisition offline', async () => {
+  useLoginData
+    .getState()
+    .setLoginData({ referenceDataUserId: 'u', username: 'u', accessToken: 'token' });
+  const access = await import('@/features/requisitions/lib/offline-access');
+  vi.spyOn(access, 'prepareRequisitionAccess').mockReturnValue(new Promise(() => {}));
+  const { deviceQueryKey, queryKeys, userRightsKey } = await import('@/lib/key-factory');
+  const { parsePermissions } = await import('@/lib/permissions');
+  onlineManager.setOnline(false);
+  const { queryClient } = renderRoute('/requisitions/view/r', undefined, (cache) => {
+    cache.setQueryData(deviceQueryKey(queryKeys.requisitions.detail('r')), editingRecord());
+    cache.setQueryData(
+      userRightsKey('u'),
+      parsePermissions(['REQUISITION_VIEW|f|program', 'REQUISITION_CREATE|f|program']),
+    );
+  });
+  try {
+    await screen.findByRole('status', { name: 'pending-products' });
+    expect(document.querySelector('[data-slot="workspace-footer"]')).toBeInTheDocument();
+  } finally {
+    queryClient.clear();
+  }
+});
+
 it.each(['submit', 'authorize'] as const)('uses the GET base for %s after Sync', async (kind) => {
   const { base, queryClient } = await openEditor(false, false, kind === 'authorize');
   vi.spyOn(toast, 'success');

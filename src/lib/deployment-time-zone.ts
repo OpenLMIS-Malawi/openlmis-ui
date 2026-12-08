@@ -32,22 +32,10 @@ export function readDeploymentTimeZone(data: { timeZoneId?: string | null }): st
   return data.timeZoneId;
 }
 
-export async function prepareDeploymentTimeZone(
-  config?: AxiosRequestConfig,
-  onFallback?: () => void,
-): Promise<string> {
-  try {
-    const [{ currencySettingsOptions }, { queryClient }] = await Promise.all([
-      import('@/features/reference-data/api/queries'),
-      import('@/integrations/tanstack-query'),
-    ]);
-    return readDeploymentTimeZone(await queryClient.fetchQuery(currencySettingsOptions(config)));
-  } catch (error) {
-    if (config?.signal?.aborted) throw error;
-    const stored = storedTimeZone();
-    const zone = stored ?? 'UTC';
-    localStorage.setItem(TIME_ZONE_KEY, zone);
-    if (!stored) onFallback?.();
-    return zone;
-  }
+export function storeFallbackTimeZone(onFallback?: () => void): string {
+  const stored = storedTimeZone();
+  const zone = stored ?? 'UTC';
+  localStorage.setItem(TIME_ZONE_KEY, zone);
+  if (!stored) onFallback?.();
+  return zone;
 }
