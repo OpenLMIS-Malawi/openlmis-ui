@@ -46,8 +46,11 @@ import { expectRouteWarning } from '@/test-utils/expect-route-warning';
 import { httpError } from '@/test-utils/http-error';
 
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
-vi.mock('@/features/reference-data/api/api', () => ({
+vi.mock('@/lib/locale-settings-api', () => ({
   fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
+}));
+
+vi.mock('@/features/reference-data/api/api', () => ({
   storedTimeZone: vi.fn(() => null),
   fetchUserRecord: vi.fn(),
   fetchUserPrograms: vi.fn(),

@@ -26,6 +26,7 @@ import { column, line, product, record } from '@/features/requisitions/lib/fixtu
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 import { client } from '@/integrations/axios';
 import { getLocalDb } from '@/integrations/local-db';
+import { fetchCurrencySettings } from '@/lib/locale-settings-api';
 import { openReport } from '@/lib/open-report';
 import { Route } from '@/routes/(protected)/_protected.requisitions.view_.$requisitionId';
 import { expectRouteWarning } from '@/test-utils/expect-route-warning';
@@ -76,6 +77,19 @@ vi.mock('@/lib/open-report', () => ({
 }));
 
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
+vi.mock('@/lib/locale-settings-api', () => ({
+  fetchCurrencySettings: vi.fn(async () => ({
+    timeZoneId: 'UTC',
+    currencyCode: 'USD',
+    currencySymbol: '$',
+    currencySymbolSide: 'left',
+    currencyDecimalPlaces: 2,
+    groupingSize: 3,
+    groupingSeparator: ',',
+    decimalSeparator: '.',
+  })),
+}));
+
 vi.mock('@/features/reference-data/api/api', () => ({
   storedTimeZone: vi.fn(() => null),
   fetchRejectionReasonCategories: vi.fn(async () => [
@@ -105,16 +119,6 @@ vi.mock('@/features/reference-data/api/api', () => ({
   })),
   fetchProcessingPeriod: vi.fn(async () => ({ id: 'period', name: 'March', durationInMonths: 1 })),
   fetchProgramLookup: vi.fn(async () => ({ id: 'program', name: 'Family Planning' })),
-  fetchCurrencySettings: vi.fn(async () => ({
-    timeZoneId: 'UTC',
-    currencyCode: 'USD',
-    currencySymbol: '$',
-    currencySymbolSide: 'left',
-    currencyDecimalPlaces: 2,
-    groupingSize: 3,
-    groupingSeparator: ',',
-    decimalSeparator: '.',
-  })),
   fetchOrderablesByIdentities: vi.fn(async () => [product()]),
   fetchApprovedProductsByIdentities: vi.fn(async () => []),
   fetchSupervisoryNodesByIds: vi.fn(async () => []),
@@ -2325,14 +2329,14 @@ it('starts known period, program and currency reads while the fresh requisition 
   );
   const period = vi.mocked(api.fetchProcessingPeriod).mock.calls.length;
   const program = vi.mocked(api.fetchProgramLookup).mock.calls.length;
-  const currency = vi.mocked(api.fetchCurrencySettings).mock.calls.length;
+  const currency = vi.mocked(fetchCurrencySettings).mock.calls.length;
   const { queryClient } = renderRoute('/requisitions/view/r', undefined, (cache) => {
     cache.setQueryData(queryKeys.requisitions.list({}), { content: [patientRecord()] });
   });
   await waitFor(() => {
     expect(api.fetchProcessingPeriod).toHaveBeenCalledTimes(period + 1);
     expect(api.fetchProgramLookup).toHaveBeenCalledTimes(program + 1);
-    expect(api.fetchCurrencySettings).toHaveBeenCalledTimes(currency + 1);
+    expect(fetchCurrencySettings).toHaveBeenCalledTimes(currency + 1);
     expect(finish).toBeDefined();
   });
   await act(async () => finish(patientRecord()));

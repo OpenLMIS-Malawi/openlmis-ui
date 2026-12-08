@@ -34,9 +34,12 @@ import { expectRouteWarning } from '@/test-utils/expect-route-warning';
 import { seedHomeStock } from '@/test-utils/home-stock';
 import { httpError } from '@/test-utils/http-error';
 
+vi.mock('@/lib/locale-settings-api', () => ({
+  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
+}));
+
 vi.mock('@/features/reference-data/api/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/reference-data/api/api')>()),
-  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
   fetchUserRecord: vi.fn(async () => ({
     id: USER,
     username: 'user',

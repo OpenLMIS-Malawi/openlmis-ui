@@ -1,5 +1,5 @@
 import type { AxiosRequestConfig } from 'axios';
-import { client } from '@/integrations/axios';
+import { fetchCurrencySettings } from '@/lib/locale-settings-api';
 
 const TIME_ZONE_KEY = 'openlmis-ui.time-zone';
 const VERIFIED_TIME_ZONE_KEY = 'openlmis-ui.verified-time-zone';
@@ -13,14 +13,7 @@ export function verifiedStoredTimeZone() {
 }
 
 export async function fetchDeploymentTimeZone(config?: AxiosRequestConfig): Promise<string> {
-  const { data } = await client.get<{ timeZoneId?: string | null }>('/localeSettings', {
-    ...config,
-    baseURL: '/',
-    anonymous: true,
-    connectionStatus: false,
-    timeout: 10_000,
-  });
-  return readDeploymentTimeZone(data);
+  return readDeploymentTimeZone(await fetchCurrencySettings(config));
 }
 
 export function readDeploymentTimeZone(data: { timeZoneId?: string | null }): string {

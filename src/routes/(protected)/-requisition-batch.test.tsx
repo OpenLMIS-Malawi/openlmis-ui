@@ -66,8 +66,7 @@ vi.mock('@/features/requisitions/api/api', () => ({
   saveBatchRequisitions: vi.fn(),
   approveBatchRequisitions: vi.fn(),
 }));
-vi.mock('@/features/reference-data/api/api', () => ({
-  storedTimeZone: vi.fn(() => 'UTC'),
+vi.mock('@/lib/locale-settings-api', () => ({
   fetchCurrencySettings: vi.fn(async () => ({
     currencySymbol: '$',
     currencySymbolSide: 'left',
@@ -76,6 +75,10 @@ vi.mock('@/features/reference-data/api/api', () => ({
     groupingSeparator: ',',
     decimalSeparator: '.',
   })),
+}));
+
+vi.mock('@/features/reference-data/api/api', () => ({
+  storedTimeZone: vi.fn(() => 'UTC'),
 }));
 let records = fp.requisitionDtos.slice(0, 2);
 function renderRoute(ids = records.map((r) => r.id).join(','), state?: HistoryState) {
