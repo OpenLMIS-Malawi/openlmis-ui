@@ -8,8 +8,8 @@ import { DiscardChangesDialog } from '@/components/display/discard-changes-dialo
 import { transferErrorMessage } from '@/components/file-transfer/transfer-error';
 import type { CsvTransferApi, CsvTransferCopy } from '@/components/file-transfer/types';
 import { UploadErrorText } from '@/components/file-transfer/upload-error-text';
+import { FieldLabelText } from '@/components/form/field-frame';
 import { useAppForm } from '@/components/form/form';
-import { FieldLabelText } from '@/components/form/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';

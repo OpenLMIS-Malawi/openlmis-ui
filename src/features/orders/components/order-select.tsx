@@ -2,7 +2,7 @@ import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { Building2Icon, ChevronDownIcon } from 'lucide-react';
 import { memo, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FieldLabelText } from '@/components/form/form-fields';
+import { FieldLabelText } from '@/components/form/field-frame';
 import { PickerAddIcon } from '@/components/pickers/picker-add';
 import {
   Combobox,

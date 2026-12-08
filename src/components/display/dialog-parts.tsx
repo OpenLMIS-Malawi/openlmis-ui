@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { LoadError } from '@/components/app-shell/load-error';
 import { useOfflineFailure } from '@/components/app-shell/offline-notice';
 import { QueryBoundary } from '@/components/app-shell/query-boundary';
-import { FieldLabelText } from '@/components/form/form-fields';
+import { FieldLabelText } from '@/components/form/field-frame';
 import {
   FormDialogCancel,
   FormDialogDescription,

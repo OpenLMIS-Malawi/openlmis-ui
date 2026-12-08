@@ -15,8 +15,8 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import { ListError } from '@/components/app-shell/list-error';
 import { DialogNotFound, ErrorAlert } from '@/components/display/dialog-parts';
+import { FieldAbout } from '@/components/form/field-frame';
 import { useAppForm } from '@/components/form/form';
-import { FieldAbout } from '@/components/form/form-fields';
 import {
   FormDialog,
   FormDialogBody,

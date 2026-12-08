@@ -28,8 +28,8 @@ import {
   SkeletonBar,
 } from '@/components/display/card-list';
 import { QuantityHeaderSizer } from '@/components/display/quantity-header-sizer';
+import { HiddenFromView } from '@/components/form/field-frame';
 import { useFieldContext } from '@/components/form/form-context';
-import { HiddenFromView } from '@/components/form/form-fields';
 import type { QuantityValue } from '@/components/form/quantity-value';
 import { updateQuantityValue } from '@/components/form/quantity-value';
 import { SettingsItem, SettingsRowFrame } from '@/components/form/settings-list';

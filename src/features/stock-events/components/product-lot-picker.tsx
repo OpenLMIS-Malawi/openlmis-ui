@@ -10,8 +10,9 @@ import { PackageIcon, PlusIcon } from 'lucide-react';
 import { type ReactNode, type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorAlert, RetryButton } from '@/components/display/dialog-parts';
+import { DatePicker } from '@/components/form/date-field';
 import { formatDateValue, parseEditableDate, toDateValue } from '@/components/form/date-value';
-import { DatePicker, FieldLabelText } from '@/components/form/form-fields';
+import { FieldLabelText } from '@/components/form/field-frame';
 import {
   PickerAdd,
   PickerAddButton,
