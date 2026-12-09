@@ -356,9 +356,7 @@ on `master` and `rel-*` only. It reuses the shared Docker Hub credential
 
 `project.properties` is the source of the image tag, not `package.json`.
 
-The `Verify` stage runs `docker build --target verify`, which runs the checks inside
-the same image the release is built from. An ordinary build never reaches that stage,
-so `docker compose up --build` stays fast.
+GitHub Actions runs the checks; the image build skips them.
 
 GitHub Actions still gates pull requests. It is faster and needs no Jenkins access,
 but it cannot trigger the Jenkins deploy chain, so publishing stays on Jenkins.

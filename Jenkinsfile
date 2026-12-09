@@ -12,7 +12,7 @@ pipeline {
     }
     environment {
         PATH = "/usr/local/bin/:$PATH"
-        IMAGE = "openlmis/openlmis-ui"
+        IMAGE = "openlmismw/openlmis-ui"
         // Compiled into asset URLs, so the published image is tied to this prefix.
         BASE_PATH = "/v2"
     }
@@ -22,7 +22,7 @@ pipeline {
                 checkout scm
 
                 withCredentials([usernamePassword(
-                    credentialsId: "cad2f741-7b1e-4ddd-b5ca-2959d40f62c2",
+                    credentialsId: "b2ecf7bf-bf31-413f-baab-6006473125b1",
                     usernameVariable: "USER",
                     passwordVariable: "PASS"
                 )]) {
@@ -30,27 +30,12 @@ pipeline {
                     sh 'docker login -u $USER -p $PASS'
                 }
                 script {
-                    def properties = readProperties file: 'project.properties'
-                    if (!properties.version) {
+                    VERSION = sh(script: "sed -n 's/^version=//p' project.properties", returnStdout: true).trim()
+                    if (!VERSION) {
                         error("version property not found")
                     }
-                    VERSION = properties.version
                     currentBuild.displayName += " - " + VERSION
                 }
-            }
-            post {
-                failure {
-                    script {
-                        notifyAfterFailure()
-                    }
-                }
-            }
-        }
-        stage('Verify') {
-            steps {
-                // Same image contents the release is built from, so a failure here
-                // means the artifact would have been broken.
-                sh 'docker build --target verify --build-arg BASE_PATH=$BASE_PATH .'
             }
             post {
                 failure {
@@ -63,7 +48,7 @@ pipeline {
         stage('Build') {
             steps {
                 script {
-                    sh "docker build --build-arg BASE_PATH=$BASE_PATH -t ${IMAGE}:${VERSION} ."
+                    sh "docker build --target runtime --build-arg BASE_PATH=$BASE_PATH -t ${IMAGE}:${VERSION} ."
                 }
             }
             post {
