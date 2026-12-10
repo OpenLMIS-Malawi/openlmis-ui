@@ -1,6 +1,6 @@
 ---
 name: new-ui-rollout
-description: Add, update or remove the new OpenLMIS UI (openlmis/openlmis-ui under /v2) on any OpenLMIS server that routes through Consul and openlmis/nginx, without downtime, and prepare the matching deployment and configuration PRs. Use whenever the user mentions rolling out the new UI, /v2, a no-downtime deploy, a new UI version on a server, or production, even if they don't name the skill.
+description: Plan or carry out an authorized server rollout of the OpenLMIS UI container, including add, update, removal, rollback and related deployment PRs. Use for actual deployment work through Consul and openlmis/nginx. For local base-path handling, image verification or application changes use the project configuration guide.
 ---
 
 # New UI rollout
@@ -108,11 +108,15 @@ docker inspect <nginx container> --format '{{index .Config.Labels "com.docker.co
   - Take the secret from the configuration repo (restore settings often hold the UI client as
     `CLIENT_USERNAME`/`CLIENT_SECRET`), and confirm in a script that it equals the bundle's.
   - Never use `auth.server.clientId`; that is the backend service client.
-- **Other settings** the UI reads, all optional: `DEFAULT_ISSUE_REASON_ID`,
-  `DEFAULT_RECEIVE_REASON_ID`, `KIT_UNPACK_REASON_ID`, `UNPACKED_FROM_KIT_REASON_ID`,
-  `QUANTITY_UNIT_OPTION`, `DEFAULT_QUANTITY_UNIT`, `CATCHMENT_POPULATION_CALC_AUTO`,
-  `GS1_SCANNING`, `BATCH_APPROVE_SCREEN`, `ONBOARDING`, `SHOW_REQUISITION_LESS_ORDER`. `LOCALE`
-  should be one the UI ships (`en`, `pt`, `ar`, `es`, `fr`).
+- **Runtime settings.** Read [the config template](../../../docker/config.json.template)
+  and [the entrypoint](../../../docker/entrypoint.sh) at the image's pinned source SHA.
+  The template declares the runtime inputs. The entrypoint shows their defaults and
+  renders the config served under the prefix. Check supported locales in
+  [app config](../../../src/lib/config.ts) and check what the release actually consumes.
+  Keep credentials masked throughout.
+- **Base path.** Match the container's `BASE_PATH` with that of the built image.
+  Preserve the legacy root and the root-level `/api`. For local tasks see
+  [Configuration and deployment](../../../docs/rules/configuration-and-deployment.md).
 
 ## How it works
 
@@ -219,7 +223,10 @@ alone.
   a script, never print it).
 - `docker inspect <ui container> --format '{{.RestartCount}} {{.State.Status}}'` shows 0 restarts.
   Health stays `starting` for up to a minute.
-- Consul has `resources/v2` and `resources/v2/<all>` pointing at `openlmis-ui`.
+- Both Consul keys, `resources/v2` and `resources/v2/<all>`, point to the intended service.
+  Confirm the active config on each serving gateway has converged, then probe the bare
+  prefix, the slash form and a deep link through the gateway. Confirm the legacy root
+  and `/api` still resolve to their services.
 - Ask the user to sign in on `/`, then open `/v2/`: they should already be signed in. Forked
   legacy UIs make this check essential.
 
@@ -247,18 +254,23 @@ Compare the digest with Docker Hub's, so you know the intended build is the one 
 # 1. A twin on the new image takes over /v2 under another service name
 docker compose -p <project> run -d --no-deps --name <project>-openlmis-ui-next \
   -e SERVICE_NAME=openlmis-ui-next openlmis-ui
-# wait until resources/v2 reads openlmis-ui-next, then:
+# Wait for both keys and every serving gateway to converge to the twin.
 # 2. Recreate the main container; it takes /v2 back on start
 docker compose -p <project> up -d --no-deps --force-recreate openlmis-ui
-# wait until resources/v2 reads openlmis-ui again, then:
+# Wait for both keys and every serving gateway to converge to the main service.
 # 3. Remove the twin; it leaves the keys alone because they are no longer its own
 docker stop <project>-openlmis-ui-next && docker rm <project>-openlmis-ui-next
 ```
 
-Check `resources/v2` between steps (`?raw` on the KV API) and that it ends on `openlmis-ui`.
-If the twin never takes over, remove it and stop; nothing has changed. If step 2 fails after the
-twin took over, the twin keeps serving `/v2`: leave it running, fix or roll back the main
-container (Rollback below), and remove the twin only once `resources/v2` reads `openlmis-ui`.
+At each handoff, check the raw values for `resources/v2` and `resources/v2/<all>`,
+then confirm every serving gateway is routing both the bare prefix and a deep path
+to that service. Check health first on gateways that filter upstreams by health.
+HTTP 200 alone does not establish convergence. Correlate the active gateway
+upstream with the intended service and verify the served version where available.
+If the twin fails to take over, verify both keys and gateway routing point back to
+the main service before removing it. If the main recreation fails after the twin
+takes over, keep the twin serving while recovering the main service. Remove the
+twin after both keys and the gateways converge to the recovered main service.
 
 The container being stopped decides whether there is a gap. When the running container is an
 older image that deletes the keys unconditionally, step 2 leaves `/v2` unrouted until the new
@@ -274,8 +286,9 @@ applies before running. The legacy UI and API are unaffected either way.
 docker compose -p <project> stop openlmis-ui && docker compose -p <project> rm -f openlmis-ui
 ```
 
-It deregisters itself, so `/v2` stops routing. Nothing else changes. To roll back to an older
-tag, run the update with that tag instead.
+Verify the two prefix keys are removed and every serving gateway drops those routes.
+Probe the legacy root and API after convergence. To roll back to an older tag, use
+the update procedure and its two-key handoff checks.
 
 ## PRs
 

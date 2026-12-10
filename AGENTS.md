@@ -20,7 +20,7 @@ Read every row that applies. Route-family entries add to the general routing and
 | Any protected route loader, navigation rights, sign-in or logout, `src/features/auth/` | [Auth and session](docs/rules/auth-and-session.md), [Routing and data](docs/rules/routing-and-data.md) |
 | Workspace, dashboard or list route, app shell layout, table pagination, print or selection | [Workspace and lists](docs/rules/workspace-and-lists.md), [Routing and data](docs/rules/routing-and-data.md) |
 | `src/components/form/`, `src/components/form-dialog/`, modal, inline edit or date controls | [Forms and dialogs](docs/rules/forms-and-dialogs.md), [Generated UI and registry components](docs/rules/ui-and-registry.md) |
-| `src/components/ui/`, `src/components/data-table/`, `components.json`, any shadcn regeneration | [Generated UI and registry components](docs/rules/ui-and-registry.md), [Internationalization and RTL](docs/rules/i18n-and-rtl.md) |
+| `src/components/ui/`, `src/components/data-table/`, `components.json`, any shadcn regeneration | [Generated UI and registry components](docs/rules/ui-and-registry.md), [Internationalization and RTL](docs/rules/i18n-and-rtl.md), [UI skill references](docs/rules/ui-skills.md) |
 | `public/locales/`, i18next, language changes, directional layout, portal placement or mixed-direction text | [Internationalization and RTL](docs/rules/i18n-and-rtl.md) |
 | `src/features/reference-data/`, shared lookups, facility/program picker, administration lookup routes | [Reference data](docs/rules/reference-data.md), [Routing and data](docs/rules/routing-and-data.md) |
 | Offline Events, saved lists, device drafts, queue, downloads, IndexedDB, local ownership or service worker | [Offline persistence and recovery](docs/rules/offline.md), [Auth and session](docs/rules/auth-and-session.md) |
@@ -170,16 +170,19 @@ https://tracker.example.com/BROWSE/ABC-123
 
 ## Skills
 
+Follow the [project UI skill references](docs/rules/ui-skills.md) for existing components,
+new screens, performance and skill maintenance.
+
 Skills live in `.agents/` and `.claude/`; `skills-lock.json` pins external skills.
 Read the applicable skill before using it.
 
 | Skill | Use for |
 |---|---|
 | `plan-implementation` | Research legacy/ticket and write `plans/<KEY>.md` before code |
-| `review-pr` | Pinned PR review with Structure and Tests verdicts and effort matched to risk |
+| `review-pr` | Review correctness, simplification, conventions, React/shadcn and legacy parity in parallel when warranted and authorized. Give Structure and Tests verdicts and fix verified findings within scope |
 | `structure-audit` | Review ownership, dependencies and composition in a diff or an area |
-| `ticket-review` | Verify shipped acceptance criteria, comment and mark Done; never Epics |
-| `new-ui-rollout` | Add, update or remove the UI on a server without downtime; prepare deployment PRs |
+| `ticket-review` | Verify shipped criteria. Comment and mark Done only when explicitly requested. Never close Epics |
+| `new-ui-rollout` | Add, update or remove the UI on a server without downtime and prepare deployment PRs |
 | `sync-translations` | Sync all catalogs after `en.json` changes |
 | `test-audit` | Audit test value, redundancy and feedback cost |
 | `shadcn` | Add, debug, style and compose shadcn components |

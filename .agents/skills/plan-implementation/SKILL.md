@@ -1,30 +1,27 @@
 ---
 name: plan-implementation
-description: Research and plan an OpenLMIS Jira ticket (FM-*) before any code is written - read the ticket and its acceptance criteria, study how the legacy OpenLMIS UI does it today (screens, behaviour, rights, API calls), map every backend call, propose the UI/UX for the new app (port as is, or improve), and write it all to plans/<KEY>.md, then stop for approval. Use whenever the user shares a Jira ticket or key and wants to start on it, says "plan FM-14", "let's pick up this ticket", "research this feature", "how does legacy do this", or asks to implement a ticket that has no plan yet, even if they don't name the skill.
+description: Plan an OpenLMIS UI ticket or local change before implementation. Use a short local plan when requirements are known. Research Jira, legacy behavior, rights, APIs and UI/UX for new capabilities or unclear acceptance criteria.
 ---
 
 # Plan implementation
 
-No ticket goes straight from its acceptance criteria to code. Every ticket first gets a
-plan at `plans/<KEY>.md`: what the feature is and how legacy does it today, a brief an
-agent can build from (every API call mapped), and a UI/UX proposal. The plan is
-committed with the implementation PR, and `review-pr` checks the PR against it.
+Read the root [guide map](../../../AGENTS.md#guide-map), the relevant source and any
+existing plan. Record decisions and verification in `plans/<KEY>.md`, or
+`plans/<slug>.md` for work without a ticket. Update an adequate existing plan when needed.
 
-A one-line fix gets a short plan. It still gets one. Work with no ticket yet gets a
-short kebab-case name instead of a key, `plans/<slug>.md`, renamed once a ticket exists.
+## 1. Choose the planning path
 
-## 1. Read the ticket
-
-With the Atlassian tools (cloud `openlmis.atlassian.net`), read the ticket with
-`comment`, `parent`, `subtasks`, `issuelinks` and `attachment`. Then read its parent
-story or epic, its siblings and anything linked, since the acceptance criteria often lean
-on them ("see the coexistence spike"). Note the AC word for word.
-
-Read-only: never comment on, edit or transition a Jira issue without the user's explicit
-go-ahead for that change.
-
-Check `plans/` for an existing plan for this ticket or its siblings, and read AGENTS.md
-and the code the ticket touches, so the research starts from what already exists.
+- **Known local change.** For a small fix, refactor or documented requirement, record the
+  user-facing or developer outcome, scope, affected paths, preserved contracts and
+  focused verification. Use supplied criteria and local evidence. Look up Jira or
+  walk legacy only if either can resolve a meaningful gap. An explicit request to
+  implement an agreed change lets the work continue after this short plan.
+- **New capability or unclear behavior.** Read the issue and exact acceptance criteria,
+  then research legacy and the service API where applicable. Read linked issues, parent
+  and subtasks only as needed for scope and criteria. Follow the
+  [Jira access and delegation settings](references/jira-access.md) for Jira reads.
+  Record relevant comments, attachments and open decisions. Planning does not authorize
+  Jira writes.
 
 ## 2. Research in parallel
 
@@ -82,8 +79,10 @@ forms). It lists what is missing and which AGENTS.md rules apply.
 
 ## 3. Think about the UI/UX
 
-With the research in hand, and the `frontend-design` and `shadcn` skills loaded, decide
-screen by screen, element by element:
+For a new screen, follow the
+[project UI skill reference](../../../docs/rules/ui-skills.md) and the applicable
+design skills. Existing components start with their current app variants. Decide for
+each screen what to port, improve or drop.
 
 - **Port**: legacy gets it right; keep the behaviour and restyle it in this app's system
 - **Improve**: same capability, less friction (fewer clicks, better defaults, inline
@@ -156,12 +155,10 @@ instead. Follow the house rules: Title Case headings and labels, no em dashes.
 
 ## 5. Stop for approval
 
-Show the user the Summary, the UX calls (port, improve, drop), the Decisions and the
-Open Questions, and link the plan file. Then wait, unless the user asked to build without
-waiting; then go on, and show the same in the final report. Do not write code, create the
-feature branch's commits, or touch Jira until the user approves or amends the plan.
-
-Once approved:
+For a plan-only request, return the plan link, summary, UX decisions and open
+questions. Resolve material scope or product decisions before implementing dependent
+work. When implementation is already authorized, follow the agreed plan and carry
+its decisions into verification.
 
 1. Create the branch (`feat/<key>-<slug>`, lowercase), and commit the plan first as
    `docs: plan <KEY>`.
