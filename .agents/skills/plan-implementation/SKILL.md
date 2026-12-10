@@ -28,14 +28,12 @@ and the code the ticket touches, so the research starts from what already exists
 
 ## 2. Research in parallel
 
-Launch three background `Agent`s in a single message. Give each the ticket key, the AC,
-the parent story, and the **browser rules** from the `review-pr` skill
-(`.agents/skills/review-pr/SKILL.md`), copied verbatim: nothing may write to the shared
-server, legacy is look-only, and every browser runs headless. Researcher A drives the
-browser tool; another researcher that needs a browser runs a headless script, as those
-rules say. Each returns findings with evidence, not opinions, and
-changes no files. When the test server answers `5xx`, researchers wait and retry, and
-report what they could not see rather than guessing.
+For a feature needing legacy research, use the runtime's authorized delegation
+capability for the three scopes below, or cover them directly. Give researchers the
+ticket, acceptance criteria, parent story and the
+[shared browser write guard](../review-pr/references/browser-write-guard.md).
+Use one driver for any shared preview. Record evidence and note unavailable reads
+when the test server stays down.
 
 ### Researcher A: legacy in the browser
 
@@ -50,7 +48,7 @@ account the user gave, and walks every screen the ticket covers:
 - Work the screen does in the browser: a request with no paging, sort or filter params
   that returns everything, then pages, sorts, filters or counts locally
 - Screenshots at desktop and phone width, saved to `.screenshots/<KEY>/` as the browser
-  rules say, where `review-pr` later compares the new screens against them
+  write guard describes, for later comparison in `review-pr`
 
 For plumbing tickets with no screen (auth, caching, errors), it observes the behaviour
 instead: what legacy stores, when it redirects, what the user sees.

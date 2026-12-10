@@ -27,6 +27,7 @@ Read every row that applies. Route-family entries add to the general routing and
 | Stock event editor, stock event or stock management routes, barcode or lot handling | [Stock events](docs/rules/stock-events.md), [Routing and data](docs/rules/routing-and-data.md), [Workspace and lists](docs/rules/workspace-and-lists.md), [Offline persistence and recovery](docs/rules/offline.md) |
 | Requisition, approval, Convert To Order or requisition administration routes and `src/features/requisitions/` | [Requisitions](docs/rules/requisitions.md), [Routing and data](docs/rules/routing-and-data.md), [Reference data](docs/rules/reference-data.md), [Offline persistence and recovery](docs/rules/offline.md) |
 | `docker/`, `Dockerfile`, runtime config, gateway paths, locale settings, app configuration or deployment flags | [Configuration and deployment](docs/rules/configuration-and-deployment.md) |
+| Module ownership, composition or a shared dependency change | [Structure audit](.agents/skills/structure-audit/SKILL.md), [Routing and data](docs/rules/routing-and-data.md) |
 | Vitest fixtures, Playwright, test backend, browser verification or legacy comparison | [Testing and browser work](docs/rules/testing-and-browser.md) |
 
 ## Commands
@@ -175,7 +176,8 @@ Read the applicable skill before using it.
 | Skill | Use for |
 |---|---|
 | `plan-implementation` | Research legacy/ticket and write `plans/<KEY>.md` before code |
-| `review-pr` | Parallel correctness, simplification, conventions, React/shadcn and legacy review; fix verified findings |
+| `review-pr` | Pinned PR review with Structure and Tests verdicts and effort matched to risk |
+| `structure-audit` | Review ownership, dependencies and composition in a diff or an area |
 | `ticket-review` | Verify shipped acceptance criteria, comment and mark Done; never Epics |
 | `new-ui-rollout` | Add, update or remove the UI on a server without downtime; prepare deployment PRs |
 | `sync-translations` | Sync all catalogs after `en.json` changes |
@@ -185,4 +187,3 @@ Read the applicable skill before using it.
 | `vercel-composition-patterns` | Compound components, render props and providers |
 | `vercel-react-best-practices` | React performance review/refactors |
 | `skill-creator` | Create or improve skills |
-
