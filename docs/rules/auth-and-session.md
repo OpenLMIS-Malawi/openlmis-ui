@@ -7,9 +7,10 @@
 - `permissionsOptions(userId)` (`src/features/auth/api/queries.ts`) loads permission strings
   once per session, parsed by `src/lib/permissions.ts` into names and `RIGHT|facility|program`
   grants. `RIGHTS` names the app's checks.
-- Loaders await `ensureQueryData(permissionsOptions(...))` and read `.rights`; prefetch only
-  allowed data and pass plain flags to features. `rightsOptions` uses `select` for components
-  only: `fetchQuery`/`ensureQueryData` ignore `select`. Features never import auth; see Home.
+- For action flags read `.rights` from `ensureQueryData(permissionsOptions(...))` after
+  checking opening rights. Prefetch only allowed data and pass plain flags to features.
+  `rightsOptions` uses `select` for components. `fetchQuery` and `ensureQueryData` return
+  the raw data. Follow the [feature boundary](routing-and-data.md#feature-based-modules).
 - Facility/program pages check exact grants with `hasProgramGrant`. Unscoped rights or
   grants elsewhere never count.
 - Create Orders deliberately offers requesting facilities with `ORDER_CREATE` for any program,
@@ -22,7 +23,9 @@
   `requireRouteRights(queryClient, route)` before rendering. It reads the nearest declaration,
   including from a parent layout. A missing declaration fails closed. A user who lacks every listed
   right gets `ForbiddenError`.
-- Shared guard helpers take `route`. List new helpers in the static check in `src/integrations/route-rights.test.ts`.
+- Shared guard helpers take `route`. Register new helpers in the
+  [route rights check](../../src/integrations/route-rights.test.ts). Await or return
+  the guard call, either directly or in a `Promise.all` array.
 - Home and Profile are open after sign-in. Requisitions View and Offline Events declare rights
   for links and keep their custom access checks. Settings checks its feature flag before rights.
 - The sidebar, palette, breadcrumb and account links and Home's Add User shortcut read opening

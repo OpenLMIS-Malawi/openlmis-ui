@@ -9,13 +9,8 @@ plus the zone filter (`toZoneOption`) and program filter (`toProgramFilter`) hel
 their list uses a lookup's endpoint, reuse that query and widen its type, as Roles and
 Reasons do.
 
-- Requisition pages and background access downloads share reference-data query options through
-  `requisitionReferences`. Roles, minimal facilities, programs, user records/programs, nodes and
-  groups stay fresh for the session; administrative saves still invalidate their keys. Foreground
-  sign-in preloading fills the page cache, including on insecure origins. Keep exact grants and
-  fresh upload authorization separate from cached picker references.
-- Requisition lookups include requisition groups, processing periods, a program, currency settings
-  and products and approved products by id and version.
+For requisition-specific keys, preloads and authorization, see
+[Requisition reference cache and readiness](requisitions.md#reference-cache-and-readiness).
 
 - Product lookups: `orderablesSearchOptions`, `orderablesByIdsOptions` and
   `orderablesByTradeItemsOptions`, all under `queryKeys.orderables.list` so saves refresh them.

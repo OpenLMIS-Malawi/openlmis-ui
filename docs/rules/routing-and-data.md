@@ -25,44 +25,14 @@ filters both by the user's rights and each entry's optional runtime feature flag
 ### Data fetching pattern
 
 Define query options in `src/features/*/api/queries.ts` using `src/lib/key-factory.ts`.
-**Default to deferred loading**: call `prefetchQuery` without `await` in the loader and put
-only the data-dependent subtree inside `QueryBoundary`:
+Default to deferred loading. In the [Users list](../../src/routes/(protected)/_protected.administration.users.tsx),
+the loader prefetches while the workspace and toolbar render. Put `QueryBoundary` around
+the data-dependent subtree with its skeleton and error state.
 
-```tsx
-export const Route = createFileRoute('/(protected)/_protected/facilities')({
-  loader: ({ context: { queryClient } }) => {
-    queryClient.prefetchQuery(facilitiesListOptions());
-  },
-  component: FacilitiesPage,
-});
-
-function FacilitiesPage() {
-  return (
-    <Workspace>
-      <WorkspaceHeader>{/* renders immediately */}</WorkspaceHeader>
-      <WorkspaceContent>
-        <QueryBoundary
-          errorComponent={FacilitiesError}
-          pendingFallback={<FacilitiesTableSkeleton />}
-          resetKey="facilities"
-        >
-          <FacilitiesTable />
-        </QueryBoundary>
-      </WorkspaceContent>
-    </Workspace>
-  );
-}
-```
-
-`FacilitiesTable` reads `useSuspenseQuery(facilitiesListOptions())`.
-
-**Block only when rendering requires the result**, such as a detail-page 404 or permission
-check. Return `ensureQueryData` and provide the route's `pendingComponent`:
-
-```tsx
-loader: ({ context: { queryClient }, params }) =>
-  queryClient.ensureQueryData(facilityDetailOptions(params.facilityId)),
-```
+Block only for a permission check or when the route cannot render before a result. Return
+or await `ensureQueryData` when a blocking read is required and give the route a
+`pendingComponent`. The [Edit Facility route](../../src/routes/(protected)/_protected.administration.facilities_.$id.tsx)
+needs the saved record and its [opening rights](auth-and-session.md#rights-and-dashboards).
 
 - Never await `prefetchQuery`; it would block navigation. Use it for fire-and-forget work
   because it handles rejected requests internally; unawaited `ensureQueryData` does not.
@@ -72,26 +42,29 @@ loader: ({ context: { queryClient }, params }) =>
 
 ### Feature-based modules
 
-Features live in `src/features/<name>/`:
+Features live in `src/features/<name>/`. Use the layers the feature needs.
 
-| Path | Responsibility |
+| Optional layer | Responsibility |
 |---|---|
 | `api/api.ts` | HTTP calls through `src/integrations/axios.ts` |
-| `api/queries.ts` | Query options: query function and key |
-| `components/` | Presentational components |
-| `lib/types.ts` | Feature types |
+| `api/queries.ts` | Query functions, keys and freshness |
+| `components/` | Feature presentation and interaction |
+| `hooks/` | React or query lifecycle owned by the feature |
+| `lib/` | Feature policies, pure transformations and types in `lib/types.ts` |
+| `store/` | Feature-owned session state, as in Auth |
 
-Shared utilities, types, constants, config and query keys belong in `src/lib/`. Stock event
-screens share editor pieces within `src/features/stock-events/`.
+Features own their components, datasets, endpoint readers and policies. Stock event
+editors share components and policies within `src/features/stock-events/`. Shared types,
+utilities, constants, config and query keys belong in `src/lib/`. Put shared lookup
+implementations in Reference Data.
 
-**Features never import other features except `reference-data`.** Move shared code to a
-shared folder, or compose features in `src/routes/` and pass data as props. Routes may import
-any feature.
+Features may import only Reference Data from other features. Reference Data imports no
+other feature. Routes may import any feature. Compose them in `src/routes/`, pass data
+as props and register device providers there. Keep API clients and framework singletons
+in `src/integrations/`.
 
-- Sign-in requisition preloads use normal foreground request handling, gated by the download's
-  requisition rights or supervision eligibility. Failed reads never abort sibling page lookups.
-  Warm only user, roles, minimal facilities, programs and user programs at sign-in. Leave node/group
-  reads to their page or the gated download. Warm route chunks at idle without running loaders.
+See [Requisitions](requisitions.md#reference-cache-and-readiness) for its preload contract.
+
 - Cancel Home queries on navigation start; visible dashboard reads use normal foreground handling.
 
 ### Integrations

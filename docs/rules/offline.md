@@ -12,8 +12,8 @@ Keep business data in Dexie, server cache in Query and app assets in the service
 ### Module ownership and providers
 
 - `src/lib/` owns generic providers, coordinator, locks, access, connectivity, session scoping,
-  draft storage and the serial writer. Features own datasets, endpoint readers and policies;
-  routes compose features and register services. Preserve the feature import boundary.
+  draft storage and the serial writer. Follow the [feature ownership and adapter rules](routing-and-data.md#feature-based-modules)
+  for dataset readers, policies and provider registration in routes.
 - Providers declare a unique id, translated label, table, scopes, fetch, freshness, acceptance
   checks and `refreshOn` triggers (`sign-in`, `periodic`, `force`, `accepted`) through
   `defineDownloadProvider`. Sign-in has its own top-priority trigger. Scopes carry a complete
@@ -46,14 +46,9 @@ Keep business data in Dexie, server cache in Query and app assets in the service
 
 ### Data, session and identity
 
-- Download access refreshes read user/program assignments directly from the server, without device
-  fallback. Requisition download references use an isolated fresh query cache so neither session
-  freshness nor a pending page request can substitute an older grant generation. Keep background
-  facilities/programs on separate query keys and reuse the fresh user from the current access generation.
-  Keep background
-  fail-fast handling, two transport slots, foreground priority and provider fairness.
-- Node subset reuse prefers completed data; pages never await a background superset. Forced node
-  authorization refreshes explicitly bypass covering caches.
+- See [Requisition reference cache and readiness](requisitions.md#reference-cache-and-readiness)
+  for grant freshness, background reference queries and node subset reuse.
+
 - `getLocalDb()` opens one database per deployment/user. Close on identity change without
   deleting records. Use `LOCAL_TABLES` and `localTable`; use `local-records.ts` for owned records.
   Add one new schema version per PR, never reuse a number, and rebase before merge. Preserve

@@ -2,16 +2,8 @@
 
 ## Forms and dialogs
 
-Nested modals use the shared popup defaults: Base UI's `data-nested-dialog-open` slightly
-shrinks, dims and blurs the parent while its content stays mounted. Keep child portals sharp;
-do not add feature-specific offsets, clipping or hidden parent content. Respect reduced motion.
-Child modal roots belong under their parent root in the React tree, even when portalled;
-sibling roots cannot activate native nesting. Keep HTML forms separate. Sequential dialogs
-replace one another rather than stacking. Global interruptions and page guards can have
-sibling roots; shared popups also use Base UI's standard `aria-hidden` on themselves or their
-portal ancestors to style covered modals consistently. Shared modal portals default their
-public `container` to `document.body`, preserving React nesting while preventing a new global
-prompt from inheriting a covered ancestor portal's `aria-hidden`. Preserve caller overrides.
+Read the [shared modal lifecycle and visibility rules](ui-and-registry.md#modal-visibility-and-registry-restoration)
+before changing modal nesting, page visibility or portal placement.
 
 **Choose the container:**
 
@@ -130,7 +122,7 @@ Compose dialogs from `src/components/form-dialog/`: `FormDialog`, `FormDialogFor
 - Validate Zod schemas on `onDynamic` with
   `revalidateLogic({ mode: 'submit', modeAfterSubmission: 'change' })`: first submit, then
   every correction. `TranslatedFormMessages` in the shell supplies `FormMessagesProvider`
-  with the translation-key messages described under Internationalization.
+  with the translation-key messages described in the [internationalization guide](i18n-and-rtl.md#internationalization-i18next).
 - Requisition editors validate live from the first change, matching legacy, instead of
   submit-first validation.
 - Row `SwitchField`/`SelectField` accept a label-row `action`; `TextField` accepts `badge`.
@@ -147,11 +139,8 @@ features or i18next. Allowed variants: `DialogContent size/height/layout`, `Dial
 `h-9` className in the registry.
 `ComboboxVirtualList` and `useComboboxFilter` are accepted UI exports for virtualized fields;
 keep their filtering and virtualization dependencies behind `ui/combobox.tsx`.
-The app Dialog, AlertDialog, Popover, Select, Combobox, DropdownMenu and Sheet primitives
-import `@/components/shared/page-visibility`, whose context defaults to false. Dialog and
-AlertDialog also import `@/components/shared/topmost-modal`. Form-dialog and form-fields
-inherit these accepted app dependencies. Strip the app wiring when moving the primitives into
-the registry.
+See [registry restoration](ui-and-registry.md#modal-visibility-and-registry-restoration)
+for the app-only visibility and topmost modal wiring.
 
 **Every toast has a short Title Case title and a detail sentence as `description`**, displayed
 at most two lines. `Toaster` supplies the translated close button; callers never pass one.

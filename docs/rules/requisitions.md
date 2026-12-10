@@ -1,8 +1,31 @@
 # Requisitions
 
-See [Routing and data](routing-and-data.md) for sign-in preloads and [Workspace and lists](workspace-and-lists.md) for requisition layout.
+See [Routing and data](routing-and-data.md) for query patterns and [Workspace and lists](workspace-and-lists.md) for requisition layout.
 
-### Requisition Performance And Device Status
+## Reference cache and readiness
+
+- The [sign-in preload](../../src/routes/-requisition-preload.ts) uses foreground requests
+  after checking requisition rights or supervision eligibility. Warm user, roles, minimal
+  facilities, programs and user programs, including on insecure origins. Leave node
+  and group reads to their page or the gated download. Sibling reads continue after a
+  failed lookup. Warm chunks on idle without running route loaders.
+- Requisition pages and background access downloads share reference-data query options through
+  `requisitionReferences`. Roles, minimal facilities, programs, user records/programs, nodes and
+  groups stay fresh for the session; administrative saves still invalidate their keys. Foreground
+  sign-in preloading fills the page cache, including on insecure origins. Keep exact grants and
+  fresh upload authorization separate from cached picker references.
+- Requisition lookups include requisition groups, processing periods, a program, currency settings
+  and products and approved products by id and version.
+- Download access refreshes read user/program assignments directly from the server, without device
+  fallback. Requisition download references use an isolated fresh query cache so neither session
+  freshness nor a pending page request can substitute an older grant generation. Keep background
+  facilities/programs on separate query keys and reuse the fresh user from the current access generation.
+  Keep background
+  fail-fast handling, two transport slots, foreground priority and provider fairness.
+- Node subset reuse prefers completed data; pages never await a background superset. Forced node
+  authorization refreshes explicitly bypass covering caches.
+
+## Editor performance and device status
 
 - Batch routes render retrieved rows while membership verifies. Rows picked on the approval list
   or its recent matching cache verify list openings immediately. Opening membership reads only
@@ -13,8 +36,9 @@ See [Routing and data](routing-and-data.md) for sign-in preloads and [Workspace 
   remount the active grid through a background refresh on warm opening.
 - Batch Sync uses the saveAll response and retains failed rows and reasons. Refresh membership
   afterwards without delaying success feedback. Remove confirmed approvals from every cached
-  approval list before returning, then invalidate. Single Approve refreshes its baseline through GET after PUT, in parallel with Approve.
-  Never adopt the PUT response ETag: the backend can return its pre-save version.
+  approval list before returning, then invalidate.
+- For single Approve, refresh the baseline through GET after PUT, in parallel with
+  Approve. Never adopt the PUT response ETag because it can carry the pre-save version.
 - Approval editor rows/cards subscribe to their own draft line. Keep aggregate tab/grid work deferred
   so keystrokes do not synchronously rebuild unrelated rows.
 - Grid widths use baseline formatted values and uppercase header fonts, independent of typing.

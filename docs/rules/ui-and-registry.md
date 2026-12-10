@@ -72,6 +72,26 @@ Put other shared components in the folder that fits (`app-shell/`, `workspace/`,
 `valid-assignments/`), never at the `src/components/` root. A component one feature uses lives
 in that feature. Test helpers live in `src/test-utils/`.
 
+## Modal visibility and registry restoration
+
+Nested modals use the shared popup defaults: Base UI's `data-nested-dialog-open` slightly
+shrinks, dims and blurs the parent while its content stays mounted. Keep child portals sharp;
+do not add feature-specific offsets, clipping or hidden parent content. Respect reduced motion.
+Child modal roots belong under their parent root in the React tree, even when portalled;
+sibling roots cannot activate native nesting. Keep HTML forms separate. Sequential dialogs
+replace one another rather than stacking. Global interruptions and page guards can have
+sibling roots; shared popups also use Base UI's standard `aria-hidden` on themselves or their
+portal ancestors to style covered modals consistently. Shared modal portals default their
+public `container` to `document.body`, preserving React nesting while preventing a new global
+prompt from inheriting a covered ancestor portal's `aria-hidden`. Preserve caller overrides.
+
+Dialog, AlertDialog, Popover, Select, Combobox, DropdownMenu and Sheet use the app
+`@/components/shared/page-visibility` gate, whose context defaults to false. Dialog and
+AlertDialog also use `@/components/shared/topmost-modal`. These app adapters are allowed
+within the primitives and inherited by data-table, form and form-dialog. Strip both app
+imports when restoring the primitives to the registry. Preserve the behavior specified
+in the customization table when regenerating them in the app.
+
 ### The data-table components
 
 `src/components/data-table/` must move unchanged into the SolDevelo shadcn registry:
@@ -88,10 +108,7 @@ in that feature. Test helpers live in `src/test-utils/`.
   `<th scope="row">` in the registry. Other exceptions become plain `className`s;
   `Button align="start"` becomes `justify-start font-normal`; `InputGroup size="lg"` becomes `h-9`. `selectionColumn` ships the checkbox's indeterminate-minus
   customization too.
-- Dialog, AlertDialog, Popover, Select, Combobox, DropdownMenu and Sheet import the app
-  `@/components/shared/page-visibility` gate, whose context defaults to false. Dialog and
-  AlertDialog also import `@/components/shared/topmost-modal`. Both app imports are accepted
-  exceptions. Strip the app wiring when moving these primitives into the registry.
+- Shared modal primitives follow [the registry restoration rules](#modal-visibility-and-registry-restoration).
 - `isRowInvalid` row tint depends on app `table.tsx` aria-invalid styling; carry that styling
   into the registry.
 - Text comes from `DataTableLabelsProvider` (English defaults); the shell's
