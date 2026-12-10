@@ -116,7 +116,7 @@ docker/               # Entrypoint, nginx template and Consul registration
 English, Portuguese, Arabic, Spanish and French ship with the app. Catalogs in
 `public/locales/` load at runtime, so deployments can correct strings without rebuilding.
 All screens must support both left-to-right and Arabic right-to-left layouts.
-See [AGENTS.md](AGENTS.md#internationalization-i18next) for registering another language.
+See [the internationalization guide](docs/rules/i18n-and-rtl.md#internationalization-i18next) for registering another language.
 
 ## Deployment
 

@@ -1,6 +1,6 @@
 # Docs
 
-One directory per topic, markdown only.
+User, support and deployment guidance, in Markdown with one directory per topic.
 
 | Directory | What it covers | Written for |
 | --- | --- | --- |
@@ -11,5 +11,5 @@ One directory per topic, markdown only.
 | [working-offline](working-offline/working-offline.md) | Downloads, drafts, submission, Offline Events, stock summaries, saved requisitions and recovery | People working offline and support teams |
 | [offline-plan](offline-plan/offline-plan.md) | How the app works offline: what is done, what comes next | Anyone working on or supporting offline use |
 
-Code conventions and the rules for writing code are in [AGENTS.md](../AGENTS.md), not
-here. Setup and scripts are in the [README](../README.md).
+Contributors and agents start with [AGENTS.md](../AGENTS.md) and follow its guide map
+into [docs/rules/](rules/). Setup and scripts are in the [README](../README.md).
