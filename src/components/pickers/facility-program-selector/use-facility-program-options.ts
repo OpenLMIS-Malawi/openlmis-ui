@@ -11,24 +11,6 @@ import type { ProgramGrant } from '@/lib/permissions';
 const sourceQueries = (userId: string) =>
   [userRecordOptions(userId), userProgramsOptions(userId), minimalFacilitiesOptions()] as const;
 
-export function cachedFacilityProgramOptions(
-  queryClient: QueryClient,
-  userId: string,
-  grants: readonly ProgramGrant[],
-) {
-  const [userQuery, programQuery, facilityQuery] = sourceQueries(userId);
-  const user = queryClient.getQueryData(userQuery.queryKey);
-  const programs = queryClient.getQueryData(programQuery.queryKey);
-  const facilities = queryClient.getQueryData(facilityQuery.queryKey);
-  if (!user || !programs || !facilities) return undefined;
-  return facilityProgramOptions({
-    homeFacilityId: user.homeFacilityId,
-    programs,
-    facilities,
-    grants,
-  });
-}
-
 /** The picker's options for one right, from the same four reads legacy makes; suspends until they load. */
 export function useFacilityProgramOptions(userId: string, grants: readonly ProgramGrant[]) {
   const [user, programs, facilities] = useSuspenseQueries({ queries: sourceQueries(userId) });

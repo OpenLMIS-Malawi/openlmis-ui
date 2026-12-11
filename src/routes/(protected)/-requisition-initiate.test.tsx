@@ -18,9 +18,7 @@ import { fetchFacility, fetchMinimalFacilities } from '@/features/reference-data
 import {
   facilityOptions,
   homeFacilityOptions,
-  minimalFacilitiesOptions,
   processingPeriodOptions,
-  userProgramsOptions,
   userRecordOptions,
 } from '@/features/reference-data/api/queries';
 import { periodsForInitiateOptions, requisitionOptions } from '@/features/requisitions/api/queries';
@@ -241,25 +239,22 @@ it('refuses a user who lacks all three entry rights', async () => {
 });
 
 it.each([
-  { active: true, homeType: 'DHO', emergency: true, prefetch: true },
-  { active: true, homeType: 'HC', emergency: false, prefetch: true },
-  { active: true, homeType: 'HC', emergency: true, prefetch: false },
-  { active: false, homeType: 'DHO', emergency: true, prefetch: false },
+  { emergency: false, granted: true, prefetch: true },
+  { emergency: false, granted: false, prefetch: false },
+  { emergency: true, granted: true, homeType: 'DHO', prefetch: true },
+  { emergency: true, granted: true, homeType: 'HC', prefetch: false },
+  { emergency: true, granted: true, prefetch: false },
 ])(
-  'prefetches only validated bookmarked selections: %o',
-  async ({ active, homeType, emergency, prefetch }) => {
-    vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
-    vi.mocked(fetchMinimalFacilities).mockResolvedValueOnce([
-      { id: f, name: 'Comfort', code: 'HOME', active: true },
-      { id: supervised, name: 'Supervised', code: 'OTHER', active },
+  'prefetches granted bookmarked selections with cold picker references: %o',
+  async ({ emergency, granted, homeType, prefetch }) => {
+    vi.mocked(fetchPermissionStrings).mockResolvedValue([
+      `REQUISITION_CREATE|${granted ? supervised : f}|${p}`,
     ]);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    await Promise.all([
-      queryClient.prefetchQuery(userRecordOptions('u')),
-      queryClient.prefetchQuery(userProgramsOptions('u')),
-      queryClient.prefetchQuery(minimalFacilitiesOptions()),
-    ]);
-    queryClient.setQueryData(homeFacilityOptions(f).queryKey, facility(f, homeType));
+    if (homeType) {
+      await queryClient.prefetchQuery(userRecordOptions('u'));
+      queryClient.setQueryData(homeFacilityOptions(f).queryKey, facility(f, homeType));
+    }
     const search = { mode: 'supervised', facilityId: supervised, programId: p, emergency };
     await (Route.options.loader as CallableFunction)({
       route: Route,
@@ -418,7 +413,7 @@ it.each(['DHO', 'HC'])('uses home type %s even for a supervised selection', asyn
   queryClient.clear();
 });
 
-it('does not request periods for an inactive supervised facility deep link', async () => {
+it('does not show periods for an inactive supervised facility deep link', async () => {
   vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
   vi.mocked(fetchMinimalFacilities).mockResolvedValueOnce([
     { id: f, name: 'Comfort', code: 'HOME', active: true },
@@ -428,7 +423,7 @@ it('does not request periods for an inactive supervised facility deep link', asy
     `/requisitions/initiate?mode=supervised&facilityId=${supervised}&programId=${p}`,
   );
   await screen.findByText('requisitions.initiate.select-required');
-  expect(client.get).not.toHaveBeenCalled();
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
   queryClient.clear();
 });
 
