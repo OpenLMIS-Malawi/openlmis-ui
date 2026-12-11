@@ -1,5 +1,5 @@
 {
   "authServerClientId": "fixture-client",
   "authServerClientSecret": "fixture-secret",
-  "featureFlags": {}
+  "featureFlags": { "BATCH_APPROVE_SCREEN": true }
 }
