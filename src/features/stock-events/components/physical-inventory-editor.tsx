@@ -797,6 +797,7 @@ function InventoryDraftRows({
                     String,
                   ),
                   line,
+                  draft.programId,
                   search.size,
                 );
                 onSearchChange(
@@ -850,6 +851,7 @@ function InventoryDraftRows({
                 table={table}
                 form={form}
                 lines={filtered}
+                programId={draft.programId}
                 validationAttempted={validationAttempted}
                 includeInactive={Boolean(search.includeInactive)}
                 size={deferred.size ?? INVENTORY_PAGE_SIZE}
@@ -946,6 +948,7 @@ function InventoryDraftRows({
           const targetPage = inventoryPageOf(
             filterInventoryLines(currentLines, { includeInactive }, String),
             first,
+            draft.programId,
             search.size,
           );
           setFocusTarget({ key: first.key, page: targetPage });
@@ -1084,6 +1087,7 @@ function InventoryPagination({
   table,
   form,
   lines,
+  programId,
   validationAttempted,
   includeInactive,
   size,
@@ -1091,6 +1095,7 @@ function InventoryPagination({
   table: Parameters<typeof DataTablePagination<InventoryProductGroup>>[0]['table'];
   form: ReturnType<typeof usePhysicalInventoryForm>;
   lines: readonly InventoryLine[];
+  programId: string;
   validationAttempted: boolean;
   includeInactive: boolean;
   size: number;
@@ -1110,7 +1115,7 @@ function InventoryPagination({
     (previous, next) => previous.join() === next.join(),
   );
   const keys = new Set(invalid);
-  const groups = useMemo(() => inventoryGroups(lines), [lines]);
+  const groups = useMemo(() => inventoryGroups(lines, programId), [lines, programId]);
   return (
     <DataTablePagination
       table={table}

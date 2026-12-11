@@ -59,10 +59,13 @@ export function inventoryReference(
         netContent: p.netContent,
         identifiers: p.identifiers?.tradeItem ? { tradeItem: p.identifiers.tradeItem } : undefined,
         extraData: { useVVM: p.extraData?.useVVM },
-        programs: p.programs?.map(({ programId, orderableCategoryDisplayName }) => ({
-          programId,
-          orderableCategoryDisplayName,
-        })),
+        programs: p.programs?.map(
+          ({ programId, orderableCategoryDisplayName, orderableCategoryDisplayOrder }) => ({
+            programId,
+            orderableCategoryDisplayName,
+            orderableCategoryDisplayOrder,
+          }),
+        ),
       },
       lot: lot
         ? {

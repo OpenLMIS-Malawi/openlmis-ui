@@ -117,6 +117,44 @@ describe('inventory display', () => {
       groups: [expect.objectContaining({ orderable: expect.objectContaining({ id: '20' }) })],
     });
   });
+  it('orders by the selected category order and case-insensitive names before paging whole products', () => {
+    const make = (id: string, name: string, order: number | undefined, otherOrder: number) => ({
+      ...counted,
+      key: id,
+      orderable: {
+        ...product,
+        id,
+        productCode: id,
+        fullProductName: name,
+        programs: [
+          {
+            programId: 'other',
+            orderableCategoryDisplayOrder: otherOrder,
+            orderableCategoryDisplayName: 'Other',
+          },
+          {
+            programId: 'program',
+            orderableCategoryDisplayOrder: order,
+            orderableCategoryDisplayName: order === 1 ? 'First' : 'Second',
+          },
+        ],
+      },
+    });
+    const first = make('Z', 'alpha', 1, 9);
+    const second = make('A', 'Beta', 1, 6);
+    const third = make('B', 'aardvark', 2, 1);
+    const unknown = make('C', 'Aardvark', undefined, 0);
+    const batch = {
+      ...first,
+      key: 'first-batch',
+      lot: { ...counted.lot, id: 'later', lotCode: 'Second' },
+    };
+    const catalog = [unknown, third, second, batch, first];
+    const page = (number: number) => inventoryPage(catalog, 'program', number, 2).groups;
+    expect(page(1).map(({ orderable }) => orderable.id)).toEqual(['Z', 'A']);
+    expect(page(1)[0].lines.map((line) => line.lot?.id)).toEqual(['l', 'later']);
+    expect(page(2).map(({ orderable }) => orderable.id)).toEqual(['B', 'C']);
+  });
   it('counts a product only when every displayed line is counted, including zero', () => {
     expect(inventoryProgress([counted, { ...lines()[0], key: 'blank' }])).toEqual({
       count: 0,
@@ -148,7 +186,7 @@ it('finds a line page in category-band order rather than input order', () => {
     key: id,
     orderable: { ...product, id, productCode: id },
   }));
-  expect(inventoryPageOf(items, items[1], 1)).toBe(1);
+  expect(inventoryPageOf(items, items[1], 'program', 1)).toBe(1);
 });
 
 it('focuses the first invalid line in each page category-band order after clearing Keywords', () => {
@@ -278,5 +316,5 @@ it('finds the first invalid line in category display order on a late page', () =
   const invalid = [items[99], items[98], items[97]];
   const first = inventoryFirstInvalid([...items].reverse(), invalid, 'program', false, 20);
   expect(first).toBe(items[98]);
-  expect(first && inventoryPageOf(items, first, 20)).toBe(5);
+  expect(first && inventoryPageOf(items, first, 'program', 20)).toBe(5);
 });
