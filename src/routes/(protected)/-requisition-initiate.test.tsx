@@ -184,7 +184,7 @@ it.each([
   queryClient.clear();
 });
 it('refetches an uncertain outcome before another attempt and takes a fresh key', async () => {
-  let finish: (value: { data: (typeof period)[]; headers: typeof headers }) => void = () => {};
+  let finish: ((value: { data: (typeof period)[]; headers: typeof headers }) => void) | undefined;
   const { queryClient } = renderRoute(`${path}&emergency=true`);
   await screen.findByText('January');
   vi.mocked(client.post).mockRejectedValueOnce(httpError(502));
@@ -197,11 +197,13 @@ it('refetches an uncertain outcome before another attempt and takes a fresh key'
   await userEvent.click(
     screen.getByRole('button', { name: 'requisitions.initiate.proceed-label' }),
   );
-  await waitFor(() => expect(client.get).toHaveBeenCalledTimes(2));
-  expect(
-    screen.getByRole('button', { name: 'requisitions.initiate.proceed-label' }),
-  ).toBeDisabled();
-  await act(() => finish({ data: [period], headers }));
+  await waitFor(() => {
+    expect(finish).toBeTypeOf('function');
+    expect(
+      screen.getByRole('button', { name: 'requisitions.initiate.proceed-label' }),
+    ).toBeDisabled();
+  });
+  await act(() => finish?.({ data: [period], headers }));
   await waitFor(() =>
     expect(
       screen.getByRole('button', { name: 'requisitions.initiate.proceed-label' }),
@@ -427,5 +429,54 @@ it('opens the created LMIS Form and reports the period the server created', asyn
   );
   expect(router.state.location.pathname).toBe('/requisitions/view/new');
   expect(client.get).toHaveBeenCalledTimes(2);
+  queryClient.clear();
+});
+
+it('hides period rows while the searched type is changed', async () => {
+  const { queryClient } = renderRoute();
+  await screen.findByText('January');
+  const emergency = screen.getByRole('radio', { name: 'requisitions.requisition.emergency' });
+  await waitFor(() => expect(emergency).not.toHaveAttribute('aria-disabled', 'true'));
+  await userEvent.click(emergency);
+  await screen.findByText('requisitions.initiate.search-changed');
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+  queryClient.clear();
+});
+
+it('withholds refused rows until same-search access and periods both succeed', async () => {
+  const { queryClient } = renderRoute();
+  const proceed = await screen.findByRole('button', {
+    name: 'requisitions.initiate.proceed-label',
+  });
+  vi.mocked(client.post).mockRejectedValueOnce(httpError(403));
+  await userEvent.click(proceed);
+  await screen.findByText('requisitions.initiate.reload-periods');
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+
+  let grant: (permissions: string[]) => void = () => {};
+  let loadPeriods: (response: { data: (typeof period)[]; headers: typeof headers }) => void =
+    () => {};
+  vi.mocked(fetchPermissionStrings).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        grant = resolve;
+      }),
+  );
+  vi.mocked(client.get).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        loadPeriods = resolve;
+      }),
+  );
+  const reads = vi.mocked(client.get).mock.calls.length;
+  await userEvent.click(screen.getByRole('button', { name: 'facility-program.search' }));
+  expect(client.get).toHaveBeenCalledTimes(reads);
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+  await act(() => grant([`REQUISITION_CREATE|${f}|${p}`]));
+  await waitFor(() => expect(client.get).toHaveBeenCalledTimes(reads + 1));
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+  await act(() => loadPeriods({ data: [period], headers }));
+  await screen.findByText('January');
+  expect(client.post).toHaveBeenCalledTimes(1);
   queryClient.clear();
 });

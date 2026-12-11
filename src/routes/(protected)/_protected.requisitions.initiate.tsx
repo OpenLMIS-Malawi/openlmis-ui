@@ -6,11 +6,13 @@ import {
 } from '@tanstack/react-query';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
+import type { ParseKeys } from 'i18next';
 import { ClipboardListIcon } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ListError } from '@/components/app-shell/list-error';
+import { LoadError } from '@/components/app-shell/load-error';
 import { QueryBoundary } from '@/components/app-shell/query-boundary';
 import { DataTableCard, DataTableEmpty } from '@/components/data-table/data-table';
 import {
@@ -34,7 +36,7 @@ import {
   WorkspaceTitle,
 } from '@/components/workspace/workspace';
 import { permissionsOptions } from '@/features/auth/api/queries';
-import { requireRouteRights } from '@/features/auth/lib/access';
+import { ForbiddenError, isForbidden, requireRouteRights } from '@/features/auth/lib/access';
 import { useLoginData } from '@/features/auth/store/login-data';
 import {
   facilityOptions,
@@ -76,7 +78,7 @@ import { hasProgramGrant, type Permissions } from '@/lib/permissions';
 import { randomId } from '@/lib/random-id';
 import { reportApiError } from '@/lib/report-error';
 import { RIGHTS } from '@/lib/rights';
-import { assertSessionScope, getSessionUserId } from '@/lib/session-scope';
+import { assertSessionScope, getSessionScope, getSessionUserId } from '@/lib/session-scope';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 const ENTRY_RIGHTS = [
@@ -163,12 +165,16 @@ function InitiatePage() {
             />
           )}
         >
-          {userId && <InitiateBody userId={userId} />}
+          {userId && <InitiateBody key={userId} userId={userId} />}
         </QueryBoundary>
       </WorkspaceContent>
     </Workspace>
   );
 }
+type PeriodAccess = { kind: 'refused' | 'checking' } | { kind: 'error'; error: unknown };
+
+type UnresolvedInitiations = Map<string, ReturnType<typeof createRequisitionActionAttempt>>;
+
 function InitiateBody({ userId }: { userId: string }) {
   const { t } = useTranslation();
   const search = Route.useSearch();
@@ -208,20 +214,67 @@ function InitiateBody({ userId }: { userId: string }) {
   }
   const emergency = emergencyEligible && requestedEmergency;
   const { measure, cards } = useCardLayout<HTMLDivElement>();
-  const changed =
-    (draft !== null && valid !== null && !sameSelection(draft, valid)) ||
-    emergency !== (search.emergency ?? false);
+  const changedSelection = draft !== null && valid !== null && !sameSelection(draft, valid);
+  const changed = changedSelection || emergency !== (search.emergency ?? false);
+  const dirty = valid && (changedSelection || requestedEmergency !== (search.emergency ?? false));
+  const appliedSelection = isCompleteSelection(applied) ? applied : null;
+  const appliedQuery = appliedSelection ? toQuery(appliedSelection, search.emergency) : null;
+  const appliedKey = appliedQuery ? JSON.stringify(appliedQuery) : null;
+  const [unresolvedInitiations] = useState<UnresolvedInitiations>(() => new Map());
+  const [access, setAccess] = useState<Record<string, PeriodAccess | undefined>>({});
+  const currentAccess = appliedKey ? access[appliedKey] : undefined;
+  const reloadPeriods = useCallback(
+    async (selection: CompleteSelection, query: InitiateQuery) => {
+      const key = JSON.stringify(query);
+      const scope = getSessionScope();
+      setAccess((previous) => ({ ...previous, [key]: { kind: 'checking' } }));
+      try {
+        requireOnline();
+        const refreshed = await queryClient.fetchQuery({
+          ...permissionsOptions(userId),
+          staleTime: 0,
+          retry: false,
+        });
+        assertSessionScope(scope);
+        if (!canSearch(refreshed, selection)) throw new ForbiddenError(PICKER_RIGHTS);
+        await queryClient.fetchQuery({ ...periodsForInitiateOptions(query), retry: false });
+        assertSessionScope(scope);
+        setAccess((previous) => ({ ...previous, [key]: undefined }));
+      } catch (error) {
+        if (scope === getSessionScope())
+          setAccess((previous) => ({ ...previous, [key]: { kind: 'error', error } }));
+      }
+    },
+    [queryClient, userId],
+  );
+  const refuse = useCallback(() => {
+    if (appliedKey) setAccess((previous) => ({ ...previous, [appliedKey]: { kind: 'refused' } }));
+  }, [appliedKey]);
   const onSearch = useCallback(
     (selection: CompleteSelection) => {
       const emergency = requestedEmergency && checkEmergency();
-      if (sameSelection(selection, applied) && emergency === (search.emergency ?? false)) {
-        void queryClient.invalidateQueries({
-          queryKey: periodsForInitiateOptions(toQuery(selection, emergency)).queryKey,
-        });
+      const query = toQuery(selection, emergency);
+      const key = JSON.stringify(query);
+      if (access[key]?.kind === 'checking') return;
+      if (access[key]) {
+        void reloadPeriods(selection, query);
+        if (key === appliedKey) return;
+      } else if (sameSelection(selection, applied) && emergency === (search.emergency ?? false)) {
+        void queryClient.invalidateQueries({ queryKey: periodsForInitiateOptions(query).queryKey });
       }
       void navigate({ search: { ...selection, emergency: emergency || undefined } });
     },
-    [applied, checkEmergency, navigate, queryClient, requestedEmergency, search.emergency],
+    [
+      access,
+      applied,
+      appliedKey,
+      checkEmergency,
+      navigate,
+      queryClient,
+      reloadPeriods,
+      requestedEmergency,
+      search.emergency,
+    ],
   );
   const hasChoices = options.myPrograms.length > 0 || options.supervisedPrograms.length > 0;
   const typeField = useMemo(
@@ -248,6 +301,54 @@ function InitiateBody({ userId }: { userId: string }) {
     ),
     [t, emergency, emergencyEligible, hasChoices],
   );
+  let contents: ReactNode;
+  if (dirty) {
+    contents = <SearchNotice description="requisitions.initiate.search-changed" />;
+  } else if (currentAccess?.kind === 'checking') {
+    contents = <InitiatePeriodsSkeleton cards={cards} />;
+  } else if (currentAccess?.kind === 'refused') {
+    contents = <SearchNotice description="requisitions.initiate.reload-periods" />;
+  } else if (currentAccess?.kind === 'error' && appliedQuery && appliedSelection) {
+    contents = (
+      <PeriodsError
+        error={currentAccess.error}
+        reset={() => void reloadPeriods(appliedSelection, appliedQuery)}
+        revalidating
+      />
+    );
+  } else if (valid && appliedQuery && canSearch(permissions, valid) && !changed) {
+    contents = (
+      <QueryBoundary
+        resetKey={JSON.stringify(search)}
+        pendingFallback={<InitiatePeriodsSkeleton cards={cards} />}
+        errorComponent={({ error, reset }) =>
+          isForbidden(error) ? (
+            <RefusedPeriods onRefused={refuse} />
+          ) : (
+            <PeriodsError error={error} reset={reset} />
+          )
+        }
+      >
+        <Periods
+          key={JSON.stringify(search)}
+          query={toQuery(valid, search.emergency)}
+          search={search}
+          cards={cards}
+          checkEmergency={checkEmergency}
+          onRefused={refuse}
+          unresolvedInitiations={unresolvedInitiations}
+          canCreate={hasProgramGrant(
+            permissions,
+            RIGHTS.requisitionCreate,
+            valid.facilityId,
+            valid.programId,
+          )}
+        />
+      </QueryBoundary>
+    );
+  } else {
+    contents = <SearchNotice description="requisitions.initiate.select-required" />;
+  }
   return (
     <div className="flex flex-col gap-4 @4xl/main:gap-6" ref={measure}>
       <div data-tour={hasChoices ? TOUR_ANCHORS.requisitionsPicker : undefined}>
@@ -260,44 +361,43 @@ function InitiateBody({ userId }: { userId: string }) {
           {typeField}
         </FacilityProgramSelector>
       </div>
-      {valid && canSearch(permissions, valid) && !changed ? (
-        <QueryBoundary
-          resetKey={JSON.stringify(search)}
-          pendingFallback={<InitiatePeriodsSkeleton cards={cards} />}
-          errorComponent={PeriodsError}
-        >
-          <Periods
-            key={JSON.stringify(search)}
-            query={toQuery(valid, search.emergency)}
-            search={search}
-            cards={cards}
-            checkEmergency={checkEmergency}
-            canCreate={hasProgramGrant(
-              permissions,
-              RIGHTS.requisitionCreate,
-              valid.facilityId,
-              valid.programId,
-            )}
-          />
-        </QueryBoundary>
-      ) : (
-        <DataTableCard>
-          <DataTableEmpty
-            icon={<ClipboardListIcon />}
-            title={t('requisitions.initiate.search-title')}
-            description={t('requisitions.initiate.select-required')}
-          />
-        </DataTableCard>
-      )}
+      {contents}
     </div>
   );
 }
-function PeriodsError({ error, reset }: { error: unknown; reset: () => void }) {
+
+function SearchNotice({ description }: { description: ParseKeys }) {
+  const { t } = useTranslation();
+  return (
+    <DataTableCard>
+      <DataTableEmpty
+        icon={<ClipboardListIcon />}
+        title={t('requisitions.initiate.search-title')}
+        description={t(description)}
+      />
+    </DataTableCard>
+  );
+}
+
+function RefusedPeriods({ onRefused }: { onRefused: () => void }) {
+  useEffect(onRefused, [onRefused]);
+  return <SearchNotice description="requisitions.initiate.reload-periods" />;
+}
+function PeriodsError({
+  error,
+  reset,
+  revalidating = false,
+}: {
+  error: unknown;
+  reset: () => void;
+  revalidating?: boolean;
+}) {
   const { t } = useTranslation();
   const description = initiateFailureMessage(error, t, false);
   if (description === null) return null;
+  const ErrorView = revalidating ? LoadError : ListError;
   return (
-    <ListError
+    <ErrorView
       error={error}
       reset={reset}
       title={t(
@@ -316,12 +416,16 @@ function Periods({
   cards,
   canCreate,
   checkEmergency,
+  onRefused,
+  unresolvedInitiations,
 }: {
   query: InitiateQuery;
   search: InitiateSearch;
   cards: boolean;
   canCreate: boolean;
   checkEmergency: () => boolean;
+  onRefused: () => void;
+  unresolvedInitiations: UnresolvedInitiations;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -337,8 +441,10 @@ function Periods({
     () => initiateRows(availablePeriods, query.emergency, canCreate, serverTime, supportStartDate),
     [availablePeriods, query.emergency, canCreate, serverTime, supportStartDate],
   );
-  const [attempt] = useState(createRequisitionActionAttempt);
-  const unresolved = useRef(false);
+  const initiationKey = JSON.stringify(query);
+  const [attempt] = useState(
+    () => unresolvedInitiations.get(initiationKey) ?? createRequisitionActionAttempt(),
+  );
   const posting = useRef(false);
   const openingState = useMemo(
     () => returnState({ to: '/requisitions/initiate', search }),
@@ -347,14 +453,14 @@ function Periods({
   const refresh = async () => {
     await queryClient.fetchQuery({ ...periodsForInitiateOptions(query), retry: false });
     assertSessionScope(attempt.sessionScope);
-    unresolved.current = false;
+    unresolvedInitiations.delete(initiationKey);
     attempt.key = randomId();
   };
   const mutation = useSessionMutation({
     retry: false,
     mutationFn: async (_row: InitiateRow) => {
       requireOnline();
-      if (unresolved.current) {
+      if (unresolvedInitiations.has(initiationKey)) {
         await refresh();
         return null;
       }
@@ -395,15 +501,19 @@ function Periods({
     onError: async (error) => {
       if (isSilentApiError(error)) return;
       reportApiError(error);
-      if (unresolved.current) {
+      if (unresolvedInitiations.has(initiationKey)) {
         toast.error(t('requisitions.initiate.load-failed'), {
           description: t('error.description'),
         });
         return;
       }
+      if (isForbidden(error)) {
+        onRefused();
+        return;
+      }
       const status = isAxiosError(error) ? error.response?.status : undefined;
       if (!status || status === 409 || status >= 500) {
-        unresolved.current = true;
+        unresolvedInitiations.set(initiationKey, attempt);
         try {
           await refresh();
         } catch {}
@@ -420,7 +530,8 @@ function Periods({
     },
   });
   const onStart = (row: InitiateRow) => {
-    if (posting.current || (query.emergency && !checkEmergency())) return;
+    if (posting.current || isForbidden(periods.error) || (query.emergency && !checkEmergency()))
+      return;
     try {
       requireOnline();
     } catch {
@@ -442,6 +553,7 @@ function Periods({
     ),
     [openingState],
   );
+  if (isForbidden(periods.error)) return <RefusedPeriods onRefused={onRefused} />;
   return (
     <InitiatePeriodsTable
       rows={rows}

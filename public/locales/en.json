@@ -3352,6 +3352,8 @@
   "requisitions.initiate.proceed-label": "Proceed with {period}",
   "requisitions.initiate.refreshed": "Periods Refreshed",
   "requisitions.initiate.refreshed-description": "Check the list, then press Proceed again if the period has not started.",
+  "requisitions.initiate.reload-periods": "Access to these periods could not be verified. Press Search to reload them.",
+  "requisitions.initiate.search-changed": "The search filters have changed. Press Search to load the periods.",
   "requisitions.initiate.search-title": "Search For Periods",
   "requisitions.initiate.select-required": "Select required fields. Please contact the Admin if no periods are available.",
   "requisitions.initiate.server-date-unavailable": "The server date could not be read. Search again to check which periods are available.",
