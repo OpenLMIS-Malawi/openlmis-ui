@@ -210,3 +210,36 @@ describe('getDataImportMaxBytes', () => {
     expect(getDataImportMaxBytes()).toBe(1_024_000);
   });
 });
+
+describe('getRequisitionWarning', () => {
+  it('parses the Malawi settings and trims empty tokens', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            requisitionWarningProgramCode: 'tb',
+            requisitionWarningPeriods: 'Feb, Mar,May,Jun, Aug,Sep,Nov,Dec,, ',
+          }),
+        ),
+      ),
+    );
+    const { getRequisitionWarning, loadRuntimeConfig } = await load();
+    await loadRuntimeConfig();
+    expect(getRequisitionWarning()).toEqual({
+      programCode: 'tb',
+      periods: ['Feb', 'Mar', 'May', 'Jun', 'Aug', 'Sep', 'Nov', 'Dec'],
+    });
+  });
+  it.each([
+    {},
+    { requisitionWarningProgramCode: 'tb', requisitionWarningPeriods: 123 },
+    { requisitionWarningProgramCode: null, requisitionWarningPeriods: 'Feb' },
+    { requisitionWarningProgramCode: 'tb', requisitionWarningPeriods: ', , ' },
+  ])('ignores incomplete or invalid config %o', async (value) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(value))));
+    const { getRequisitionWarning, loadRuntimeConfig } = await load();
+    await loadRuntimeConfig();
+    expect(getRequisitionWarning()).toBeUndefined();
+  });
+});

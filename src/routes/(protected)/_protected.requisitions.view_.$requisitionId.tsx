@@ -125,6 +125,7 @@ import {
   malawiLineDefaults,
   withMalawiLineDefaults,
 } from '@/features/requisitions/lib/malawi-line-defaults';
+import { isNonOrderingPeriod } from '@/features/requisitions/lib/malawi-period-warning';
 import {
   prepareRequisitionAccess,
   requisitionNodesOptions,
@@ -169,6 +170,7 @@ import { reportApiError } from '@/lib/report-error';
 import { REQUISITION_STATUS, REQUISITION_STATUSES } from '@/lib/requisition-status';
 import { revealField } from '@/lib/reveal-field';
 import { RIGHTS } from '@/lib/rights';
+import { getRequisitionWarning } from '@/lib/runtime-config';
 import { isSecureOrigin } from '@/lib/secure-context';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 import { detailPagingSchema, textFilterSchema } from '@/lib/table-search';
@@ -1435,6 +1437,12 @@ function RequisitionBody({
       {action && (
         <RequisitionActionDialog
           action={action}
+          warningKey={
+            (action === 'submit' || action === 'submitAndAuthorize') &&
+            isNonOrderingPeriod(program.code, period.name, getRequisitionWarning())
+              ? 'requisitions.edit.actions.tb-non-ordering-confirm'
+              : undefined
+          }
           pending={pending}
           onClose={() => setAction(null)}
           onConfirm={() => void run(action)}

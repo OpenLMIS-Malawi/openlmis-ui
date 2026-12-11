@@ -128,13 +128,17 @@ function AlertDialogMedia({
   className,
   variant = "default",
   ...props
-}: React.ComponentProps<"div"> & { variant?: "default" | "destructive" }) {
+}: React.ComponentProps<"div"> & { variant?: "default" | "destructive" | "warning" }) {
   return (
     <div
       data-slot="alert-dialog-media"
       className={cn(
         "mb-2 inline-flex size-10 items-center justify-center rounded-md sm:group-not-data-[size=sm]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-6",
-        variant === "destructive" ? "bg-destructive/10 text-destructive" : "bg-muted",
+        {
+          default: "bg-muted",
+          destructive: "bg-destructive/10 text-destructive",
+          warning: "bg-warning/10 text-warning-strong",
+        }[variant],
         className
       )}
       {...props}

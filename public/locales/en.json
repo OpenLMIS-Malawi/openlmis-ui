@@ -3249,6 +3249,7 @@
   "requisitions.edit.actions.submit-and-authorize": "Submit And Authorize",
   "requisitions.edit.actions.submit-confirm": "Are you sure you want to submit this LMIS Form?",
   "requisitions.edit.actions.sync": "Save/Sync With Server",
+  "requisitions.edit.actions.tb-non-ordering-confirm": "This is not an ordering period. The requested quantity for each product should be 0. Are you sure you want to submit this LMIS Form?",
   "requisitions.edit.actions.update": "Update LMIS Form",
   "requisitions.edit.actions.update-confirm": "Updating this LMIS Form will remove any changes that have been made to the offline LMIS Form.",
   "requisitions.edit.add-comment": "Add Comment",
