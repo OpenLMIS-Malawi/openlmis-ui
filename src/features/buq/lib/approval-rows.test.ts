@@ -88,6 +88,21 @@ it('joins facility, zones and period, dates from the latest authorization, oldes
   ]);
 });
 
+it('uses the Malawi region above the district for an approval row', () => {
+  const region = { ...REGION, name: 'Southern Region', level: { ...REGION.level, code: 'region' } };
+  const facility = {
+    ...FACILITIES[0],
+    geographicZone: { ...DISTRICT, parent: { ...PROVINCE, parent: region } },
+  };
+  const [outsideHeadquarters, withoutRegion] = approvalRows(
+    [forecast('b1', 'f1', 'p1', []), forecast('b2', 'f2', 'p1', [])],
+    [facility, FACILITIES[1]],
+    PERIODS,
+  );
+  expect(outsideHeadquarters?.region).toBe('Southern Region');
+  expect(withoutRegion?.region).toBe('');
+});
+
 it('names a forecast whose period is outside the BUQ schedule by its target year, as Create does', () => {
   const [row] = approvalRows(
     [forecast('b3', 'f1', 'p9', [{ status: 'AUTHORIZED', occurredDate: '2026-10-01T08:00:00Z' }])],
