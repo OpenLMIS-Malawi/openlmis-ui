@@ -5,7 +5,7 @@ import {
   useSuspenseQueries,
   useSuspenseQuery,
 } from '@tanstack/react-query';
-import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
+import { createFileRoute, type ErrorComponentProps, Link, useRouter } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import type { ParseKeys } from 'i18next';
 import { ClipboardListIcon } from 'lucide-react';
@@ -261,6 +261,15 @@ function InitiateBody({ userId }: { userId: string }) {
   const refuse = useCallback(() => {
     if (appliedKey) setAccess((previous) => ({ ...previous, [appliedKey]: { kind: 'refused' } }));
   }, [appliedKey]);
+  const renderPeriodsError = useCallback(
+    ({ error, reset }: ErrorComponentProps) =>
+      isForbidden(error) ? (
+        <RefusedPeriods onRefused={refuse} />
+      ) : (
+        <PeriodsError error={error} reset={reset} />
+      ),
+    [refuse],
+  );
   const onSearch = useCallback(
     (selection: CompleteSelection) => {
       const emergency = requestedEmergency && checkEmergency();
@@ -332,13 +341,7 @@ function InitiateBody({ userId }: { userId: string }) {
       <QueryBoundary
         resetKey={JSON.stringify(search)}
         pendingFallback={<InitiatePeriodsSkeleton cards={cards} />}
-        errorComponent={({ error, reset }) =>
-          isForbidden(error) ? (
-            <RefusedPeriods onRefused={refuse} />
-          ) : (
-            <PeriodsError error={error} reset={reset} />
-          )
-        }
+        errorComponent={renderPeriodsError}
       >
         <Periods
           key={JSON.stringify(search)}
@@ -552,20 +555,24 @@ function Periods({
       posting.current = false;
     },
   });
-  const onStart = (row: InitiateRow) => {
-    if (posting.current || isForbidden(periods.error) || (query.emergency && !checkEmergency()))
-      return;
-    try {
-      requireOnline();
-    } catch {
-      toast.info(t('offline.title'), {
-        description: t('requisitions.initiate.offline-description'),
-      });
-      return;
-    }
-    posting.current = true;
-    mutation.mutate(row);
-  };
+  const { mutate } = mutation;
+  const onStart = useCallback(
+    (row: InitiateRow) => {
+      if (posting.current || isForbidden(periods.error) || (query.emergency && !checkEmergency()))
+        return;
+      try {
+        requireOnline();
+      } catch {
+        toast.info(t('offline.title'), {
+          description: t('requisitions.initiate.offline-description'),
+        });
+        return;
+      }
+      posting.current = true;
+      mutate(row);
+    },
+    [checkEmergency, mutate, periods.error, query.emergency, t],
+  );
   const openLink = useCallback(
     (id: string) => (
       <Link
