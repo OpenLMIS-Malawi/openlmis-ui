@@ -301,7 +301,18 @@ test('an incomplete available-product download never publishes offline readiness
     await requisitionStubs(context, mutations, { missingAvailable: true });
     const page = context.pages()[0];
     await login(page, 'download-user', 'View LMIS Forms', '/requisitions/view');
+    const availableDownload = page.waitForResponse((response) => {
+      const request = response.request();
+      return (
+        request.method() === 'POST' &&
+        new URL(request.url()).pathname === '/api/orderables/search' &&
+        request
+          .postDataJSON()
+          ?.identities?.some((identity: { id: string }) => identity.id === 'extra')
+      );
+    });
     await page.goto(`./requisitions/view/${requisition}?tab=fullSupply`);
+    await availableDownload;
     await expect(page.getByRole('alert')).toContainText('Offline Access Unavailable');
     expect(await records(page, 'requisitionCopies')).toEqual([]);
     await waitForOfflineShell(page);
