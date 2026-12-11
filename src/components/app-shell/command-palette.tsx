@@ -184,6 +184,7 @@ export function CommandPalette() {
               >
                 <supportLink.icon />
                 <span>{supportTitle}</span>
+                <span className="sr-only">{t('nav.contact-support.new-tab')}</span>
               </CommandItem>
             </CommandGroup>
           </CommandList>
