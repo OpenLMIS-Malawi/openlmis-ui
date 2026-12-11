@@ -121,13 +121,11 @@ in, and handing it only a session token leaves it unable to open most of its pag
 Giving it a genuine login is better than giving it half of one.
 
 Signing out of the new UI signs you out everywhere, including in other browser tabs that
-are already open. Your language choice is kept.
+are already open.
 
 ## Languages and direction
 
-The new UI ships in English, Portuguese, Arabic, Spanish and French, and renders right to left in
-Arabic. The existing UI has its own language list and its own switcher. The two do
-not share a language setting yet, so you may need to set it in both.
+The Malawi UI is available in English.
 
 ## Reporting a problem
 

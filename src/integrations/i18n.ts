@@ -18,7 +18,7 @@ export function initI18n() {
       defaultNS,
       ns: [defaultNS],
       supportedLngs: SUPPORTED_LANGUAGES.map((lang) => lang.code),
-      // `pt-BR` and `ar-EG` resolve to the `pt` and `ar` catalogs.
+      // A supported regional variant resolves to its base catalog.
       load: 'languageOnly',
       fallbackLng: 'en',
       // Keys are flat: t('users.title') is a literal lookup, not a nested path.

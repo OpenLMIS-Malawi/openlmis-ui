@@ -25,7 +25,7 @@ export const appConfig = {
   BRAND: 'Malawi OpenLMIS',
 } as const;
 
-export const SUPPORTED_LANGUAGES = [
+export const LANGUAGE_METADATA = [
   { code: 'en', name: 'English', dir: 'ltr' },
   { code: 'pt', name: 'Português', dir: 'ltr' },
   { code: 'ar', name: 'العربية', dir: 'rtl' },
@@ -33,12 +33,14 @@ export const SUPPORTED_LANGUAGES = [
   { code: 'fr', name: 'Français', dir: 'ltr' },
 ] as const satisfies readonly SupportedLanguage[];
 
+export const SUPPORTED_LANGUAGES = LANGUAGE_METADATA.filter(({ code }) => code === 'en');
+
 export const DEFAULT_TEXT_DIRECTION: TextDirection = 'ltr';
 
 /** Region subtags are ignored: `ar-EG` resolves through `ar`. */
 export function getTextDirection(language: string | undefined): TextDirection {
   const code = language?.split('-')[0];
-  return SUPPORTED_LANGUAGES.find((lang) => lang.code === code)?.dir ?? DEFAULT_TEXT_DIRECTION;
+  return LANGUAGE_METADATA.find((lang) => lang.code === code)?.dir ?? DEFAULT_TEXT_DIRECTION;
 }
 
 // Drives both the sidebar and the command palette.

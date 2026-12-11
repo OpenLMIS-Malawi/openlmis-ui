@@ -36,7 +36,7 @@ async function records(page: Page, table: string, userId = 'download-user') {
 import { login } from './fixtures';
 import { batchId, home, program, requisition, requisitionStubs } from './requisitions-fixtures';
 
-for (const language of ['en', 'ar']) {
+for (const language of ['en']) {
   test(`saved single and batch reopen after an offline browser restart (${language})`, {
     tag: '@offline-requisitions',
   }, async ({ persistentContext }) => {

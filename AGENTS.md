@@ -182,7 +182,7 @@ Catalogs are runtime-fetched static assets in `public/locales/<lang>.json` using
   and `nsSeparator` are `false`. Use ICU MessageFormat for plurals/selects.
 - `src/types/i18next.d.ts` type-imports `public/locales/en.json` for key checking. Keep keys
   alphabetically sorted with `pnpm sort-messages`, enforced before commits.
-- A new language needs its catalog, a `SUPPORTED_LANGUAGES` entry with `dir` in
+- A new language needs its catalog, a `LANGUAGE_METADATA` entry with `dir` in
   `src/lib/config.ts`, and a `DATE_LOCALES` entry in `src/lib/date-locale.ts` (type-checked).
 - When `en.json` changes, use `sync-translations` to remove stale keys, translate missing
   keys and preserve existing translations across catalogs.
@@ -191,10 +191,11 @@ Catalogs are runtime-fetched static assets in `public/locales/<lang>.json` using
 
 ### Right-to-left support (RTL)
 
-**Every screen must work in both directions.** Arabic ships with the app.
+**Every screen must work in both directions.** The Malawi fork enables English only. Other
+locale catalogs and RTL support stay for core merges.
 `components.json` has `"rtl": true`, so `shadcn add` generates logical classes.
 
-Direction follows language, never a separate setting. `SUPPORTED_LANGUAGES` declares `dir`;
+Direction follows language, never a separate setting. `LANGUAGE_METADATA` declares `dir`;
 `getTextDirection()` handles region fallbacks (`ar-EG` is RTL). `TextDirectionProvider` in
 `src/components/i18n/text-direction.tsx`, mounted by `src/index.tsx`, sets HTML `lang`/`dir` in a
 layout effect before paint and supplies Base UI's `DirectionProvider`, including portals.
@@ -231,6 +232,7 @@ layout effect before paint and supplies Base UI's `DirectionProvider`, including
 
 #### Checking a change
 
+Temporarily enable Arabic in `SUPPORTED_LANGUAGES` without committing the override.
 Run `pnpm dev`, switch to العربية and walk the changed screen. Check padding, borders,
 directional icons and portalled popovers/tooltips.
 

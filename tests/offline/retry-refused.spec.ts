@@ -4,7 +4,7 @@ import { test } from './browser-fixtures';
 import { enqueue, records } from './device-fixtures';
 import { generation, login, stub } from './fixtures';
 
-for (const language of ['en', 'ar']) {
+for (const language of ['en']) {
   test(`refused Retry preserves the body through another refusal and acceptance (${language})`, async ({
     page,
     context,

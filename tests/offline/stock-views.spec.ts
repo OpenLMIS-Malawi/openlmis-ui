@@ -43,7 +43,7 @@ const history = {
   ],
 };
 
-for (const language of ['en', 'ar']) {
+for (const language of ['en']) {
   test(`home stock and viewed history survive an offline browser restart (${language})`, {
     tag: '@offline-shell',
   }, async ({ persistentContext }) => {

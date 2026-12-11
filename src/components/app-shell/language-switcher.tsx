@@ -18,6 +18,8 @@ type LanguageSwitcherProps = {
 
 export function LanguageSwitcher({ tone = 'default', tooltipSide = 'top' }: LanguageSwitcherProps) {
   const { t, i18n } = useTranslation();
+  if (SUPPORTED_LANGUAGES.length <= 1) return null;
+
   const label = t('sidebar.change-language');
 
   return (
