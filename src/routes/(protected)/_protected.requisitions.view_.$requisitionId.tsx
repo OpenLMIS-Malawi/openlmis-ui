@@ -1437,6 +1437,16 @@ function RequisitionBody({
                 pending={editingBlocked}
                 editor={editor}
                 onAddProduct={() => void openDialog({ addProduct: true })}
+                onSetAllApprovedZero={
+                  policy.setAllApprovedZero
+                    ? () => {
+                        if (editingBlocked || editor.locked || finished.current) return 0;
+                        const ids = record.requisitionLineItems.map((line) => line.id);
+                        editor.setLines(ids, { approvedQuantity: 0 });
+                        return ids.length;
+                      }
+                    : undefined
+                }
                 unit={unit}
                 setUnit={setUnit}
                 canSwitch={canSwitch}

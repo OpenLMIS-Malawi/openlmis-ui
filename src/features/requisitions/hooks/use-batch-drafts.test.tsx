@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { useLoginData } from '@/features/auth/store/login-data';
 import { useBatchDrafts } from '@/features/requisitions/hooks/use-batch-drafts';
+import { batchSaveBody, batchTotals } from '@/features/requisitions/lib/batch';
 import fp from '@/features/requisitions/lib/fixtures/batch/retrieveall-fp.json';
 import { countUnsyncedBatchDrafts } from '@/features/requisitions/lib/unsynced-device-work';
 import { getLocalDb } from '@/integrations/local-db';
@@ -194,4 +195,46 @@ it('throws a generic error when a failed writer has no error value', async () =>
   await waitFor(() => expect(hook.result.current.ready()).toBe(true));
   await expect(hook.result.current.flush()).rejects.toBeInstanceOf(Error);
   spy.mockRestore();
+});
+
+it('stages bulk zero across writable records including skipped lines and restores the operation', async () => {
+  const sources = ['AUTHORIZED', 'IN_APPROVAL', 'AUTHORIZED', 'AUTHORIZED'].map(
+    (status, index) => ({
+      ...r,
+      id: `bulk-${index}`,
+      status,
+      approvalAvailable: index !== 2,
+      requisitionLineItems: [{ ...line, approvedQuantity: 7, skipped: index === 1 }],
+    }),
+  );
+  const [authorized, inApproval, unavailable, unresolved] = sources;
+  const hook = renderHook(() => useBatchDrafts(sources));
+  await waitFor(() => expect(hook.result.current.ready()).toBe(true));
+  await act(() => hook.result.current.mark([unresolved.id], true));
+  act(() => {
+    expect(hook.result.current.setAllApprovedZero()).toBe(2);
+    hook.result.current.set(authorized.id, line.id, '29');
+  });
+  const result = hook.result.current;
+  expect(result.text(inApproval.id, inApproval.requisitionLineItems[0])).toBe('0');
+  expect(result.text(unavailable.id, unavailable.requisitionLineItems[0])).toBe('7');
+  expect(result.text(unresolved.id, unresolved.requisitionLineItems[0])).toBe('7');
+  expect(batchTotals([authorized, inApproval], result.quantities()).quantity).toBe(29);
+  expect(
+    batchSaveBody(
+      [{ ...authorized, status: 'IN_APPROVAL' }, inApproval],
+      result.quantities(),
+      result.bulkZeroIds(),
+    ).map((record) => record.requisitionLineItems[0].approvedQuantity),
+  ).toEqual([0, 0]);
+  await act(() => result.flush());
+  hook.unmount();
+  const reload = renderHook(() => useBatchDrafts(sources));
+  await waitFor(() => expect(reload.result.current.ready()).toBe(true));
+  expect(reload.result.current.bulkZeroIds()).toEqual(new Set([authorized.id, inApproval.id]));
+  expect(reload.result.current.text(inApproval.id, inApproval.requisitionLineItems[0])).toBe('0');
+  expect(await countUnsyncedBatchDrafts()).toBe(3);
+  await act(() => reload.result.current.clear([authorized.id, inApproval.id]));
+  expect(reload.result.current.bulkZeroIds()).toEqual(new Set());
+  expect(reload.result.current.text(inApproval.id, inApproval.requisitionLineItems[0])).toBe('7');
 });

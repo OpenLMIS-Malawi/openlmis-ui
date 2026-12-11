@@ -58,6 +58,7 @@ import { RequisitionEditCards } from '@/features/requisitions/components/requisi
 import { RequisitionGridHeader } from '@/features/requisitions/components/requisition-grid-header';
 import { RequisitionGridToolbar } from '@/features/requisitions/components/requisition-grid-toolbar';
 import { RequisitionInput } from '@/features/requisitions/components/requisition-input';
+import { SetAllApprovedZeroButton } from '@/features/requisitions/components/set-all-approved-zero-button';
 import { SkipControls } from '@/features/requisitions/components/skip-controls';
 import { SupplyingStockNote } from '@/features/requisitions/components/supplying-stock-note';
 import { useGridWidths } from '@/features/requisitions/hooks/use-grid-widths';
@@ -107,6 +108,7 @@ type Props = {
   editing?: GridEditing;
   errors?: Record<string, Record<string, ParseKeys>>;
   onAddProduct?: () => void;
+  onSetAllApprovedZero?: () => number;
   tab: 'fullSupply' | 'nonFullSupply';
   search: GridSearch;
   onSearchChange: SearchChange<GridSearch>;
@@ -123,6 +125,7 @@ export function RequisitionGridView({
   editing,
   errors = {},
   onAddProduct,
+  onSetAllApprovedZero,
   tab,
   search,
   onSearchChange,
@@ -549,8 +552,9 @@ export function RequisitionGridView({
           )
         }
         extra={
-          editing?.editable
-            ? editing.skipLines &&
+          <>
+            {editing?.editable &&
+              editing.skipLines &&
               tab === 'fullSupply' &&
               !record.emergency && (
                 <SkipControls
@@ -558,8 +562,14 @@ export function RequisitionGridView({
                   all={selected}
                   page={data.flatMap((row) => (row.model ? [row.model] : []))}
                 />
-              )
-            : undefined
+              )}
+            {onSetAllApprovedZero && (
+              <SetAllApprovedZeroButton
+                disabled={!!editing?.pending}
+                apply={onSetAllApprovedZero}
+              />
+            )}
+          </>
         }
         status={
           !view.cards && (

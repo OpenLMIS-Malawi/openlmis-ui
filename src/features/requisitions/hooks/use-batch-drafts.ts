@@ -1,6 +1,7 @@
 import { liveQuery } from 'dexie';
 import { useEffect, useMemo, useRef } from 'react';
 import {
+  batchApprovable,
   batchQuantityEditable,
   batchText,
   matchesBaseline,
@@ -9,10 +10,11 @@ import {
   readBatchSessionMarker,
   writeBatchSessionMarker,
 } from '@/features/requisitions/lib/batch-session-markers';
-import type {
-  BatchLine,
-  BatchQuantities,
-  BatchRequisition,
+import {
+  BATCH_DRAFT_VERSIONS,
+  type BatchLine,
+  type BatchQuantities,
+  type BatchRequisition,
 } from '@/features/requisitions/lib/batch-types';
 import {
   assertCopyLease,
@@ -41,6 +43,7 @@ export type BatchLocalDraft = {
   baselineModifiedDate: string;
   baselineStatus: string;
   approvedQuantities: Record<string, string>;
+  bulkZero?: boolean;
   unresolvedApproval?: { attemptedAt: string };
 };
 
@@ -65,6 +68,7 @@ type BatchMemory = Map<
   {
     base: BatchRequisition;
     changes: Record<string, string>;
+    bulkZero: boolean;
     unresolved: BatchLocalDraft['unresolvedApproval'];
     outdated: boolean;
   }
@@ -87,11 +91,12 @@ function createBatchDrafts(
           expected: undefined as BatchLocalDraft | undefined,
           lease: copyLeaseFor(base) as CopyLease | undefined,
           changes: { ...previous?.changes } as Record<string, string>,
+          bulkZero: previous?.bulkZero ?? false,
           unresolved: previous?.unresolved,
           outdated:
             !!previous &&
             (previous.outdated ||
-              (!!Object.keys(previous.changes).length &&
+              ((previous.bulkZero || !!Object.keys(previous.changes).length) &&
                 previous.base.modifiedDate !== base.modifiedDate)),
         },
       ];
@@ -119,6 +124,7 @@ function createBatchDrafts(
       emit(`${id}:${line.id}`);
       emit(`product:${line.orderable.id}`);
     }
+    emit(`record:${id}`);
     emit('totals');
     emit('meta');
     emit('dirty');
@@ -147,12 +153,13 @@ function createBatchDrafts(
     entry.lease ??= await beginCopy(id);
     await assertCopyLease(entry.lease);
     const stored = await readOwnedRecord<BatchLocalDraft>(LOCAL_TABLES.requisitionBatchDrafts, id, {
-      formats: [1],
+      formats: BATCH_DRAFT_VERSIONS,
     });
     assertSessionScope(scope);
     entry.expected = stored;
     entry.outdated = !!stored && stored.baselineModifiedDate !== entry.base.modifiedDate;
     entry.changes = { ...stored?.approvedQuantities };
+    entry.bulkZero = stored?.bulkZero ?? false;
     entry.unresolved = stored?.unresolvedApproval;
     notifyRecord(id);
   };
@@ -170,6 +177,7 @@ function createBatchDrafts(
       id,
       createDraftWriter<{
         changes: Record<string, string>;
+        bulkZero: boolean;
         unresolved: BatchLocalDraft['unresolvedApproval'];
       }>(
         async (value) => {
@@ -187,15 +195,16 @@ function createBatchDrafts(
               return table.get(id);
             },
             next: (stored) =>
-              Object.keys(value.changes).length || value.unresolved
+              Object.keys(value.changes).length || value.bulkZero || value.unresolved
                 ? {
                     draftId: id,
                     userId,
-                    formatVersion: 1,
+                    formatVersion: value.bulkZero ? 2 : 1,
                     revision: (stored?.revision ?? 0) + 1,
                     baselineModifiedDate: entry.base.modifiedDate,
                     baselineStatus: entry.base.status,
                     approvedQuantities: value.changes,
+                    ...(value.bulkZero && { bulkZero: true }),
                     unresolvedApproval: value.unresolved,
                   }
                 : undefined,
@@ -217,7 +226,15 @@ function createBatchDrafts(
     const entry = entries.get(id);
     if (!entry) return;
     if (db)
-      writers.get(id)?.enqueue({ changes: { ...entry.changes }, unresolved: entry.unresolved });
+      writers.get(id)?.enqueue({
+        changes: { ...entry.changes },
+        bulkZero: entry.bulkZero,
+        unresolved: entry.unresolved,
+      });
+  };
+  const writable = (id: string) => {
+    const entry = entries.get(id);
+    return ready && !!entry && batchApprovable(entry.base) && !entry.outdated && !entry.unresolved;
   };
   const api = {
     deviceAvailable: !!db,
@@ -237,10 +254,41 @@ function createBatchDrafts(
     version: (key: string) => versions.get(key) ?? 0,
     subscribeStatus: (listener: () => void) => api.subscribe('status', listener),
     getStatus: () => status,
-    text: (id: string, line: BatchLine) => batchText(line, entries.get(id)?.changes),
-    dirty: () => [...entries.values()].some((e) => Object.keys(e.changes).length > 0),
+    text: (id: string, line: BatchLine) => {
+      const entry = entries.get(id);
+      return batchText(line, entry?.changes, entry?.bulkZero);
+    },
+    dirty: () => [...entries.values()].some((e) => e.bulkZero || Object.keys(e.changes).length > 0),
     quantities: (): BatchQuantities =>
-      Object.fromEntries([...entries].map(([id, entry]) => [id, entry.changes])),
+      Object.fromEntries(
+        [...entries].map(([id, entry]) => [
+          id,
+          entry.bulkZero
+            ? Object.fromEntries(
+                entry.base.requisitionLineItems.map((line) => [
+                  line.id,
+                  batchText(line, entry.changes, true),
+                ]),
+              )
+            : entry.changes,
+        ]),
+      ),
+    bulkZeroIds: () =>
+      new Set([...entries].filter(([, entry]) => entry.bulkZero).map(([id]) => id)),
+    canSetAllApprovedZero: () => [...entries.keys()].some(writable),
+    setAllApprovedZero() {
+      assertSessionScope(scope);
+      let count = 0;
+      for (const [id, entry] of entries) {
+        if (!writable(id) || !entry.base.requisitionLineItems.length) continue;
+        entry.bulkZero = true;
+        entry.changes = {};
+        count += entry.base.requisitionLineItems.length;
+        enqueue(id);
+        notifyRecord(id);
+      }
+      return count;
+    },
     outdated: (id: string) => entries.get(id)?.outdated ?? false,
     unresolved: (id: string) => !!entries.get(id)?.unresolved,
     unresolvedChanged(id: string, fresh: BatchRequisition | undefined) {
@@ -261,9 +309,8 @@ function createBatchDrafts(
       assertSessionScope(scope);
       const e = entries.get(id);
       const line = e?.base.requisitionLineItems.find((l) => l.id === lineId);
-      if (!e || !line || !batchQuantityEditable(e.base) || e.outdated || e.unresolved || !ready)
-        return;
-      if (text === String(line.approvedQuantity ?? 0)) delete e.changes[lineId];
+      if (!e || !line || !batchQuantityEditable(e.base) || !writable(id)) return;
+      if (text === batchText(line, undefined, e.bulkZero)) delete e.changes[lineId];
       else e.changes[lineId] = text;
       enqueue(id);
       emit(`${id}:${lineId}`);
@@ -305,7 +352,12 @@ function createBatchDrafts(
               },
               next: (stored) =>
                 preserveUnresolved && stored?.unresolvedApproval
-                  ? { ...stored, revision: stored.revision + 1, approvedQuantities: {} }
+                  ? {
+                      ...stored,
+                      revision: stored.revision + 1,
+                      approvedQuantities: {},
+                      bulkZero: undefined,
+                    }
                   : undefined,
             });
           } catch (error) {
@@ -317,6 +369,7 @@ function createBatchDrafts(
         }
         if (!db && userId && !preserveUnresolved) writeBatchSessionMarker(userId, id);
         entry.changes = {};
+        entry.bulkZero = false;
         if (!preserveUnresolved) entry.unresolved = undefined;
         entry.base = fresh.find((r) => r.id === id) ?? entry.base;
         entry.outdated = false;

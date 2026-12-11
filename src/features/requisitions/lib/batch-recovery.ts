@@ -4,7 +4,7 @@ import {
   readBatchSessionMarker,
   writeBatchSessionMarker,
 } from '@/features/requisitions/lib/batch-session-markers';
-import type { BatchResponse } from '@/features/requisitions/lib/batch-types';
+import { BATCH_DRAFT_VERSIONS, type BatchResponse } from '@/features/requisitions/lib/batch-types';
 import { getLocalDb, LOCAL_TABLES } from '@/integrations/local-db';
 import { saveRevisionedDraft } from '@/lib/draft-store';
 import { readOwnedRecord } from '@/lib/local-records';
@@ -37,7 +37,7 @@ export async function recoverBatchApprovals(ids: readonly string[], response: Ba
   const table = db.table<BatchLocalDraft, string>(LOCAL_TABLES.requisitionBatchDrafts);
   for (const id of ids) {
     const stored = await readOwnedRecord<BatchLocalDraft>(LOCAL_TABLES.requisitionBatchDrafts, id, {
-      formats: [1],
+      formats: BATCH_DRAFT_VERSIONS,
     });
     assertSessionScope(scope);
     if (!stored?.unresolvedApproval) continue;
@@ -50,7 +50,7 @@ export async function recoverBatchApprovals(ids: readonly string[], response: Ba
       expected: stored,
       read: () => table.get(id),
       next: (current) =>
-        current && Object.keys(current.approvedQuantities).length
+        current && (current.bulkZero || Object.keys(current.approvedQuantities).length)
           ? { ...current, revision: current.revision + 1, unresolvedApproval: undefined }
           : undefined,
     });

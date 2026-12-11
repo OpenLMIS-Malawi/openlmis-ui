@@ -1369,15 +1369,28 @@ async function openApprover(
   fromList = true,
   adjustments = false,
   draftStatusMessage = '',
+  additionalLines: RequisitionRecord['requisitionLineItems'] = [],
 ) {
   useLoginData
     .getState()
     .setLoginData({ referenceDataUserId: 'u', username: 'u', accessToken: 'token' });
   await getLocalDb().table('requisitionDrafts').clear();
-  vi.mocked(fetchOrderablesByIdentities).mockResolvedValue([{ ...product(), description: '' }]);
+  vi.mocked(fetchOrderablesByIdentities).mockResolvedValue([
+    { ...product(), description: '' },
+    ...additionalLines.map(({ orderable }) => ({
+      ...product({
+        id: orderable.id,
+        productCode: 'P2',
+        fullProductName: 'Non-Full Supply Product',
+        programs: [{ programId: 'program', fullSupply: false, pricePerPack: 1 }],
+      }),
+      description: '',
+    })),
+  ]);
   vi.mocked(fetchProgramLookup).mockResolvedValue({
     id: 'program',
     name: 'Family Planning',
+    showNonFullSupplyTab: !!additionalLines.length,
   } as never);
   vi.mocked(fetchPermissionStrings).mockResolvedValue([
     'REQUISITION_VIEW|f|program',
@@ -1411,6 +1424,7 @@ async function openApprover(
         approvedProduct: { id: 'approved', versionNumber: 1 },
         orderable: { id: 'product', versionNumber: 1 },
       },
+      ...additionalLines,
     ],
   };
   vi.mocked(fetchRequisition).mockResolvedValue(base);
@@ -2870,3 +2884,30 @@ it.each(['', '   '])(
     queryClient.clear();
   },
 );
+
+it('stages Set All To 0 for skipped lines before any server request', async () => {
+  const skipped = {
+    ...line({ id: 'skipped', skipped: true, approvedQuantity: 7 }),
+    approvedProduct: { id: 'approved', versionNumber: 1 },
+    orderable: { id: 'non-full-supply-product', versionNumber: 1 },
+  };
+  const { base, queryClient } = await openApprover(false, false, true, false, '', [skipped]);
+  const row = base.requisitionLineItems[0];
+  const put = vi.spyOn(client, 'put').mockResolvedValue({ data: base, headers: {} });
+  await userEvent.click(
+    screen.getByRole('tab', { name: 'requisitions.requisition.non-full-supply' }),
+  );
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'requisitions.edit.set-all-approved-zero' }),
+  );
+  expect(put).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' }));
+  await waitFor(() => expect(put).toHaveBeenCalledOnce());
+  expect(put.mock.calls[0]?.[1]).toMatchObject({
+    requisitionLineItems: [
+      { id: row.id, approvedQuantity: 0 },
+      { id: 'skipped', approvedQuantity: 0 },
+    ],
+  });
+  queryClient.clear();
+});

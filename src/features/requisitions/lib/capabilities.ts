@@ -3,6 +3,7 @@ import type {
   RequisitionProgram,
   RequisitionTemplate,
 } from '@/features/requisitions/lib/requisition';
+import { compileColumns } from '@/features/requisitions/lib/template';
 import type { RequisitionStatus } from '@/lib/requisition-status';
 import { RIGHTS } from '@/lib/rights';
 
@@ -93,6 +94,12 @@ export function requisitionCapabilities(context: CapabilityContext) {
             .map((c) => c.name)
       : [],
     actions: allowed,
+    setAllApprovedZero:
+      approver &&
+      status === 'AUTHORIZED' &&
+      compileColumns(template, { status, emergency, tab: 'fullSupply' }).some(
+        (column) => column.name === 'approvedQuantity',
+      ),
     comments:
       canEdit ||
       ((status === 'INITIATED' || status === 'REJECTED') && has(RIGHTS.requisitionAuthorize)),

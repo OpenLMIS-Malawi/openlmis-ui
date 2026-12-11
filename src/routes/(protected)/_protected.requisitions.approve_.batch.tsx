@@ -55,6 +55,7 @@ import {
   RequisitionCopyNotice,
 } from '@/features/requisitions/components/requisition-copy-notice';
 import { RequisitionOutdatedAlert } from '@/features/requisitions/components/requisition-outdated-alert';
+import { SetAllApprovedZeroButton } from '@/features/requisitions/components/set-all-approved-zero-button';
 import { type BatchDrafts, useBatchDrafts } from '@/features/requisitions/hooks/use-batch-drafts';
 import { removeApprovedFromLists } from '@/features/requisitions/lib/approval-cache';
 import {
@@ -229,7 +230,10 @@ function BatchPending() {
       <Workspace width="wide">
         <BatchHeader />
         <WorkspaceContent>
-          <DraftStatusSkeleton />
+          <div className="flex flex-wrap justify-between gap-2">
+            <SetAllApprovedZeroButton disabled />
+            <DraftStatusSkeleton />
+          </div>
           <div className="h-128">
             <Skeleton fill />
           </div>
@@ -596,7 +600,9 @@ function BatchPage() {
       assertSessionScope(scope);
       let saveResponse: BatchResponse;
       try {
-        saveResponse = await saveBatchRequisitions(batchSaveBody(eligible, drafts.quantities()));
+        saveResponse = await saveBatchRequisitions(
+          batchSaveBody(eligible, drafts.quantities(), drafts.bulkZeroIds()),
+        );
         assertSessionScope(scope);
       } catch (error) {
         assertSessionScope(scope);
@@ -948,7 +954,19 @@ function BatchPage() {
                 result={copyResult}
                 failure={copyFailure}
               />
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                {!!records.length && (
+                  <div className="me-auto">
+                    <SetAllApprovedZeroButton
+                      disabled={
+                        pending ||
+                        (online && !membershipVerified) ||
+                        !drafts.canSetAllApprovedZero()
+                      }
+                      apply={() => drafts.setAllApprovedZero()}
+                    />
+                  </div>
+                )}
                 <div
                   className="flex flex-wrap items-center justify-end gap-2"
                   data-tour={TOUR_ANCHORS.batchStatus}
@@ -1054,7 +1072,8 @@ function BatchPage() {
               {t('offline.action-description')}
             </p>
           )}
-          {records.some((record) => record.status !== 'IN_APPROVAL') && (
+          {(records.some((record) => record.status !== 'IN_APPROVAL') ||
+            drafts.bulkZeroIds().size > 0) && (
             <Button
               size="lg"
               variant="outline"

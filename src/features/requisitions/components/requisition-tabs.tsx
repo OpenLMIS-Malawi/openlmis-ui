@@ -50,6 +50,7 @@ const RequisitionTabsView = memo(function RequisitionTabsView({
   record,
   editing,
   onAddProduct,
+  onSetAllApprovedZero,
   tab,
   onTabChange,
   search,
@@ -70,6 +71,7 @@ const RequisitionTabsView = memo(function RequisitionTabsView({
   editor?: RequisitionEditor;
   editing?: GridEditing;
   onAddProduct?: () => void;
+  onSetAllApprovedZero?: () => number;
   tab?: RequisitionTab;
   search: GridSearch;
   onSearchChange: SearchChange<GridSearch>;
@@ -327,6 +329,7 @@ const RequisitionTabsView = memo(function RequisitionTabsView({
                   editing={liveEditing}
                   errors={errors}
                   onAddProduct={onAddProduct}
+                  onSetAllApprovedZero={onSetAllApprovedZero}
                   models={models}
                   totals={totals}
                   currency={currency}

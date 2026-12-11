@@ -1,3 +1,5 @@
+export const BATCH_DRAFT_VERSIONS: readonly number[] = [1, 2];
+
 type BatchProduct = {
   id: string;
   productCode: string;

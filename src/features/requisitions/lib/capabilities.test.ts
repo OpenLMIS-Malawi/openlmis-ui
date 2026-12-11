@@ -263,3 +263,20 @@ it('keeps Beginning Balance read-only for a creator or authorizer', () => {
     policy({ template, status: 'SUBMITTED', grants: ['REQUISITION_AUTHORIZE'] }).editableColumns,
   ).toEqual(['requestedQuantity']);
 });
+
+it('offers Set All To 0 only for the current Authorized approver and a displayed column', () => {
+  const template = {
+    columnsMap: { approvedQuantity: column('approvedQuantity', 0, { source: 'USER_INPUT' }) },
+  };
+  const authorized = { status: 'AUTHORIZED' as const, template };
+  expect(policy(authorized).setAllApprovedZero).toBe(true);
+  expect(policy({ ...authorized, currentNodeId: 'other' }).setAllApprovedZero).toBe(false);
+  expect(policy({ ...authorized, template: context.template }).setAllApprovedZero).toBe(false);
+  expect(
+    policy({
+      ...authorized,
+      status: 'IN_APPROVAL',
+      program: { id: 'program', code: 'tb' },
+    }).setAllApprovedZero,
+  ).toBe(false);
+});

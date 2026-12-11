@@ -43,6 +43,7 @@ import type { GridEditing, GridSearch } from '@/features/requisitions/components
 import { RequisitionGridHeader } from '@/features/requisitions/components/requisition-grid-header';
 import { RequisitionGridToolbar } from '@/features/requisitions/components/requisition-grid-toolbar';
 import { RequisitionTotalsSkeleton } from '@/features/requisitions/components/requisition-totals';
+import { SetAllApprovedZeroButton } from '@/features/requisitions/components/set-all-approved-zero-button';
 import { SkipButtons } from '@/features/requisitions/components/skip-controls';
 import { canRemoveLine } from '@/features/requisitions/lib/draft';
 import {
@@ -64,7 +65,10 @@ import type { QuantityUnit } from '@/lib/quantity';
 import { toPaginationState } from '@/lib/table-search';
 import { cn } from '@/lib/utils';
 
-export type PendingEditing = Omit<GridEditing, 'editor' | 'pending'> & { deviceAvailable: boolean };
+export type PendingEditing = Omit<GridEditing, 'editor' | 'pending'> & {
+  deviceAvailable: boolean;
+  setAllApprovedZero?: boolean;
+};
 
 function TextLine({ text, width }: { text: string; width: string }) {
   return (
@@ -350,9 +354,12 @@ function RequisitionGridPending({
         setUnit={noop}
         canSwitch={canSwitch}
         extra={
-          editable && editing.skipLines && fullSupply && !record?.emergency ? (
-            <SkipButtons disabled />
-          ) : undefined
+          <>
+            {editable && editing.skipLines && fullSupply && !record?.emergency && (
+              <SkipButtons disabled />
+            )}
+            {editing?.setAllApprovedZero && <SetAllApprovedZeroButton disabled />}
+          </>
         }
         status={!view.cards && status}
         action={
