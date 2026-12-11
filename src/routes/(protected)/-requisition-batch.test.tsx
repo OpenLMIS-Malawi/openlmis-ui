@@ -29,6 +29,7 @@ import fp from '@/features/requisitions/lib/fixtures/batch/retrieveall-fp.json';
 import * as savedBatches from '@/features/requisitions/lib/offline-batch';
 import * as copies from '@/features/requisitions/lib/offline-copies';
 import { getLocalDb } from '@/integrations/local-db';
+import * as featureFlags from '@/lib/feature-flags';
 import { IsolatingICU } from '@/lib/isolate-values';
 import * as requisitionAccess from '@/routes/-requisition-access';
 import { Route } from '@/routes/(protected)/_protected.requisitions.approve_.batch';
@@ -89,6 +90,7 @@ function renderRoute(ids = records.map((r) => r.id).join(','), state?: HistorySt
     getParentRoute: () => layout,
     path: 'requisitions/approve/batch',
     validateSearch: Route.options.validateSearch as never,
+    beforeLoad: Route.options.beforeLoad as never,
     loaderDeps: Route.options.loaderDeps as never,
     loader: Route.options.loader as never,
     staticData: Route.options.staticData,
@@ -130,6 +132,7 @@ beforeEach(() => {
   records = structuredClone(fp.requisitionDtos.slice(0, 2));
   vi.clearAllMocks();
   security.secure = true;
+  vi.spyOn(featureFlags, 'getFlag').mockReturnValue(true);
   sessionStorage.clear();
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
     width: 1200,
@@ -1556,5 +1559,17 @@ it('shows In Approval quantities as text while keeping the batch approvable', as
     screen.queryByRole('button', { name: 'requisitions.batch.revert' }),
   ).not.toBeInTheDocument();
   expect(screen.getByText('requisitions.prices-indicative')).toBeInTheDocument();
+  queryClient.clear();
+});
+
+it('redirects a bookmarked batch link before any retrieval when Batch Approve is disabled', async () => {
+  vi.mocked(featureFlags.getFlag).mockReturnValue(false);
+  const begin = vi.spyOn(copies, 'beginCopy');
+  const { router, queryClient } = renderRoute();
+  await screen.findByText('Approval List');
+  expect(router.state.location.pathname).toBe('/requisitions/approve');
+  expect(fetchBatchRequisitions).not.toHaveBeenCalled();
+  expect(fetchApprovalList).not.toHaveBeenCalled();
+  expect(begin).not.toHaveBeenCalled();
   queryClient.clear();
 });

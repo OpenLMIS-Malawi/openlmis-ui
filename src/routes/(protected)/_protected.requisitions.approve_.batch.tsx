@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ErrorComponentProps, HistoryState } from '@tanstack/react-router';
-import { createFileRoute, useRouterState } from '@tanstack/react-router';
+import { createFileRoute, redirect, useRouterState } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ClipboardCheckIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -98,6 +98,7 @@ import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { apiErrorText, isSilentApiError } from '@/lib/api-error';
 import { DraftConflictError } from '@/lib/draft-store';
+import { getFlag } from '@/lib/feature-flags';
 import { queryKeys } from '@/lib/key-factory';
 import { onlineOrDevice, requireOnline } from '@/lib/local-data';
 import { isOnline, useOnline } from '@/lib/online';
@@ -117,6 +118,10 @@ import {
 export const Route = createFileRoute('/(protected)/_protected/requisitions/approve_/batch')({
   validateSearch: z.object({ ids: z.string().catch(''), program: z.string().optional() }),
   loaderDeps: ({ search }) => ({ ids: batchIds(search.ids), program: search.program }),
+  beforeLoad: () => {
+    if (!getFlag('BATCH_APPROVE_SCREEN'))
+      throw redirect({ to: '/requisitions/approve', replace: true });
+  },
   preload: false,
   gcTime: 0,
   pendingMinMs: 0,
