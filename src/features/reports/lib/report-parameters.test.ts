@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   classifyParameters,
+  emptyReportValues,
   type ReportField,
   reportParametersSchema,
+  resolveReportFormats,
   serializeReportParams,
 } from '@/features/reports/lib/report-parameters';
 import {
@@ -23,6 +25,32 @@ const summary = (fields: ReportField[]) =>
     field.required,
     field.kind === 'choice' ? `choice:${field.source.type}` : field.kind,
   ]);
+
+describe('report formats', () => {
+  it('defaults to the first recognized template format and rejects excluded formats', () => {
+    const formats = resolveReportFormats(['csv', 'unknown', 'xlsx', 'csv'], 'malawi');
+    const defaults = emptyReportValues([], formats);
+    expect(formats).toEqual(['csv', 'xlsx']);
+    expect(defaults.format).toBe('csv');
+    const schema = reportParametersSchema([], formats);
+    expect(schema.safeParse(defaults).success).toBe(true);
+    expect(schema.safeParse({ format: 'pdf' }).success).toBe(false);
+  });
+
+  it.each([{ metadata: undefined }, { metadata: [] }, { metadata: ['CSV', 'xml'] }])(
+    'uses the Malawi fallback for $metadata',
+    ({ metadata }) => {
+      expect(resolveReportFormats(metadata, 'malawi')).toEqual(['pdf', 'csv', 'xls', 'html']);
+      expect(resolveReportFormats(metadata, 'common')).toEqual([
+        'pdf',
+        'csv',
+        'xls',
+        'xlsx',
+        'html',
+      ]);
+    },
+  );
+});
 
 describe('classifyParameters', () => {
   it('builds the six live forms in returned order with their labels and required marks', () => {

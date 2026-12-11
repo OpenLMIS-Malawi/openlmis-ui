@@ -24,6 +24,7 @@ import {
   emptyReportValues,
   REPORT_FORMATS,
   reportParametersSchema,
+  resolveReportFormats,
   serializeReportParams,
 } from '@/features/reports/lib/report-parameters';
 import type { ReportFormat, ReportTemplate } from '@/features/reports/lib/types';
@@ -45,7 +46,12 @@ export function ReportParametersForm({ template, module, userId }: Props) {
     () => classifyParameters(template.templateParameters, apiBase()),
     [template.templateParameters],
   );
-  const schema = useMemo(() => reportParametersSchema(fields), [fields]);
+  const formats = useMemo(
+    () => resolveReportFormats(template.supportedFormats, module),
+    [template.supportedFormats, module],
+  );
+  const formatOptions = FORMAT_OPTIONS.filter(({ value }) => formats.includes(value));
+  const schema = useMemo(() => reportParametersSchema(fields, formats), [fields, formats]);
   const generation = useReportGeneration({
     userId,
     module,
@@ -53,7 +59,7 @@ export function ReportParametersForm({ template, module, userId }: Props) {
     reportName: template.name,
   });
   const form = useAppForm({
-    defaultValues: emptyReportValues(fields),
+    defaultValues: emptyReportValues(fields, formats),
     validationLogic: revalidateLogic({ mode: 'submit', modeAfterSubmission: 'change' }),
     validators: { onDynamic: schema },
     onSubmit: ({ value }) => {
@@ -108,7 +114,7 @@ export function ReportParametersForm({ template, module, userId }: Props) {
             {(field) => (
               <field.RadioGroupField
                 label={<FieldLabelText label={t('reports.generate.format')} required />}
-                options={FORMAT_OPTIONS}
+                options={formatOptions}
                 variant="tile"
               />
             )}

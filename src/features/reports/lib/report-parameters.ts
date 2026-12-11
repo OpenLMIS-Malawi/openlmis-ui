@@ -8,6 +8,7 @@ import {
 } from '@/features/reports/lib/report-lookups';
 import type { ReportFormat, ReportTemplateParameter } from '@/features/reports/lib/types';
 import { dateValue } from '@/lib/date-value';
+import { MALAWI_REPORT_MODULE } from '@/lib/malawi-reports';
 import { toLatinDigits, wholeNumberText } from '@/lib/whole-number';
 
 export const REPORT_FORMATS = [
@@ -17,6 +18,23 @@ export const REPORT_FORMATS = [
   'xlsx',
   'html',
 ] as const satisfies readonly ReportFormat[];
+
+type ReportFormats = readonly [ReportFormat, ...ReportFormat[]];
+const MALAWI_FALLBACK_FORMATS = ['pdf', 'csv', 'xls', 'html'] as const;
+
+export function resolveReportFormats(
+  supported: readonly string[] | null | undefined,
+  module: string,
+): ReportFormats {
+  const formats = new Set(
+    supported?.filter((value): value is ReportFormat =>
+      REPORT_FORMATS.some((format) => format === value),
+    ),
+  );
+  const [first, ...rest] = formats;
+  if (first) return [first, ...rest];
+  return module === MALAWI_REPORT_MODULE ? MALAWI_FALLBACK_FORMATS : REPORT_FORMATS;
+}
 
 export type ReportDependency = { parentKey: string; placeholder: string };
 
@@ -98,8 +116,11 @@ export function classifyParameters(
   });
 }
 
-export const emptyReportValues = (fields: readonly ReportField[]): ReportFormValues => ({
-  format: 'pdf',
+export const emptyReportValues = (
+  fields: readonly ReportField[],
+  formats: ReportFormats,
+): ReportFormValues => ({
+  format: formats[0],
   ...Object.fromEntries(fields.map((field) => [field.key, field.kind === 'choice' ? null : ''])),
 });
 
@@ -123,9 +144,12 @@ function fieldSchema(field: ReportField) {
   return field.required ? value.refine((text) => Boolean(text), REQUIRED) : value;
 }
 
-export function reportParametersSchema(fields: readonly ReportField[]) {
+export function reportParametersSchema(
+  fields: readonly ReportField[],
+  formats: ReportFormats = REPORT_FORMATS,
+) {
   return z.object({
-    format: z.enum(REPORT_FORMATS, { message: REQUIRED }),
+    format: z.enum(formats, { message: REQUIRED }),
     ...Object.fromEntries(fields.map((field) => [field.key, fieldSchema(field)])),
   });
 }
