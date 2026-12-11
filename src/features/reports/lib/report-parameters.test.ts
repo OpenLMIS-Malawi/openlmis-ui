@@ -189,6 +189,24 @@ describe('reportParametersSchema and serializeReportParams', () => {
     expect(errors(rate, values({ Program: 'p1', Period: 'q1' }))).toEqual({});
   });
 
+  it.each([
+    { module: 'malawi', name: 'Distribution List', requiresCsv: false },
+    { module: 'malawi', name: 'LMIS Summary by facility', requiresCsv: false },
+    { module: 'malawi', name: 'LMIS Summary By Facility', requiresCsv: true },
+    { module: 'common', name: 'Distribution List', requiresCsv: true },
+  ])('applies the district rule for $module / $name', ({ module, name, requiresCsv }) => {
+    const fields = classifyParameters(
+      [reportParameter({ name: 'district', options: ['Central'], required: true })],
+      API,
+      { module, name },
+    );
+    const formats = resolveReportFormats(['csv', 'pdf'], module);
+    const defaults = emptyReportValues(fields, formats);
+    const schema = reportParametersSchema(fields, formats);
+    expect(schema.safeParse(defaults).success).toBe(!requiresCsv);
+    expect(schema.safeParse({ ...defaults, format: 'pdf' }).success).toBe(false);
+  });
+
   it.each(['-1', '1.5', 'abc', '2147483648'])('refuses %s due days', (dueDays) => {
     expect(errors(rate, values({ Program: 'p1', Period: 'q1', DueDays: dueDays }))).toHaveProperty(
       keys.DueDays as string,

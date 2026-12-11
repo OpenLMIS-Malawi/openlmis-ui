@@ -53,6 +53,7 @@ type FieldBase = {
   name: string;
   label: string;
   required: boolean;
+  requiredForPdf?: boolean;
   help?: ReportHelp;
 };
 
@@ -102,6 +103,7 @@ function choiceSource(
 export function classifyParameters(
   parameters: readonly ReportTemplateParameter[] | null | undefined,
   api: ApiBase,
+  report?: { module: string; name: string },
 ): ReportField[] {
   const list = parameters ?? [];
   const keys = new Map<string, string>();
@@ -110,11 +112,16 @@ export function classifyParameters(
       keys.set(parameter.name, `report-parameter-${index}`);
   });
   return list.map((parameter, index) => {
+    const requiredForPdf =
+      report?.module === MALAWI_REPORT_MODULE &&
+      (report.name === 'Distribution List' || report.name === 'LMIS Summary by facility') &&
+      parameter.name === 'district';
     const base: FieldBase = {
       key: `report-parameter-${index}`,
       name: parameter.name,
       label: parameter.displayName ?? parameter.name,
       required: parameter.required === true,
+      ...(requiredForPdf && { requiredForPdf }),
       ...(HELP[parameter.name] ? { help: HELP[parameter.name] } : {}),
     };
     const hasOptions = (parameter.options?.length ?? 0) > 0;
@@ -145,7 +152,15 @@ export const emptyReportValues = (
 
 const REQUIRED = 'reports.generate.required';
 
+export function reportFieldRequired(
+  field: ReportField,
+  format: ReportFormValues[string] | undefined,
+) {
+  return field.requiredForPdf ? format === 'pdf' : field.required;
+}
+
 function fieldSchema(field: ReportField) {
+  const required = reportFieldRequired(field, undefined);
   if (field.kind === 'multi-choice') return z.array(z.string());
   if (field.kind === 'whole-number')
     return wholeNumberText(
@@ -156,22 +171,29 @@ function fieldSchema(field: ReportField) {
       },
       {
         min: { value: 0, tooSmall: 'reports.generate.whole-number' },
-        optional: !field.required,
+        optional: !required,
       },
     );
-  if (field.kind === 'date') return dateValue({ optional: !field.required, required: REQUIRED });
+  if (field.kind === 'date') return dateValue({ optional: !required, required: REQUIRED });
   const value = z.string().nullable();
-  return field.required ? value.refine((text) => Boolean(text), REQUIRED) : value;
+  return required ? value.refine((text) => Boolean(text), REQUIRED) : value;
 }
 
 export function reportParametersSchema(
   fields: readonly ReportField[],
   formats: ReportFormats = REPORT_FORMATS,
 ) {
-  return z.object({
-    format: z.enum(formats, { message: REQUIRED }),
-    ...Object.fromEntries(fields.map((field) => [field.key, fieldSchema(field)])),
-  });
+  const formatRequiredFields = fields.filter((field) => field.requiredForPdf);
+  return z
+    .object({
+      format: z.enum(formats, { message: REQUIRED }),
+      ...Object.fromEntries(fields.map((field) => [field.key, fieldSchema(field)])),
+    })
+    .superRefine((values, ctx) => {
+      for (const field of formatRequiredFields)
+        if (reportFieldRequired(field, values.format) && !(values as ReportFormValues)[field.key])
+          ctx.addIssue({ code: 'custom', path: [field.key], message: REQUIRED });
+    });
 }
 
 /** Exact-case names with set values only; `false` and `0` are values. */

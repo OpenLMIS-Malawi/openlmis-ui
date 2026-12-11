@@ -18,6 +18,7 @@ import {
   type ReportChoiceSource,
   type ReportField,
   type ReportFormValues,
+  reportFieldRequired,
 } from '@/features/reports/lib/report-parameters';
 import { isRefused } from '@/lib/http';
 import { reportCaughtError } from '@/lib/report-error';
@@ -61,7 +62,10 @@ export const ReportParameterField = withForm({
           },
         }
       : undefined;
-    const common = { label: parameter.label, required: parameter.required, description };
+    const required = useStore(form.store, (state) =>
+      reportFieldRequired(parameter, state.values.format),
+    );
+    const common = { label: parameter.label, required, description };
 
     if (isReportChoice(parameter))
       return (
@@ -69,6 +73,7 @@ export const ReportParameterField = withForm({
           form={form}
           field={parameter}
           source={parameter.source}
+          required={required}
           fields={fields}
           userId={userId}
           description={description}
@@ -84,7 +89,7 @@ export const ReportParameterField = withForm({
                 <control.DateField
                   {...common}
                   size="lg"
-                  clearLabel={parameter.required ? undefined : t('reports.generate.clear-date')}
+                  clearLabel={required ? undefined : t('reports.generate.clear-date')}
                 />
               );
             case 'boolean': {
@@ -116,6 +121,7 @@ export const ReportParameterField = withForm({
 
 type ChoiceProps = FieldProps & {
   source: ReportChoiceSource;
+  required: boolean;
   description?: string;
   listeners?: { onChange: () => void };
 };
@@ -123,7 +129,16 @@ type ChoiceProps = FieldProps & {
 const ReportChoiceField = withForm({
   defaultValues: EMPTY,
   props: {} as ChoiceProps,
-  render: function Render({ form, field, source, fields, userId, description, listeners }) {
+  render: function Render({
+    form,
+    field,
+    source,
+    fields,
+    userId,
+    description,
+    required,
+    listeners,
+  }) {
     const { t } = useTranslation();
     const dependencies = source.type === 'lookup' ? source.dependencies : [];
     const parentValues = useStore(form.store, (state) =>
@@ -167,7 +182,7 @@ const ReportChoiceField = withForm({
 
     const common = {
       label: field.label,
-      required: field.required,
+      required,
       description:
         waitingFor.length > 0
           ? t('reports.generate.choose-parent-first', { name: waitingFor.join(', ') })

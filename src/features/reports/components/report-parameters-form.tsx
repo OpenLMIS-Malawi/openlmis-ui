@@ -43,8 +43,9 @@ export function ReportParametersForm({ template, module, userId }: Props) {
   const generateRef = useRef<HTMLButtonElement>(null);
   const [invalidOpen, setInvalidOpen] = useState(false);
   const fields = useMemo(
-    () => classifyParameters(template.templateParameters, apiBase()),
-    [template.templateParameters],
+    () =>
+      classifyParameters(template.templateParameters, apiBase(), { module, name: template.name }),
+    [template.templateParameters, module, template.name],
   );
   const formats = useMemo(
     () => resolveReportFormats(template.supportedFormats, module),

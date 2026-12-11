@@ -162,6 +162,41 @@ it('submits multi-select display labels in selection order and clears tags when 
   ).not.toBeInTheDocument();
 });
 
+it('requires a district for PDF and lets a different format submit without it', async () => {
+  const user = userEvent.setup();
+  const template = {
+    ...TIMELINESS,
+    name: 'Distribution List',
+    supportedFormats: ['pdf', 'csv'],
+    templateParameters: [
+      reportParameter({ name: 'district', displayName: 'District', options: ['Central'] }),
+    ],
+  };
+  vi.mocked(generateReport).mockResolvedValue({ ...pdf(), filename: 'report.csv' });
+  renderPage(<ReportParametersForm template={template} module="malawi" userId={USER} />);
+  const district = await screen.findByRole('combobox', { name: 'District' });
+  const generate = screen.getByRole('button', { name: 'reports.generate.submit' });
+  expect(district).toHaveAttribute('aria-required', 'true');
+  await user.click(generate);
+  await user.click(await screen.findByRole('button', { name: 'dialog.close' }));
+  await waitFor(() => expect(district).toHaveFocus());
+  expect(generateReport).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('radio', { name: 'CSV' }));
+  expect(district).not.toHaveAttribute('aria-required', 'true');
+  await user.click(generate);
+  await waitFor(() =>
+    expect(generateReport).toHaveBeenCalledWith(
+      'malawi',
+      'timeliness',
+      'csv',
+      { lang: 'en' },
+      expect.any(AbortSignal),
+    ),
+  );
+  await user.click(screen.getByRole('radio', { name: 'PDF' }));
+  expect(district).toHaveAttribute('aria-required', 'true');
+});
+
 it('sends one exact request on a double Generate and keeps every value when it fails', async () => {
   const user = userEvent.setup();
   vi.mocked(fetchParameterOptions).mockImplementation(async (lookup) =>
