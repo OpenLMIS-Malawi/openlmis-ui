@@ -243,7 +243,6 @@ it.each([
   { emergency: false, granted: false, prefetch: false },
   { emergency: true, granted: true, homeType: 'DHO', prefetch: true },
   { emergency: true, granted: true, homeType: 'HC', prefetch: false },
-  { emergency: true, granted: true, prefetch: false },
 ])(
   'prefetches granted bookmarked selections with cold picker references: %o',
   async ({ emergency, granted, homeType, prefetch }) => {
@@ -272,6 +271,43 @@ it.each([
     } else {
       expect(client.get).not.toHaveBeenCalled();
       expect(fetchFacility).not.toHaveBeenCalled();
+    }
+    queryClient.clear();
+  },
+);
+
+it.each(['DHO', 'HC'])(
+  'checks the home type %s before prefetching a cold Emergency link',
+  async (homeType) => {
+    vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
+    const home = Promise.withResolvers<ReturnType<typeof facility>>();
+    vi.mocked(fetchFacility).mockImplementation((id) =>
+      id === f ? home.promise : Promise.resolve(facility(id, 'HC')),
+    );
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const search = { mode: 'supervised', facilityId: supervised, programId: p, emergency: true };
+    await (Route.options.loader as CallableFunction)({
+      route: Route,
+      context: { queryClient },
+      deps: { search },
+    });
+    await waitFor(() => expect(fetchFacility).toHaveBeenCalledWith(f));
+    expect(client.get).not.toHaveBeenCalled();
+    expect(fetchFacility).not.toHaveBeenCalledWith(supervised);
+    home.resolve(facility(f, homeType));
+    if (homeType === 'DHO') {
+      await waitFor(() =>
+        expect(client.get).toHaveBeenCalledWith('/requisitions/periodsForInitiate', {
+          params: { facilityId: supervised, programId: p, emergency: true },
+        }),
+      );
+      expect(fetchFacility).toHaveBeenCalledWith(supervised);
+    } else {
+      await waitFor(() =>
+        expect(queryClient.getQueryState(homeFacilityOptions(f).queryKey)?.status).toBe('success'),
+      );
+      expect(client.get).not.toHaveBeenCalled();
+      expect(fetchFacility).not.toHaveBeenCalledWith(supervised);
     }
     queryClient.clear();
   },

@@ -107,6 +107,14 @@ function cachedEmergencyEligibility(queryClient: QueryClient, userId: string) {
   return home?.status === 'success' && allowsEmergency(home.data?.type?.code);
 }
 
+async function prefetchEmergencyHome(queryClient: QueryClient, userId: string, scope: number) {
+  const user = userRecordOptions(userId);
+  await queryClient.prefetchQuery(user);
+  if (scope !== getSessionScope()) return;
+  const homeId = queryClient.getQueryData(user.queryKey)?.homeFacilityId;
+  if (homeId) await queryClient.prefetchQuery({ ...homeFacilityOptions(homeId), retry: false });
+}
+
 export const Route = createFileRoute('/(protected)/_protected/requisitions/initiate')({
   staticData: { rights: ENTRY_RIGHTS },
   validateSearch: initiateSearchSchema,
@@ -121,9 +129,18 @@ export const Route = createFileRoute('/(protected)/_protected/requisitions/initi
     prefetchFacilityProgramOptions(queryClient, userId);
     const { emergency } = search;
     if (!isCompleteSelection(search) || !canSearch(permissions, search)) return;
-    if (emergency && !cachedEmergencyEligibility(queryClient, userId)) return;
-    queryClient.prefetchQuery(periodsForInitiateOptions(toQuery(search, emergency)));
-    queryClient.prefetchQuery(facilityOptions(search.facilityId));
+    const prefetch = () => {
+      queryClient.prefetchQuery(periodsForInitiateOptions(toQuery(search, emergency)));
+      queryClient.prefetchQuery(facilityOptions(search.facilityId));
+    };
+    if (!emergency || cachedEmergencyEligibility(queryClient, userId)) {
+      prefetch();
+      return;
+    }
+    void prefetchEmergencyHome(queryClient, userId, scope).then(() => {
+      if (scope === getSessionScope() && cachedEmergencyEligibility(queryClient, userId))
+        prefetch();
+    });
   },
   pendingComponent: InitiatePending,
   component: InitiatePage,
