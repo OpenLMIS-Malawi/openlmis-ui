@@ -110,7 +110,9 @@ function cachedEmergencyEligibility(queryClient: QueryClient, userId: string) {
 export const Route = createFileRoute('/(protected)/_protected/requisitions/initiate')({
   staticData: { rights: ENTRY_RIGHTS },
   validateSearch: initiateSearchSchema,
-  loaderDeps: ({ search }) => ({ search }),
+  loaderDeps: ({ search: { mode, facilityId, programId, emergency } }) => ({
+    search: { mode, facilityId, programId, emergency },
+  }),
   loader: async ({ route, context: { queryClient }, deps: { search } }) => {
     const userId = useLoginData.getState().referenceDataUserId;
     const scope = getSessionScope();
