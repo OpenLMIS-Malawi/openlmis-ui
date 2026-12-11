@@ -79,6 +79,27 @@ it.each(['ORDERED', 'FULFILLING', 'CANCELLED', 'SHIPPED'])(
   },
 );
 
+it.each([
+  [['SHIPMENTS_EDIT|supplier', 'REPORTS_VIEW'], true],
+  [['SHIPMENTS_EDIT|supplier', 'ORDERS_VIEW', 'SHIPMENTS_VIEW', 'STOCK_CARDS_VIEW'], false],
+  [['SHIPMENTS_EDIT|elsewhere', 'REPORTS_VIEW'], false],
+])('gates Pick Pack for %j', async (rights, canPrint) => {
+  const client = new QueryClient();
+  vi.mocked(requireRouteRights).mockResolvedValue(parsePermissions(rights));
+  vi.spyOn(client, 'fetchQuery').mockResolvedValue(creatingOrder());
+  vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+  const loader = Route.options.loader;
+  if (typeof loader !== 'function') throw new Error('Expected shipment loader');
+  const loaded = await loader({
+    route: Route,
+    context: { queryClient: client },
+    params: { orderId: 'a' },
+    cause: 'enter',
+    location: { state: {} },
+  } as Parameters<typeof loader>[0]);
+  expect(loaded.access.canPrint).toBe(canPrint);
+});
+
 it('does not prefetch facility CCE status even with a matching supervision grant', async () => {
   const client = new QueryClient();
   vi.mocked(requireRouteRights).mockResolvedValue(

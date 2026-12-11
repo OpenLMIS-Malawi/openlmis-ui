@@ -167,11 +167,8 @@ export async function confirmShipment(body: ShipmentBody) {
 export async function cancelOrder(id: string) {
   return (await client.put<Order>(`/orders/${id}/cancel`)).data;
 }
-export function fetchPickPackList(shipmentDraftId: string, lang: string) {
-  return fetchReport('/reports/templates/common/583ccc35-88b7-48a8-9193-6c4857d3ff60/pdf', {
-    shipmentDraftId,
-    lang,
-  });
+export function fetchPickPackList(shipmentDraftId: string) {
+  return fetchReport(MALAWI_REPORTS.pickPack.pdf, { shipmentDraftId });
 }
 
 export async function searchOrders(params: OrderSearchParams): Promise<OrdersPage> {

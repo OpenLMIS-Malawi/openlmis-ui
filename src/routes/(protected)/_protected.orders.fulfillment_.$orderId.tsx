@@ -64,11 +64,7 @@ export const Route = createFileRoute('/(protected)/_protected/orders/fulfillment
       access: {
         canEdit,
         canCancel: at(RIGHTS.ordersEdit, order.supplyingFacility.id),
-        canPrint:
-          canEdit &&
-          [RIGHTS.ordersView, RIGHTS.shipmentsView, RIGHTS.stockCardsView].every((right) =>
-            permissions.rights.has(right),
-          ),
+        canPrint: canEdit && permissions.rights.has(RIGHTS.reportsView),
       },
     };
   },

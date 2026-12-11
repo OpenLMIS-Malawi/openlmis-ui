@@ -397,18 +397,21 @@ function ShipmentEditor({
     },
     onError: (error) => fail(error, 'save'),
   });
+  const printedDraftId = useRef('');
   const print = usePrintReport({
     serverAuthorized: true,
     userId: getSessionUserId() ?? '',
     beforeRequest: async () => {
+      if (!access.canPrint) return false;
       try {
-        await save.mutateAsync();
+        const { response } = await save.mutateAsync();
+        printedDraftId.current = response.id;
         return true;
       } catch {
         return false;
       }
     },
-    request: (language) => fetchPickPackList(record?.id ?? '', language),
+    request: () => fetchPickPackList(printedDraftId.current),
     onReport: () => openReport(`${order.orderCode ?? order.id}.pdf`, t('orders.shipment.print')),
     successTitle: t('orders.shipment.printed'),
     successDescription: t('orders.shipment.printed-description'),
