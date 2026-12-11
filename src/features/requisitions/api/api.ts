@@ -18,6 +18,7 @@ import type {
 } from '@/features/requisitions/lib/types';
 import { client } from '@/integrations/axios';
 import { fetchReport } from '@/lib/fetch-report';
+import { MALAWI_REPORTS } from '@/lib/malawi-reports';
 import { randomId } from '@/lib/random-id';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 import type { Page } from '@/lib/types';
@@ -40,8 +41,8 @@ export async function fetchStatusMessages(id: string) {
   );
   return data;
 }
-export function fetchRequisitionReport(id: string, params: { showInDoses: boolean; lang: string }) {
-  return fetchReport(`/requisitions/${id}/print`, params);
+export function fetchRequisitionReport(id: string) {
+  return fetchReport(MALAWI_REPORTS.requisition.pdf(id), undefined);
 }
 
 export async function saveRequisition(

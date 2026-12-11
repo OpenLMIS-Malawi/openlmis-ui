@@ -6,6 +6,7 @@ import {
   createRequisitionActionAttempt,
   deleteRequisition,
   fetchRequisition,
+  fetchRequisitionReport,
   rejectRequisition,
   saveRequisition,
   skipRequisition,
@@ -26,6 +27,16 @@ const req = {
   eTag: '"old"',
 } as RequisitionRecord;
 beforeEach(() => vi.clearAllMocks());
+it('prints the Malawi LMIS form without query parameters', async () => {
+  const report = new Blob(['pdf'], { type: 'application/pdf' });
+  vi.mocked(client.get).mockResolvedValueOnce({ data: report });
+
+  expect(await fetchRequisitionReport('r')).toBe(report);
+  expect(client.get).toHaveBeenCalledWith('/reports/requisitions/r/print', {
+    params: undefined,
+    responseType: 'blob',
+  });
+});
 it('reads the ETag and sends it on save, adopting the response record and new ETag', async () => {
   vi.mocked(client.get).mockResolvedValue({ data: req, headers: { etag: '"read"' } });
   expect((await fetchRequisition('r')).eTag).toBe('"read"');

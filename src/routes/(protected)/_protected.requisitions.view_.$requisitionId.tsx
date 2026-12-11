@@ -1061,7 +1061,7 @@ function RequisitionBody({
     facilityId: record.facility.id,
     programId: record.program.id,
     beforeRequest: policy.actions.includes('sync') ? () => run('print') : undefined,
-    request: (lang) => fetchRequisitionReport(record.id, { showInDoses: unit === 'DOSES', lang }),
+    request: () => fetchRequisitionReport(record.id),
     onReport: () =>
       openReport(`requisition_${record.id}.pdf`, t('requisitions.requisition.print-loading')),
     successTitle: t('requisitions.requisition.printed-title'),
