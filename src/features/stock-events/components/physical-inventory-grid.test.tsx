@@ -274,25 +274,31 @@ describe('inventory column priorities', () => {
   });
 });
 
-it('marks the unaccounted cell, not the count, as soon as a count leaves a difference', async () => {
+it.each([false, true])('marks count and reasons for a discrepancy in cards=%s', async (cards) => {
   const user = userEvent.setup();
   render(
     <Grid
       bands={inventoryPage(lines.slice(0, 1), 'program').bands}
       visibility={{}}
       showVvm={false}
+      cards={cards}
     />,
   );
   const input = screen.getByRole('textbox');
+  const reasons = screen.getByRole('button', { name: /physical-inventory.reasons/ });
   await user.clear(input);
   await user.type(input, '4');
-  expect(input).not.toHaveAttribute('aria-invalid', 'true');
-  const message = document.getElementById(input.getAttribute('aria-describedby') ?? '');
+  expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(reasons).toHaveAttribute('aria-invalid', 'true');
+  const descriptionId = input.getAttribute('aria-describedby');
+  const message = document.getElementById(descriptionId ?? '');
   expect(message).toHaveTextContent('physical-inventory.unaccounted-error');
   expect(message?.closest('.sr-only')).not.toBeNull();
-  const cell = message?.closest('td') as HTMLElement;
-  expect(cell).not.toBe(input.closest('td'));
+  expect(reasons).toHaveAttribute('aria-describedby', descriptionId);
+  expect(await screen.findAllByRole('tooltip')).toHaveLength(1);
   await user.clear(input);
+  expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  expect(reasons).not.toHaveAttribute('aria-invalid', 'true');
   expect(input).not.toHaveAttribute('aria-describedby');
 });
 
@@ -318,7 +324,8 @@ it('leaves another product summary subscribed only to its own rows during count 
     />,
   );
   vi.mocked(productName).mockClear();
-  const input = screen.getAllByRole('textbox')[0];
+  const firstProductBatch = screen.getByText('Product').closest('tr')?.nextElementSibling;
+  const input = within(firstProductBatch as HTMLElement).getByRole('textbox');
   await user.clear(input);
   await user.type(input, '6');
   expect(vi.mocked(productName).mock.calls.some(([product]) => product.productCode === 'Q')).toBe(

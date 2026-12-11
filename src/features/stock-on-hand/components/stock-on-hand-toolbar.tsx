@@ -75,7 +75,7 @@ export function StockOnHandToolbar({
               checked={showsInactive(search)}
               id={inactiveId}
               onCheckedChange={(checked) =>
-                onFilterChange({ includeInactive: checked ? undefined : false })
+                onFilterChange({ includeInactive: checked ? undefined : false, page: undefined })
               }
             />
             {t('stock-on-hand.include-inactive')}
