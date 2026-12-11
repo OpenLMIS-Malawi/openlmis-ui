@@ -1,6 +1,7 @@
 import type { StockCardSummariesQuery, StockCardSummary } from '@/features/stock-on-hand/lib/types';
 import { client } from '@/integrations/axios';
 import { fetchReport } from '@/lib/fetch-report';
+import { MALAWI_REPORTS } from '@/lib/malawi-reports';
 import type { Page } from '@/lib/types';
 
 export async function fetchStockCardSummaries(query: StockCardSummariesQuery) {
@@ -10,18 +11,11 @@ export async function fetchStockCardSummaries(query: StockCardSummariesQuery) {
   return data;
 }
 
-type ReportParams = { programId: string; facilityId: string; showInDoses: boolean; lang: string };
+type ReportParams = { programId: string; facilityId: string };
 
-export async function fetchStockOnHandReport({
-  programId,
-  facilityId,
-  showInDoses,
-  lang,
-}: ReportParams) {
-  return fetchReport('/stockCardSummaries/print', {
+export function fetchStockOnHandReport({ programId, facilityId }: ReportParams) {
+  return fetchReport(MALAWI_REPORTS.stockOnHand.pdf, {
     program: programId,
     facility: facilityId,
-    showInDoses,
-    lang,
   });
 }

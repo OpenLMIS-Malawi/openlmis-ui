@@ -82,7 +82,6 @@ import {
 import { queryKeys } from '@/lib/key-factory';
 import { isOnline, useOnline } from '@/lib/online';
 import { hasProgramGrant, type ProgramGrant, programGrants } from '@/lib/permissions';
-import type { QuantityUnit } from '@/lib/quantity';
 import type { SearchChange } from '@/lib/table-search';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 import { readStockOnHandOnDevice } from '@/routes/-home-stock-read';
@@ -530,7 +529,6 @@ function StockOnHandList({
             program={program}
             query={query}
             selection={selection}
-            unit={unit}
             userId={userId}
           />
         }
@@ -583,18 +581,10 @@ type PrintButtonProps = {
   selection: CompleteSelection;
   facility: NamedRecord | undefined;
   program: NamedRecord | undefined;
-  unit: QuantityUnit;
   query: StockCardSummariesQuery;
 };
 
-function StockOnHandPrintButton({
-  userId,
-  selection,
-  facility,
-  program,
-  unit,
-  query,
-}: PrintButtonProps) {
+function StockOnHandPrintButton({ userId, selection, facility, program, query }: PrintButtonProps) {
   const { t } = useTranslation();
   const online = useOnline();
   const { data: page } = useQuery({
@@ -608,12 +598,10 @@ function StockOnHandPrintButton({
     right: RIGHT,
     facilityId: selection.facilityId,
     programId: selection.programId,
-    request: (lang) =>
+    request: () =>
       fetchStockOnHandReport({
         programId: selection.programId,
         facilityId: selection.facilityId,
-        showInDoses: unit === 'DOSES',
-        lang,
       }),
     onReport: () => ({
       deliver: (report) => downloadFile(report, `stock-on-hand${codes ? `-${codes}` : ''}.pdf`),

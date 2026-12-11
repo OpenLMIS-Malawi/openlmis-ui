@@ -896,7 +896,6 @@ function InventoryDraftRows({
         includeInactive={Boolean(search.includeInactive)}
         userId={userId}
         username={username}
-        showInDoses={quantityUnit.unit === 'DOSES'}
         disabled={busy || mutation.isPending || orphaned}
         conflicted={status === 'conflict'}
         writeDisabled={!eligible.data || eligible.isError || status === 'conflict'}

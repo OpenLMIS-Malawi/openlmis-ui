@@ -108,7 +108,6 @@ function setup(
           displayed={lines}
           userId="user"
           username="user"
-          showInDoses
           disabled={false}
           flush={vi.fn().mockResolvedValue(true)}
           clearLocal={clearInventoryLocal}

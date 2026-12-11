@@ -498,7 +498,7 @@ describe('stock on hand page', () => {
     expect(screen.getByRole('button', { name: 'stock-on-hand.print' })).toBeDisabled();
   });
 
-  it('prints the whole facility and program in the unit shown', async () => {
+  it('prints the whole facility and program independently of the displayed unit', async () => {
     const user = userEvent.setup();
     const report = new Blob(['%PDF']);
     vi.mocked(fetchStockOnHandReport).mockResolvedValue(report);
@@ -516,9 +516,7 @@ describe('stock on hand page', () => {
     await waitFor(() =>
       expect(downloadFile).toHaveBeenCalledWith(report, 'stock-on-hand-HC01-PRG001.pdf'),
     );
-    expect(fetchStockOnHandReport).toHaveBeenCalledWith(
-      expect.objectContaining({ programId: FP, facilityId: HOME, showInDoses: false }),
-    );
+    expect(fetchStockOnHandReport).toHaveBeenCalledWith({ programId: FP, facilityId: HOME });
     expect(toast.success).toHaveBeenCalled();
   });
 
@@ -998,6 +996,10 @@ it('keeps the offline Stock On Hand snapshot notice visible while stock refetche
   renderRoute(appliedPath(), client);
   const notice = (await screen.findByText('stock-on-hand.offline-snapshot')).closest(
     '[role="note"]',
+  );
+  expect(screen.getByRole('button', { name: 'stock-on-hand.print' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
   );
   await waitFor(() => expect(client.isFetching()).toBe(0));
   const query = client.getQueryCache().find<StockOnHandPage>({

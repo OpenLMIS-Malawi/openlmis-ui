@@ -114,7 +114,6 @@ type Props = {
   includeInactive: boolean;
   userId: string;
   username: string;
-  showInDoses: boolean;
   disabled: boolean;
   writeDisabled?: boolean;
   conflicted?: boolean;
@@ -321,7 +320,7 @@ export function InventoryActions(props: Props) {
     facilityId: props.draft.facilityId,
     programId: props.draft.programId,
     right: props.right,
-    request: (lang) => fetchPhysicalInventoryReport(props.draft.id, props.showInDoses, lang),
+    request: () => fetchPhysicalInventoryReport(props.draft.id),
     onReport: () =>
       openReport(`physical_inventory_${props.draft.id}.pdf`, t('physical-inventory.print-loading')),
     successTitle: t('physical-inventory.printed-title'),

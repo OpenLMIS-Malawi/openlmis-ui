@@ -28,15 +28,13 @@ describe('fetchStockCardSummaries', () => {
 });
 
 describe('fetchStockOnHandReport', () => {
-  it('reads the report as a file, with the unit and language', async () => {
+  it('reads the Malawi PDF scoped to the program and facility', async () => {
     const pdf = new Blob(['%PDF'], { type: 'application/pdf' });
     get.mockResolvedValueOnce({ data: pdf });
 
-    await expect(
-      fetchStockOnHandReport({ programId: 'p1', facilityId: 'f1', showInDoses: false, lang: 'pt' }),
-    ).resolves.toBe(pdf);
-    expect(get).toHaveBeenCalledWith('/stockCardSummaries/print', {
-      params: { program: 'p1', facility: 'f1', showInDoses: false, lang: 'pt' },
+    await expect(fetchStockOnHandReport({ programId: 'p1', facilityId: 'f1' })).resolves.toBe(pdf);
+    expect(get).toHaveBeenCalledWith('/reports/stockCardSummaries/print', {
+      params: { program: 'p1', facility: 'f1' },
       responseType: 'blob',
     });
   });
@@ -55,7 +53,7 @@ describe('fetchStockOnHandReport', () => {
     get.mockRejectedValueOnce(error);
 
     await expect(
-      fetchStockOnHandReport({ programId: 'p1', facilityId: 'f1', showInDoses: true, lang: 'en' }),
+      fetchStockOnHandReport({ programId: 'p1', facilityId: 'f1' }),
     ).rejects.toMatchObject({
       response: { status: 403, data: { message: 'Permission check failed.' } },
     });
