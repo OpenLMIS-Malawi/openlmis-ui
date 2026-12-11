@@ -78,6 +78,12 @@ describe('invalidScheduleFields', () => {
     expect(invalidScheduleFields({ ...monthly, dayOfMonth })).toEqual(['dayOfMonth']);
   });
 
+  it.each(['٣١', '۳۱'])('validates and serializes a localized day of %s', (dayOfMonth) => {
+    const schedule = { ...monthly, dayOfMonth };
+    expect(invalidScheduleFields(schedule)).toEqual([]);
+    expect(toCron(schedule)).toBe('0 59 23 31 * *');
+  });
+
   it.each(['24:00', '10:60'])('rejects a monthly time of %s', (time) => {
     expect(invalidScheduleFields({ ...monthly, time })).toEqual(['time']);
   });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toLatinDigits, toWholeNumber } from '@/lib/whole-number';
 
 export const FREQUENCIES = ['daily', 'weekly', 'monthly', 'custom'] as const;
 export type Frequency = (typeof FREQUENCIES)[number];
@@ -21,7 +22,10 @@ const CRON_FIELD = /^[\dA-Za-z*?/,#-]+$/;
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 const pad = (value: string) => value.padStart(2, '0');
-const validDay = (day: string) => /^\d{1,2}$/.test(day) && Number(day) >= 1 && Number(day) <= 31;
+function validDay(day: string) {
+  const number = toWholeNumber(day);
+  return /^\d{1,2}$/.test(toLatinDigits(day)) && number >= 1 && number <= 31;
+}
 
 /** Keep complex expressions in Custom and recognize only simple recurrence patterns. */
 export function parseSchedule(cron: string): CronSchedule {
@@ -51,7 +55,7 @@ export function toCron({ frequency, weekday, dayOfMonth, time, cron }: CronSched
   const match = TIME.exec(time);
   if (!match || (frequency === 'monthly' && !validDay(dayOfMonth))) return '';
   const [, hour, minute] = match;
-  const day = frequency === 'monthly' ? Number(dayOfMonth) : '*';
+  const day = frequency === 'monthly' ? toWholeNumber(dayOfMonth) : '*';
   const dayOfWeek = frequency === 'weekly' ? weekday : '*';
   return `0 ${Number(minute)} ${Number(hour)} ${day} * ${dayOfWeek}`;
 }
