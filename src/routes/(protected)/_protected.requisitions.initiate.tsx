@@ -39,13 +39,14 @@ import { useLoginData } from '@/features/auth/store/login-data';
 import {
   facilityOptions,
   homeFacilityOptions,
+  processingPeriodOptions,
   userRecordOptions,
 } from '@/features/reference-data/api/queries';
 import {
   createRequisitionActionAttempt,
   initiateRequisition,
 } from '@/features/requisitions/api/api';
-import { periodsForInitiateOptions } from '@/features/requisitions/api/queries';
+import { periodsForInitiateOptions, requisitionOptions } from '@/features/requisitions/api/queries';
 import {
   InitiatePeriodsSkeleton,
   InitiatePeriodsTable,
@@ -328,16 +329,13 @@ function Periods({
   const [periods, facility] = useSuspenseQueries({
     queries: [periodsForInitiateOptions(query), facilityOptions(query.facilityId)],
   });
+  const supportStartDate = facility.data.supportedPrograms?.find(
+    (program) => program.id === query.programId,
+  )?.supportStartDate;
+  const { periods: availablePeriods, serverTime } = periods.data;
   const rows = useMemo(
-    () =>
-      initiateRows(
-        periods.data,
-        query.emergency,
-        canCreate,
-        facility.data.supportedPrograms?.find((program) => program.id === query.programId)
-          ?.supportStartDate,
-      ),
-    [periods.data, query.emergency, canCreate, facility.data, query.programId],
+    () => initiateRows(availablePeriods, query.emergency, canCreate, serverTime, supportStartDate),
+    [availablePeriods, query.emergency, canCreate, serverTime, supportStartDate],
   );
   const [attempt] = useState(createRequisitionActionAttempt);
   const unresolved = useRef(false);
@@ -354,7 +352,7 @@ function Periods({
   };
   const mutation = useSessionMutation({
     retry: false,
-    mutationFn: async (_rowId: string) => {
+    mutationFn: async (_row: InitiateRow) => {
       requireOnline();
       if (unresolved.current) {
         await refresh();
@@ -362,7 +360,7 @@ function Periods({
       }
       return initiateRequisition(query, attempt);
     },
-    onSuccess: async (record) => {
+    onSuccess: async (record, row) => {
       if (!record) {
         toast.info(t('requisitions.initiate.refreshed'), {
           description: t('requisitions.initiate.refreshed-description'),
@@ -378,6 +376,20 @@ function Periods({
         to: '/requisitions/view/$requisitionId',
         params: { requisitionId: record.id },
         state: openingState,
+      });
+      assertSessionScope(attempt.sessionScope);
+      const created = queryClient.getQueryData(requisitionOptions(record.id).queryKey);
+      const periodId = created?.processingPeriod.id;
+      if (!periodId || periodId === row.id) return;
+      void queryClient.prefetchQuery(periodsForInitiateOptions(query));
+      const actual = await queryClient
+        .ensureQueryData(processingPeriodOptions(periodId))
+        .catch(() => undefined);
+      assertSessionScope(attempt.sessionScope);
+      toast.error(t('requisitions.initiate.period-mismatch-title'), {
+        description: t('requisitions.initiate.period-mismatch', {
+          period: actual?.name ?? periodId,
+        }),
       });
     },
     onError: async (error) => {
@@ -418,7 +430,7 @@ function Periods({
       return;
     }
     posting.current = true;
-    mutation.mutate(row.requisitionId ?? row.id);
+    mutation.mutate(row);
   };
   const openLink = useCallback(
     (id: string) => (
@@ -433,11 +445,16 @@ function Periods({
   return (
     <InitiatePeriodsTable
       rows={rows}
+      serverDateUnavailable={
+        !query.emergency &&
+        serverTime === undefined &&
+        availablePeriods.some((period) => !supportStartDate || period.startDate >= supportStartDate)
+      }
       cards={cards}
       onStart={onStart}
       openLink={openLink}
       disabled={mutation.isPending}
-      pending={mutation.isPending ? mutation.variables : undefined}
+      pending={mutation.isPending ? mutation.variables?.id : undefined}
     />
   );
 }

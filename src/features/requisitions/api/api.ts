@@ -1,4 +1,4 @@
-import { type AxiosRequestConfig, isAxiosError } from 'axios';
+import { AxiosHeaders, type AxiosRequestConfig, isAxiosError } from 'axios';
 import type { RejectionReason } from '@/features/reference-data/lib/types';
 import type { toApprovalQuery } from '@/features/requisitions/lib/approval-search';
 import { type batchSaveBody, orderBatch } from '@/features/requisitions/lib/batch';
@@ -111,10 +111,13 @@ export async function deleteRequisition(id: string) {
 }
 
 export async function fetchPeriodsForInitiate(params: InitiateQuery) {
-  const { data } = await client.get<InitiatePeriod[]>('/requisitions/periodsForInitiate', {
+  const { data, headers } = await client.get<InitiatePeriod[]>('/requisitions/periodsForInitiate', {
     params,
   });
-  return data;
+  const date =
+    headers instanceof AxiosHeaders ? headers.get('date') : (headers?.date ?? headers?.Date);
+  const timestamp = typeof date === 'string' ? Date.parse(date) : Number.NaN;
+  return { periods: data, serverTime: Number.isFinite(timestamp) ? timestamp : undefined };
 }
 
 export async function initiateRequisition(

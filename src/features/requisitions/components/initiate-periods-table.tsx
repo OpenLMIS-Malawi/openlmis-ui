@@ -27,6 +27,7 @@ type Props = {
   rows: InitiateRow[];
   cards: boolean;
   pending?: string;
+  serverDateUnavailable?: boolean;
   disabled?: boolean;
   onStart: (row: InitiateRow) => void;
   openLink: (id: string) => ReactElement;
@@ -170,7 +171,11 @@ export function InitiatePeriodsTable(props: Props) {
     <DataTableEmpty
       icon={<ClipboardListIcon />}
       title={t('requisitions.initiate.no-periods-title')}
-      description={t('requisitions.initiate.no-periods')}
+      description={t(
+        props.serverDateUnavailable
+          ? 'requisitions.initiate.server-date-unavailable'
+          : 'requisitions.initiate.no-periods',
+      )}
     />
   );
   return props.cards ? (

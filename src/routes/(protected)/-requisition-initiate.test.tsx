@@ -15,6 +15,9 @@ import { fetchPermissionStrings } from '@/features/auth/api/api';
 import { ForbiddenError } from '@/features/auth/lib/access';
 import { useLoginData } from '@/features/auth/store/login-data';
 import { fetchFacility, fetchMinimalFacilities } from '@/features/reference-data/api/api';
+import { processingPeriodOptions } from '@/features/reference-data/api/queries';
+import { requisitionOptions } from '@/features/requisitions/api/queries';
+import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 import { client } from '@/integrations/axios';
 import { Route } from '@/routes/(protected)/_protected.requisitions.initiate';
 import { httpError } from '@/test-utils/http-error';
@@ -23,6 +26,7 @@ const f = '00000000-0000-4000-8000-000000000001';
 const p = '00000000-0000-4000-8000-000000000002';
 const supervised = '00000000-0000-4000-8000-000000000003';
 const path = `/requisitions/initiate?mode=my&facilityId=${f}&programId=${p}`;
+const headers = { date: 'Sun, 01 Feb 2026 00:00:00 GMT' };
 const period = { id: 'period', name: 'January', startDate: '2026-01-01', endDate: '2026-01-31' };
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
 vi.mock('@/features/reference-data/api/api', () => ({
@@ -89,7 +93,7 @@ beforeEach(() => {
     width: 1200,
   } as DOMRect);
   vi.mocked(fetchFacility).mockImplementation(async (id) => facility(id, 'DHO'));
-  vi.spyOn(client, 'get').mockResolvedValue({ data: [period] });
+  vi.spyOn(client, 'get').mockResolvedValue({ data: [period], headers });
   vi.spyOn(client, 'post').mockResolvedValue({ data: { id: 'new' } });
 });
 afterEach(() => {
@@ -180,7 +184,7 @@ it.each([
   queryClient.clear();
 });
 it('refetches an uncertain outcome before another attempt and takes a fresh key', async () => {
-  let finish: (value: { data: (typeof period)[] }) => void = () => {};
+  let finish: (value: { data: (typeof period)[]; headers: typeof headers }) => void = () => {};
   const { queryClient } = renderRoute(`${path}&emergency=true`);
   await screen.findByText('January');
   vi.mocked(client.post).mockRejectedValueOnce(httpError(502));
@@ -197,7 +201,7 @@ it('refetches an uncertain outcome before another attempt and takes a fresh key'
   expect(
     screen.getByRole('button', { name: 'requisitions.initiate.proceed-label' }),
   ).toBeDisabled();
-  await act(() => finish({ data: [period] }));
+  await act(() => finish({ data: [period], headers }));
   await waitFor(() =>
     expect(
       screen.getByRole('button', { name: 'requisitions.initiate.proceed-label' }),
@@ -230,6 +234,7 @@ it('refuses a user who lacks all three entry rights', async () => {
 it('opens an existing requisition for an AUTHORIZE-only user without posting', async () => {
   vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_AUTHORIZE|${f}|${p}`]);
   vi.mocked(client.get).mockResolvedValue({
+    headers,
     data: [{ ...period, requisitionId: 'existing', requisitionStatus: 'SUBMITTED' }],
   });
   const { router, queryClient } = renderRoute();
@@ -372,5 +377,55 @@ it('does not request periods for an inactive supervised facility deep link', asy
   );
   await screen.findByText('requisitions.initiate.select-required');
   expect(client.get).not.toHaveBeenCalled();
+  queryClient.clear();
+});
+
+it.each([{}, { date: 'invalid' }])(
+  'fails closed without a usable server Date header %o',
+  async (headers) => {
+    vi.mocked(client.get).mockResolvedValue({ data: [period], headers });
+    const { queryClient } = renderRoute();
+    await screen.findByText('requisitions.initiate.server-date-unavailable');
+    expect(screen.queryByText('January')).not.toBeInTheDocument();
+    queryClient.clear();
+  },
+);
+
+it('uses the server Date rather than the browser clock for regular periods', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-06-01'));
+  vi.mocked(client.get).mockResolvedValue({
+    data: [period],
+    headers: { date: 'Fri, 30 Jan 2026 23:59:59 GMT' },
+  });
+  const { queryClient } = renderRoute();
+  await screen.findByText('requisitions.initiate.no-periods');
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+  queryClient.clear();
+});
+
+it('opens the created LMIS Form and reports the period the server created', async () => {
+  const errorToast = vi.spyOn(toast, 'error');
+  const { router, queryClient } = renderRoute();
+  queryClient.setQueryData(requisitionOptions('new').queryKey, {
+    id: 'new',
+    processingPeriod: { id: 'other' },
+  } as RequisitionRecord);
+  queryClient.setQueryData(processingPeriodOptions('other').queryKey, {
+    ...period,
+    id: 'other',
+    name: 'February',
+    durationInMonths: 1,
+  });
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'requisitions.initiate.proceed-label' }),
+  );
+  await screen.findByText('Opened requisition');
+  await waitFor(() =>
+    expect(errorToast).toHaveBeenCalledWith('requisitions.initiate.period-mismatch-title', {
+      description: 'requisitions.initiate.period-mismatch',
+    }),
+  );
+  expect(router.state.location.pathname).toBe('/requisitions/view/new');
+  expect(client.get).toHaveBeenCalledTimes(2);
   queryClient.clear();
 });
