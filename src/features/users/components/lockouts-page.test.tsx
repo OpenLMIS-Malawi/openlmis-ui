@@ -72,6 +72,15 @@ it('unlocks a cross-page selection and shows mixed results before clearing it', 
     </I18nextProvider>,
   );
   const user = userEvent.setup();
+  await screen.findByRole('checkbox', { name: 'Select ada' });
+  await user.click(screen.getByRole('button', { name: /view/i }));
+  await user.click(await screen.findByRole('menuitemradio', { name: 'First Name' }));
+  await waitFor(() =>
+    expect(client.get).toHaveBeenCalledWith(
+      '/users',
+      expect.objectContaining({ params: expect.objectContaining({ sort: 'firstName,asc' }) }),
+    ),
+  );
   await user.click(await screen.findByRole('checkbox', { name: 'Select ada' }));
   await user.click(screen.getByRole('button', { name: 'Page 2' }));
   await user.click(await screen.findByRole('checkbox', { name: 'Select alan' }));

@@ -38,6 +38,7 @@ type DataTableViewOptionsProps = {
   onReset?: () => void;
   layout?: 'table' | 'cards';
   sort?: DataTableViewSort;
+  sortInTable?: boolean;
   size?: 'default' | 'lg';
 };
 
@@ -52,11 +53,13 @@ export function DataTableViewOptions({
   onReset,
   layout = 'table',
   sort,
+  sortInTable = false,
   size = 'default',
 }: DataTableViewOptionsProps) {
   const labels = useDataTableLabels();
   const isVisible = (id: string) => visibility[id] !== false;
-  const sorting = layout === 'cards' && sort && sort.columns.length > 0 ? sort : undefined;
+  const sorting =
+    (layout === 'cards' || sortInTable) && sort && sort.columns.length > 0 ? sort : undefined;
 
   return (
     <DropdownMenu>

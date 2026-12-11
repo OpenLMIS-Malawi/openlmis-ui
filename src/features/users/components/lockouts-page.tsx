@@ -169,10 +169,12 @@ function LockoutsContent({ search, onSearchChange }: LockoutsPageProps) {
               visibility={view.columnView.visibility}
               onVisibilityChange={view.columnView.onVisibilityChange}
               onReset={view.columnView.onReset}
+              sortInTable
               sort={{
                 ...searchSort(search, LOCKOUTS_SORT, onSearchChange),
                 columns: [
-                  { id: 'lastName', label: t('users.name') },
+                  { id: 'firstName', label: t('users.form.first-name') },
+                  { id: 'lastName', label: t('users.form.last-name') },
                   { id: 'username', label: t('users.username') },
                 ],
               }}
