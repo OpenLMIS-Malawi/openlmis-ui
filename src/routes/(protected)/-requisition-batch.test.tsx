@@ -1555,5 +1555,6 @@ it('shows In Approval quantities as text while keeping the batch approvable', as
   expect(
     screen.queryByRole('button', { name: 'requisitions.batch.revert' }),
   ).not.toBeInTheDocument();
+  expect(screen.getByText('requisitions.prices-indicative')).toBeInTheDocument();
   queryClient.clear();
 });

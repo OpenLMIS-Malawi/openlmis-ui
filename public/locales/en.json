@@ -3421,6 +3421,7 @@
   "requisitions.patients.skip-label": "Skip: {row}",
   "requisitions.patients.tb": "TB",
   "requisitions.patients.unreadable": "Patient data could not be read. Open this requisition in the previous version to correct it.",
+  "requisitions.prices-indicative": "The prices in {appName} are indicative. Actual prices are available after CMST completes its procurement processes.",
   "requisitions.reject.add": "Add Reason",
   "requisitions.reject.category": "Category",
   "requisitions.reject.description": "Choose at least one reason before rejecting this LMIS Form.",

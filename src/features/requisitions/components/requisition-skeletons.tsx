@@ -42,6 +42,10 @@ import { cardControlWidth } from '@/features/requisitions/components/requisition
 import type { GridEditing, GridSearch } from '@/features/requisitions/components/requisition-grid';
 import { RequisitionGridHeader } from '@/features/requisitions/components/requisition-grid-header';
 import { RequisitionGridToolbar } from '@/features/requisitions/components/requisition-grid-toolbar';
+import {
+  RequisitionPricesNotice,
+  showsIndicativePrices,
+} from '@/features/requisitions/components/requisition-prices-notice';
 import { RequisitionTotalsSkeleton } from '@/features/requisitions/components/requisition-totals';
 import { SetAllApprovedZeroButton } from '@/features/requisitions/components/set-all-approved-zero-button';
 import { SkipButtons } from '@/features/requisitions/components/skip-controls';
@@ -232,6 +236,7 @@ export function RequisitionTabsPending({
             </TabsTrigger>
           ))}
         </TabsList>
+        {showsIndicativePrices(record?.status) && <RequisitionPricesNotice />}
         <TabsContent value={active}>
           {active === 'patients' ? (
             <PatientsGridPending />

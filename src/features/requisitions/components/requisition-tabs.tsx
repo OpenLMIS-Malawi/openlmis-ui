@@ -14,6 +14,10 @@ import {
   type GridSearch,
   RequisitionGridView,
 } from '@/features/requisitions/components/requisition-grid';
+import {
+  RequisitionPricesNotice,
+  showsIndicativePrices,
+} from '@/features/requisitions/components/requisition-prices-notice';
 import { RequisitionTotals } from '@/features/requisitions/components/requisition-totals';
 import type { RequisitionEditor } from '@/features/requisitions/hooks/use-requisition-form';
 import { calculateLine, calculateTotals } from '@/features/requisitions/lib/calculations';
@@ -302,6 +306,7 @@ const RequisitionTabsView = memo(function RequisitionTabsView({
             </TabsTrigger>
           ))}
         </TabsList>
+        {showsIndicativePrices(record.status) && <RequisitionPricesNotice />}
         {(layout.cards || active === 'patients') && (
           <div className="flex flex-wrap items-center justify-end gap-2 empty:hidden">
             {showDraft && editor ? (

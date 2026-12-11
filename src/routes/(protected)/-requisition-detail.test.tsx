@@ -284,6 +284,7 @@ it('shows total requisition cost on the default Patients tab', async () => {
   const { queryClient } = renderRoute('/requisitions/view/r');
   await screen.findByRole('tab', { name: 'requisitions.requisition.patients', selected: true });
   expect(await screen.findByText('requisitions.requisition.total-cost')).toBeInTheDocument();
+  expect(screen.queryByText('requisitions.prices-indicative')).not.toBeInTheDocument();
   queryClient.clear();
 });
 
@@ -300,6 +301,7 @@ it('keeps header facts and comments when approval group lookup fails', async () 
   ]);
   const { queryClient } = renderRoute('/requisitions/view/r');
   await screen.findAllByText('requisitions.requisition.section-error-title');
+  expect(screen.getByText('requisitions.prices-indicative')).toBeInTheDocument();
   expect(screen.getByText('HC01 - Comfort')).toBeInTheDocument();
   expect(screen.queryByText('requisitions.requisition.no-comments')).not.toBeInTheDocument();
   expect(

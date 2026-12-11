@@ -55,6 +55,7 @@ import {
   RequisitionCopyNotice,
 } from '@/features/requisitions/components/requisition-copy-notice';
 import { RequisitionOutdatedAlert } from '@/features/requisitions/components/requisition-outdated-alert';
+import { RequisitionPricesNotice } from '@/features/requisitions/components/requisition-prices-notice';
 import { SetAllApprovedZeroButton } from '@/features/requisitions/components/set-all-approved-zero-button';
 import { type BatchDrafts, useBatchDrafts } from '@/features/requisitions/hooks/use-batch-drafts';
 import { removeApprovedFromLists } from '@/features/requisitions/lib/approval-cache';
@@ -1056,6 +1057,9 @@ function BatchPage() {
                 <BatchGrid ref={grid} />
               )}
             </BatchContext>
+            <div className="mt-4">
+              <RequisitionPricesNotice />
+            </div>
           </div>
         </WorkspaceContent>
       </Workspace>

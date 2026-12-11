@@ -94,6 +94,10 @@ import { RequisitionHeader } from '@/features/requisitions/components/requisitio
 import { RequisitionMergeDialog } from '@/features/requisitions/components/requisition-merge-dialog';
 import { RequisitionOutdatedAlert } from '@/features/requisitions/components/requisition-outdated-alert';
 import {
+  RequisitionPricesNotice,
+  showsIndicativePrices,
+} from '@/features/requisitions/components/requisition-prices-notice';
+import {
   type PendingEditing,
   RequisitionCommentsSkeleton,
   RequisitionHeaderSkeleton,
@@ -395,6 +399,7 @@ function RequisitionReadShell({
                 onClose={closeDialog}
               />
             </QueryBoundary>
+            {children && showsIndicativePrices(record.status) && <RequisitionPricesNotice />}
             {children ?? (
               <RequisitionTabsPending
                 record={record}
