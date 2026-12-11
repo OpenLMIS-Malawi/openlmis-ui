@@ -89,6 +89,7 @@ function renderRoute(path: string) {
 }
 
 beforeEach(() => {
+  sessionStorage.clear();
   vi.clearAllMocks();
   vi.mocked(requireOnline).mockReset();
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
@@ -709,4 +710,38 @@ it('clears a definite refused selection and restores list focus after closing it
     ),
   );
   queryClient.clear();
+});
+
+it('restores a changed depot when the route reloads and clears it after Convert', async () => {
+  rows([
+    row('March', [
+      { id: 'a', name: 'Depot A' },
+      { id: 'b', name: 'Depot B' },
+    ]),
+  ]);
+  vi.mocked(releaseRequisitions).mockResolvedValue(undefined);
+  const first = renderRoute('/requisitions/convert');
+  const label = 'requisitions.convert.depot-label';
+  await userEvent.click(await screen.findByRole('combobox', { name: label }));
+  await userEvent.click(await screen.findByRole('option', { name: 'Depot B' }));
+  cleanup();
+  first.queryClient.clear();
+
+  const reopened = renderRoute('/requisitions/convert');
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: label })).toHaveTextContent('Depot B'),
+  );
+  await selectRow();
+  await action();
+  await confirm();
+  await waitFor(() =>
+    expect(releaseRequisitions).toHaveBeenCalledWith({
+      createOrder: true,
+      requisitionsToRelease: [{ requisitionId: 'March', supplyingDepotId: 'b' }],
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: label })).not.toHaveTextContent('Depot B'),
+  );
+  reopened.queryClient.clear();
 });
