@@ -72,6 +72,7 @@ export function newEventLine(
 ): EventLine {
   const config = EVENT_KINDS[kind];
   const hasCounterparty = config.counterparty !== 'none';
+  const assignment = assignments.find((item) => item.id === previousLine?.counterparty);
   const reasonId = config.lockedDefaultReason
     ? (lockedEventReasonId(kind, reasons, defaultReasonId) ?? '')
     : previousLine?.reasonId || listedDefaultReasonId(reasons, defaultReasonId);
@@ -84,13 +85,14 @@ export function newEventLine(
     netContent: card.orderable.netContent,
     useVVM: card.orderable.extraData?.useVVM === 'true',
     counterparty: hasCounterparty ? (previousLine?.counterparty ?? '') : '',
-    counterpartyComments:
-      hasCounterparty &&
-      assignments.find((item) => item.id === previousLine?.counterparty)?.isFreeTextAllowed
-        ? (previousLine?.counterpartyComments ?? '')
-        : '',
+    counterpartyComments: allowsEventCounterpartyComments(config, assignment)
+      ? (previousLine?.counterpartyComments ?? '')
+      : '',
     reasonId,
-    reasonFreeText: previousLine?.reasonId === reasonId ? previousLine.reasonFreeText : '',
+    reasonFreeText:
+      config.reasonComments && previousLine?.reasonId === reasonId
+        ? previousLine.reasonFreeText
+        : '',
     quantity: quantityValue('', card.orderable.netContent),
     occurredDate:
       previousLine && parseEditableDate(previousLine.occurredDate)
@@ -98,6 +100,19 @@ export function newEventLine(
         : today,
     vvmStatus: '',
   };
+}
+
+export function allowsEventCounterpartyComments(
+  config: EventKindConfig,
+  assignment: ValidAssignment | undefined,
+): boolean {
+  return (
+    assignment?.isFreeTextAllowed === true && !!config.counterpartyCommentName?.(assignment.name)
+  );
+}
+
+export function allowsEventReasonComments(config: EventKindConfig, reason: Reason | undefined) {
+  return config.reasonComments && reason?.isFreeTextAllowed === true;
 }
 
 export function changeEventReason(line: EventLine, reasonId: string): EventLine {
@@ -157,10 +172,11 @@ export function eventLinesSchema({
     if (config.counterparty !== 'none') {
       const counterparty = assignments.find((item) => item.id === line.counterparty);
       if (!counterparty) issue(['counterparty'], 'stock-events.required');
-      if (line.counterpartyComments.length > 255)
+      if (
+        allowsEventCounterpartyComments(config, counterparty) &&
+        line.counterpartyComments.length > 255
+      )
         issue(['counterpartyComments'], 'stock-events.comments-too-long');
-      if (line.counterpartyComments.trim() && !counterparty?.isFreeTextAllowed)
-        issue(['counterpartyComments'], 'stock-events.comments-not-allowed');
     }
 
     const quantity = quantitySchema.safeParse(line.quantity.doses);
@@ -205,10 +221,14 @@ export function eventLinesSchema({
       issue(['occurredDate'], 'stock-events.date-future');
     }
 
-    if (line.reasonFreeText.length > 255) {
+    if (allowsEventReasonComments(config, reason) && line.reasonFreeText.length > 255) {
       issue(['reasonFreeText'], 'stock-events.comments-too-long');
     }
-    if (line.reasonFreeText.trim() && !reason?.isFreeTextAllowed) {
+    if (
+      config.reasonComments &&
+      line.reasonFreeText.trim() &&
+      !allowsEventReasonComments(config, reason)
+    ) {
       issue(['reasonFreeText'], 'stock-events.comments-not-allowed');
     }
     if (line.vvmStatus && !line.useVVM) issue(['vvmStatus'], 'stock-events.vvm-not-allowed');
@@ -291,6 +311,7 @@ function counterpartyFields(
 export type EventPayloadOptions = {
   kind: ConfiguredEventKind;
   assignments?: readonly ValidAssignment[];
+  reasons?: readonly Reason[];
   programId: string;
   facilityId: string;
   signature?: string;
@@ -301,6 +322,7 @@ export type EventPayloadOptions = {
 export function eventPayload({
   kind,
   assignments = [],
+  reasons = [],
   programId,
   facilityId,
   signature,
@@ -308,20 +330,29 @@ export function eventPayload({
   lines,
 }: EventPayloadOptions): StockEvent {
   const config = EVENT_KINDS[kind];
-  let lineItems: StockEvent['lineItems'] = lines.map((line) => ({
-    orderableId: line.orderable.id,
-    ...lotFields(line.lot),
-    quantity: toWholeNumber(line.quantity.doses),
-    occurredDate: line.occurredDate,
-    ...(line.reasonId && { reasonId: line.reasonId }),
-    ...counterpartyFields(
-      config.counterparty,
-      assignments.find((item) => item.id === line.counterparty)?.node.id,
-      line.counterpartyComments.trim() ? line.counterpartyComments : undefined,
-    ),
-    ...(line.reasonFreeText.trim() && { reasonFreeText: line.reasonFreeText }),
-    extraData: line.vvmStatus ? { vvmStatus: line.vvmStatus } : {},
-  }));
+  let lineItems: StockEvent['lineItems'] = lines.map((line) => {
+    const assignment = assignments.find((item) => item.id === line.counterparty);
+    const reason = reasons.find((item) => item.id === line.reasonId);
+    return {
+      orderableId: line.orderable.id,
+      ...lotFields(line.lot),
+      quantity: toWholeNumber(line.quantity.doses),
+      occurredDate: line.occurredDate,
+      ...(line.reasonId && { reasonId: line.reasonId }),
+      ...counterpartyFields(
+        config.counterparty,
+        assignment?.node.id,
+        allowsEventCounterpartyComments(config, assignment) && line.counterpartyComments.trim()
+          ? line.counterpartyComments
+          : undefined,
+      ),
+      ...(allowsEventReasonComments(config, reason) &&
+        line.reasonFreeText.trim() && {
+          reasonFreeText: line.reasonFreeText,
+        }),
+      extraData: line.vvmStatus ? { vvmStatus: line.vvmStatus } : {},
+    };
+  });
   if (config.contents.type === 'kit') {
     if (!kitReasons) throw new Error('Kit unpack reasons are required');
     lineItems = expandKitLines(

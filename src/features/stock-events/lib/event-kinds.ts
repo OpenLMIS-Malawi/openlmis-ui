@@ -11,6 +11,7 @@ import {
   type HomeStockScope,
   readHomeStockCounterparties,
 } from '@/features/stock-events/lib/home-stock-bundle';
+import { isMalawiCounterpartyCommentName } from '@/features/stock-events/lib/malawi-stock';
 import { allEventCards, issuableCards, kitCards } from '@/features/stock-events/lib/products';
 import type { EventStockCard, StockEvent } from '@/features/stock-events/lib/types';
 import { onlineOrDevice } from '@/lib/local-data';
@@ -47,7 +48,7 @@ export const COUNTERPARTY = {
     resource: 'validSources',
     column: 'stock-events.received-from',
     comments: 'stock-events.source-comments',
-    editorComments: 'stock-receive.remarks',
+    editorComments: 'stock-events.source-comments',
     noLookupTitle: 'stock-events.no-sources-title',
     noLookupDescription: 'stock-events.no-sources-description',
     lookupErrorTitle: 'stock-events.sources-error-title',
@@ -135,6 +136,8 @@ export type EventKindConfig = {
   counterparty: 'none' | CounterpartySide;
   reasonRequired: boolean;
   lockedDefaultReason: boolean;
+  reasonComments: boolean;
+  counterpartyCommentName: ((name: string | null | undefined) => boolean) | null;
   reasons: ((assignments: readonly ValidReasonAssignment[]) => Reason[]) | null;
   stockOnHandCap: 'debit-reason' | 'always' | 'never';
   newLots: 'none' | 'manual-and-scan';
@@ -185,6 +188,8 @@ export const EVENT_KINDS = {
     counterparty: 'none',
     reasonRequired: true,
     lockedDefaultReason: false,
+    reasonComments: true,
+    counterpartyCommentName: null,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
       reasonsOf(assignments, 'ADJUSTMENT'),
     stockOnHandCap: 'debit-reason',
@@ -242,6 +247,8 @@ export const EVENT_KINDS = {
     counterparty: 'destination',
     reasonRequired: true,
     lockedDefaultReason: true,
+    reasonComments: false,
+    counterpartyCommentName: isMalawiCounterpartyCommentName,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
       reasonsOf(assignments, 'TRANSFER', 'DEBIT'),
     stockOnHandCap: 'always',
@@ -299,6 +306,8 @@ export const EVENT_KINDS = {
     counterparty: 'source',
     reasonRequired: true,
     lockedDefaultReason: true,
+    reasonComments: false,
+    counterpartyCommentName: isMalawiCounterpartyCommentName,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
       reasonsOf(assignments, 'TRANSFER', 'CREDIT'),
     stockOnHandCap: 'never',
@@ -364,6 +373,8 @@ export const EVENT_KINDS = {
     counterparty: 'none',
     reasonRequired: false,
     lockedDefaultReason: false,
+    reasonComments: false,
+    counterpartyCommentName: null,
     reasons: null,
     stockOnHandCap: 'always',
     copy: {

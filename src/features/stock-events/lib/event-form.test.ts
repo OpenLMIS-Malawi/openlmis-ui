@@ -248,6 +248,7 @@ describe('eventPayload', () => {
     expect(
       eventPayload({
         kind: 'adjustment',
+        reasons,
         programId: 'program',
         facilityId: 'facility',
         signature: '',
@@ -299,7 +300,7 @@ const assignments = [
     id: 'assignment',
     programId: 'p1',
     facilityTypeId: 'ft1',
-    name: 'Organization',
+    name: 'Private',
     geoLevelAffinityId: null,
     node: { id: 'node', referenceId: 'org1', refDataFacility: false },
     isFreeTextAllowed: true,
@@ -347,19 +348,51 @@ describe('issue form', () => {
     });
     expect(changeEventCounterparty(saved, 'assignment')).toBe(saved);
     expect(
+      changeEventCounterparty(changeEventCounterparty(saved, 'facility'), 'assignment')
+        .counterpartyComments,
+    ).toBe('');
+    expect(
       eventLinesSchema(options).safeParse({
         lines: [issueLine({ counterpartyComments: 'a'.repeat(255) })],
       }).success,
     ).toBe(true);
-    for (const patch of [
-      { counterpartyComments: 'a'.repeat(256) },
-      { counterparty: 'facility', counterpartyComments: 'Deliver' },
-    ]) {
-      expect(eventLinesSchema(options).safeParse({ lines: [issueLine(patch)] }).success).toBe(
-        false,
-      );
-    }
+    expect(
+      eventLinesSchema(options).safeParse({
+        lines: [issueLine({ counterpartyComments: 'a'.repeat(256) })],
+      }).success,
+    ).toBe(false);
   });
+  it.each([
+    ['Private', true, true],
+    ['Other', true, true],
+    ['private', true, false],
+    ['Other Outlet', true, false],
+    ['Organization', true, false],
+    ['Private', false, false],
+  ])('applies the facility comment policy to %s with free text %s', (name, allowed, eligible) => {
+    const scoped = {
+      ...options,
+      assignments: [
+        ...assignments,
+        { ...assignments[0], id: 'picked', name, isFreeTextAllowed: allowed },
+      ],
+    };
+    const draft = issueLine({
+      counterparty: 'picked',
+      counterpartyComments: 'Old destination details',
+      reasonFreeText: 'x'.repeat(256),
+    });
+    expect(eventLinesSchema(scoped).safeParse({ lines: [draft] }).success).toBe(true);
+    const [posted] = eventPayload({
+      ...scoped,
+      programId: 'program',
+      facilityId: 'facility',
+      lines: [draft],
+    }).lineItems;
+    expect(posted.destinationFreeText).toBe(eligible ? draft.counterpartyComments : undefined);
+    expect(posted.reasonFreeText).toBeUndefined();
+  });
+
   it('sends the destination node id and locked reason and omits empty comments', () => {
     const payload = eventPayload({
       ...options,
@@ -455,12 +488,7 @@ describe('receive form', () => {
     expect(parse([receiveLine({ counterpartyComments: 'a'.repeat(256) })]).success).toBe(false);
     expect(
       parse([receiveLine({ counterparty: 'facility', counterpartyComments: 'NGO' })]).error?.issues,
-    ).toEqual([
-      expect.objectContaining({
-        path: ['lines', 0, 'counterpartyComments'],
-        message: 'stock-events.comments-not-allowed',
-      }),
-    ]);
+    ).toBeUndefined();
   });
   it('locks the configured reason when listed, otherwise preserving the response order', () => {
     const eligible = [reason('first', 'CREDIT'), ...receiveReasons];
@@ -502,7 +530,7 @@ describe('receive form', () => {
         counterparty: 'assignment',
         counterpartyComments: 'From NGO',
         reasonId: 'transfer-in',
-        reasonFreeText: 'Donation',
+        reasonFreeText: '',
         occurredDate: '2026-10-01',
       },
     );

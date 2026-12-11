@@ -43,6 +43,8 @@ import type { EventSearch } from '@/features/stock-events/components/event-edito
 import { ProductName } from '@/features/stock-events/components/product-name';
 import { type EventForm, useEventForm } from '@/features/stock-events/hooks/use-event-form';
 import {
+  allowsEventCounterpartyComments,
+  allowsEventReasonComments,
   changeEventCounterparty,
   changeEventReason,
   type EventLine,
@@ -288,7 +290,8 @@ const LineCell = memo(function LineCell({
     t(line.productHasLots ? 'stock-events.no-batch-defined' : 'stock-events.no-batch-for-product');
   const row = t('stock-events.row-identity', { product: name, lot: lotLabel, position: index + 1 });
   const label = (key: ParseKeys) => t('stock-events.field-of', { field: t(key), row });
-  const side = EVENT_KINDS[kind].counterparty;
+  const config = EVENT_KINDS[kind];
+  const side = config.counterparty;
   const counterparty = COUNTERPARTY[side === 'none' ? 'destination' : side];
   const reason = reasons.find((item) => item.id === line.reasonId);
   const measured = !cards && EVENT_KINDS[kind].columnFit === 'measured';
@@ -386,7 +389,10 @@ const LineCell = memo(function LineCell({
         </div>
       );
     case 'destinationComments':
-      return assignments.find((item) => item.id === line.counterparty)?.isFreeTextAllowed ? (
+      return allowsEventCounterpartyComments(
+        config,
+        assignments.find((item) => item.id === line.counterparty),
+      ) ? (
         <div
           className={cn(
             'w-full contain-inline-size whitespace-normal break-words',
@@ -449,7 +455,7 @@ const LineCell = memo(function LineCell({
         </div>
       );
     case 'comments':
-      return reason?.isFreeTextAllowed ? (
+      return allowsEventReasonComments(config, reason) ? (
         <div
           className={cn(
             'w-full contain-inline-size whitespace-normal break-words',
@@ -656,7 +662,8 @@ export function EventLineTable({
           ([id]) =>
             (config.counterparty !== 'none' ||
               (id !== 'destination' && id !== 'destinationComments')) &&
-            (config.reasons !== null || (id !== 'reason' && id !== 'comments')),
+            (id !== 'reason' || config.reasons !== null) &&
+            (id !== 'comments' || config.reasonComments),
         ).map(([id, columnKey]) => {
           const key = columnLabel(id, columnKey, config);
           return helper.display({
@@ -936,9 +943,15 @@ function EventLineCard(props: Omit<CellProps, 'id'> & { columns: CellId[] }) {
   const details = columns.filter((id) => {
     if (['product', 'productCode', 'actions'].includes(id)) return false;
     if (id === 'destinationComments')
-      return assignments?.some((item) => item.id === line.counterparty && item.isFreeTextAllowed);
+      return allowsEventCounterpartyComments(
+        config,
+        assignments?.find((item) => item.id === line.counterparty),
+      );
     if (id === 'comments')
-      return reasons.some((item) => item.id === line.reasonId && item.isFreeTextAllowed);
+      return allowsEventReasonComments(
+        config,
+        reasons.find((item) => item.id === line.reasonId),
+      );
     return id !== 'vvm' || line.useVVM;
   });
   return (

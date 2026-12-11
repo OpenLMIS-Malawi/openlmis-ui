@@ -239,7 +239,7 @@ it('copies issue destination and falls back to today and a listed reason on scan
           id: 'assignment',
           programId: 'p1',
           facilityTypeId: 'ft1',
-          name: 'Organization',
+          name: 'Private',
           geoLevelAffinityId: null,
           node: { id: 'node', referenceId: 'org1', refDataFacility: false },
           isFreeTextAllowed: true,

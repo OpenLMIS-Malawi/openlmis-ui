@@ -462,7 +462,9 @@ export function EventEditor({
   );
   const fitLineKeys = lines.map((line) => line.key).join(',');
   const hasCounterpartyComments = lines.some((line) =>
-    assignments.some((item) => item.id === line.counterparty && item.isFreeTextAllowed),
+    assignments.some(
+      (item) => item.id === line.counterparty && config.counterpartyCommentName?.(item.name),
+    ),
   );
   const fitContent = useMemo(
     () => ({
@@ -635,6 +637,7 @@ export function EventEditor({
     const payload = eventPayload({
       kind,
       assignments,
+      reasons,
       facilityId,
       programId,
       signature,
@@ -842,6 +845,8 @@ export function EventEditor({
     lotCode: hasLots && columns.visibility.lotCode !== false,
     expiry: hasLots && columns.visibility.expiry !== false,
     vvm: hasVVM,
+    destinationComments: hasCounterpartyComments,
+    comments: config.reasonComments,
   };
   const tablePending = (
     <EventLineTableSkeleton
