@@ -57,7 +57,10 @@ import { RequisitionDraftStatus } from '@/features/requisitions/components/requi
 import { RequisitionEditCards } from '@/features/requisitions/components/requisition-edit-cards';
 import { RequisitionGridHeader } from '@/features/requisitions/components/requisition-grid-header';
 import { RequisitionGridToolbar } from '@/features/requisitions/components/requisition-grid-toolbar';
-import { RequisitionInput } from '@/features/requisitions/components/requisition-input';
+import {
+  RequisitionInput,
+  requisitionErrorMessage,
+} from '@/features/requisitions/components/requisition-input';
 import { SetAllApprovedZeroButton } from '@/features/requisitions/components/set-all-approved-zero-button';
 import { SkipControls } from '@/features/requisitions/components/skip-controls';
 import { SupplyingStockNote } from '@/features/requisitions/components/supplying-stock-note';
@@ -80,6 +83,7 @@ import {
   hidesSkipped,
 } from '@/features/requisitions/lib/template';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
+import { balanceDifference } from '@/features/requisitions/lib/validation';
 import { useCardView } from '@/hooks/use-card-view';
 import { usePageStart } from '@/hooks/use-page-start';
 import { EMPTY_VALUE, tableValue } from '@/lib/empty-value';
@@ -1120,6 +1124,11 @@ function RequisitionEditCell({
   const id = model.line.id;
   const rowLabel = `${model.product?.fullProductName ?? ''} (${model.product?.productCode ?? id})`;
   const label = `${column.label}: ${rowLabel}`;
+  const difference =
+    error === 'requisitions.edit.validation.balance' &&
+    (column.name === 'stockOnHand' || column.name === 'totalConsumedQuantity')
+      ? balanceDifference(model.line)
+      : undefined;
   const field = column.name as keyof LineDraft;
   const draft = editor.draft.lines[id];
   const value = String(
@@ -1156,6 +1165,7 @@ function RequisitionEditCell({
           cards={cards}
           disabled={editing.pending || !!model.line.skipped}
           error={error}
+          difference={difference}
           maxLength={
             column.name === 'requestedQuantityExplanation'
               ? 255
@@ -1185,7 +1195,9 @@ function RequisitionEditCell({
       </AdjustmentsCell>
     );
   return (
-    <CalculatedError error={error}>{children ?? (cards ? EMPTY_VALUE : null)}</CalculatedError>
+    <CalculatedError error={error} difference={difference}>
+      {children ?? (cards ? EMPTY_VALUE : null)}
+    </CalculatedError>
   );
 }
 function AdjustmentsCell({
@@ -1229,17 +1241,26 @@ function AdjustmentsCell({
     </Tooltip>
   );
 }
-function CalculatedError({ error, children }: { error?: ParseKeys; children?: ReactNode }) {
+function CalculatedError({
+  error,
+  difference,
+  children,
+}: {
+  error?: ParseKeys;
+  difference?: number;
+  children?: ReactNode;
+}) {
   const { t } = useTranslation();
   if (!error) return children;
+  const message = requisitionErrorMessage(t, error, difference);
   return (
     <span className="inline-flex items-center gap-1 text-destructive">
       {children}
       <Tooltip>
-        <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={t(error)} />}>
+        <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={message} />}>
           <CircleAlertIcon className="size-4" aria-hidden />
         </TooltipTrigger>
-        <TooltipContent>{t(error)}</TooltipContent>
+        <TooltipContent>{message}</TooltipContent>
       </Tooltip>
     </span>
   );

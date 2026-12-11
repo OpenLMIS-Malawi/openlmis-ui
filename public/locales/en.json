@@ -3327,6 +3327,7 @@
   "requisitions.edit.validation-title": "LMIS Form Has Errors",
   "requisitions.edit.validation.all-skipped": "Cannot submit LMIS Form with all line items skipped.",
   "requisitions.edit.validation.balance": "Close bal must equal Open bal + Qty rec - Qty used +/- Loss/Adj",
+  "requisitions.edit.validation.calculation-difference": "The difference between the calculated and entered value is {difference, number}.",
   "requisitions.edit.validation.explanation-length": "Explanation cannot exceed 255 characters.",
   "requisitions.edit.validation.negative": "This field is calculated to be negative, please validate entries.",
   "requisitions.edit.validation.remarks-length": "Remarks cannot exceed 250 characters.",
