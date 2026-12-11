@@ -242,6 +242,11 @@ const reason = {
   isFreeTextAllowed: true,
   tags: [],
 };
+const issueReason = {
+  id: 'transfer',
+  reason: { ...reason, name: 'Transfer Out', reasonCategory: 'TRANSFER' },
+  hidden: false,
+};
 const testBundleScope = {
   facilityId: 'facility',
   programId: 'program',
@@ -1401,13 +1406,7 @@ describe('Issue editor', () => {
           cards: [other],
           device: undefined,
         });
-        client.setQueryData(editorReasonsOptions('issue').queryKey, [
-          {
-            id: 'transfer',
-            reason: { ...reason, name: 'Transfer Out', reasonCategory: 'TRANSFER' },
-            hidden: false,
-          },
-        ]);
+        client.setQueryData(editorReasonsOptions('issue').queryKey, [issueReason]);
         configure?.(client);
       },
       { kind: 'issue', onCaughtError },
@@ -1470,7 +1469,7 @@ describe('Issue editor', () => {
       await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
   });
 
-  it('leaves Issue To blank, focuses its error, clears comments on change and clears an optional reason', async () => {
+  it('leaves Issue To blank, focuses its error and clears comments on change', async () => {
     const { user } = issueSetup();
     await add(user, 'OTHER');
     const destination = screen.getByRole('combobox', { name: /^Issue To, Aspirin OTHER/ });
@@ -1503,15 +1502,7 @@ describe('Issue editor', () => {
     expect(
       screen.getByRole('textbox', { name: /^Destination Comments, Aspirin OTHER/ }),
     ).toHaveValue('');
-    const select = screen.getByRole('combobox', { name: /^Reason, Aspirin OTHER/ });
-    expect(select).not.toHaveAttribute('aria-required', 'true');
-    await user.click(select);
-    await user.click(await screen.findByRole('option', { name: 'Transfer Out' }));
-    await user.click(select);
-    await user.click(await screen.findByRole('option', { name: 'Select An Option' }));
-    expect(
-      screen.queryByRole('textbox', { name: /^Reason Comments, Aspirin OTHER/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /^Reason, Aspirin OTHER/ })).toBeDisabled();
     expect(destination).toHaveTextContent('CHW');
   });
 
@@ -1640,14 +1631,18 @@ describe('readiness after a failed background refetch', () => {
   it.each(['reasons', 'destinations'] as const)(
     'keeps Add, scan and Submit usable after a failed %s refetch',
     async (lookup) => {
+      const kind = lookup === 'destinations' ? 'issue' : 'adjustment';
       const { user, queryClient } = setup(
         true,
-        (client) =>
-          client.setQueryData(
-            editorStockOptions(lookup === 'destinations' ? 'issue' : 'adjustment').queryKey,
-            { cards: [other], device: undefined },
-          ),
-        { kind: lookup === 'destinations' ? 'issue' : 'adjustment' },
+        (client) => {
+          client.setQueryData(editorStockOptions(kind).queryKey, {
+            cards: [other],
+            device: undefined,
+          });
+          if (kind === 'issue')
+            client.setQueryData(editorReasonsOptions(kind).queryKey, [issueReason]);
+        },
+        { kind },
       );
       await add(user, 'OTHER');
       await user.type(screen.getByRole('textbox', { name: /^Quantity, Aspirin OTHER/ }), '17');
@@ -3121,7 +3116,7 @@ it('queues an offline Issue using the destination node from the downloaded bundl
           occurredDate: null,
         },
       ],
-      reasons: [],
+      reasons: [issueReason],
       tradeItems: [],
       identities: [],
       destinations: [
@@ -3138,6 +3133,7 @@ it('queues an offline Issue using the destination node from the downloaded bundl
     true,
     (client) => {
       client.removeQueries({ queryKey: editorStockOptions('issue').queryKey });
+      client.removeQueries({ queryKey: editorReasonsOptions('issue').queryKey });
       client.removeQueries({
         queryKey: validDestinationsOptions({ facilityId: 'facility', programId: 'program' })
           .queryKey,
