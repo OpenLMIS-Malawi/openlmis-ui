@@ -32,7 +32,7 @@ export function DashboardSkeleton() {
   return (
     <div aria-busy className="flex flex-col gap-4 lg:gap-6">
       <StatStrip>
-        {(['approve', 'convert', 'orders', 'equipment'] as const).map((stat) => (
+        {(['approve', 'convert', 'orders'] as const).map((stat) => (
           <StatSkeleton key={stat} label={t(`home.stats.${stat}`)} />
         ))}
       </StatStrip>
@@ -41,7 +41,6 @@ export function DashboardSkeleton() {
         wide={<CardSkeleton pending={PENDING.periods} title={t('home.periods.title')} />}
       />
       <DashboardRow
-        narrow={<CardSkeleton pending={PENDING.equipment} title={t('home.equipment.title')} />}
         wide={<CardSkeleton pending={PENDING.approvals} title={t('home.approvals.title')} />}
       />
     </div>

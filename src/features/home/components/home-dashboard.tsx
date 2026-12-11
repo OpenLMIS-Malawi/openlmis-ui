@@ -11,13 +11,11 @@ import {
 import {
   approvalsOptions,
   convertCountOptions,
-  equipmentStatusCountsOptions,
   openOrdersCountOptions,
 } from '@/features/home/api/queries';
 import { ApprovalsTable } from '@/features/home/components/approvals-table';
 import { DashboardRow } from '@/features/home/components/dashboard-parts';
 import { CardSkeleton, PENDING } from '@/features/home/components/dashboard-skeleton';
-import { EquipmentStatusCard } from '@/features/home/components/equipment-status';
 import { Stat, StatStrip } from '@/features/home/components/stat-strip';
 import type { DashboardAccess } from '@/features/home/lib/types';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
@@ -55,14 +53,6 @@ export function HomeDashboard({ access }: { access: DashboardAccess }) {
     ),
     access.orders && (
       <Stat key="orders" label={t('home.stats.orders')} query={openOrdersCountOptions()} />
-    ),
-    access.equipment && (
-      <Stat
-        key="equipment"
-        label={t('home.stats.equipment')}
-        query={equipmentStatusCountsOptions()}
-        select={(counts) => counts.AWAITING_REPAIR + counts.UNSERVICEABLE}
-      />
     ),
   ].filter(Boolean);
 
@@ -103,12 +93,7 @@ export function HomeDashboard({ access }: { access: DashboardAccess }) {
         />
       )}
 
-      {(access.approve || access.equipment) && (
-        <DashboardRow
-          narrow={access.equipment && <EquipmentStatusCard />}
-          wide={access.approve && <ApprovalsTable />}
-        />
-      )}
+      {access.approve && <DashboardRow wide={<ApprovalsTable />} />}
     </div>
   );
 }

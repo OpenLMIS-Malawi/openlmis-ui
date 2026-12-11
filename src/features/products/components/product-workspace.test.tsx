@@ -59,19 +59,14 @@ describe('ProductWorkspace', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers General, Programs, Facility Types and Kit Unpack List, in that order', async () => {
-    renderWorkspace(product);
+  it('offers General, Programs and Facility Types, even for a kit', async () => {
+    renderWorkspace({ ...product, children: [{ orderable: { id: 'component' }, quantity: 1 }] });
 
     await screen.findByRole('tablist', { name: 'products.edit.tabs-label' });
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'products.edit.tabs.general',
       'products.edit.tabs.programs',
       'products.edit.tabs.facility-types',
-      'products.edit.tabs.kit-unpack-list',
     ]);
-    expect(screen.getByRole('tab', { name: 'products.edit.tabs.kit-unpack-list' })).toHaveAttribute(
-      'href',
-      '/administration/products/o1/kit-unpack-list',
-    );
   });
 });

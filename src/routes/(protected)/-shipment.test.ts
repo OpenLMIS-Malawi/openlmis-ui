@@ -79,32 +79,25 @@ it.each(['ORDERED', 'FULFILLING', 'CANCELLED', 'SHIPPED'])(
   },
 );
 
-it.each([
-  ['facility-a', true],
-  ['another-facility', false],
-] as const)('uses CCE supervision grants at %s: %s', async (facility, expected) => {
+it('does not prefetch facility CCE status even with a matching supervision grant', async () => {
   const client = new QueryClient();
   vi.mocked(requireRouteRights).mockResolvedValue(
-    parsePermissions(['SHIPMENTS_EDIT|supplier', `CCE_INVENTORY_VIEW|${facility}|another-program`]),
+    parsePermissions(['SHIPMENTS_EDIT|supplier', 'CCE_INVENTORY_VIEW|facility-a|another-program']),
   );
   vi.spyOn(client, 'fetchQuery').mockResolvedValue(creatingOrder());
   const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
   const loader = Route.options.loader;
   if (typeof loader !== 'function') throw new Error('Expected shipment loader');
-  const loaded = await loader({
+  await loader({
     route: Route,
     context: { queryClient: client },
     params: { orderId: 'a' },
     cause: 'enter',
     location: { state: {} },
   } as Parameters<typeof loader>[0]);
-  expect(loaded.canViewCce).toBe(expected);
-  const cceKey = facilityCceOptions('facility-a').queryKey;
-  expect(
-    prefetch.mock.calls.some(
-      ([options]) => JSON.stringify(options.queryKey) === JSON.stringify(cceKey),
-    ),
-  ).toBe(expected);
+  expect(prefetch).not.toHaveBeenCalledWith(
+    expect.objectContaining({ queryKey: facilityCceOptions('facility-a').queryKey }),
+  );
 });
 
 it.each([

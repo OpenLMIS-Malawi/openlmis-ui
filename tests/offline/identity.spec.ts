@@ -53,14 +53,14 @@ test('offline navigation explains unavailable pages and blocks direct routes wit
     )
       protectedRequests.push(request.url());
   });
-  const unpack = page.getByRole('button', { name: 'Unpack', exact: true });
-  await expect(unpack).toHaveAttribute('data-unavailable');
-  await expect(unpack).toBeEnabled();
-  await unpack.click();
+  const history = page.getByRole('button', { name: 'Transaction History', exact: true });
+  await expect(history).toHaveAttribute('data-unavailable');
+  await expect(history).toBeEnabled();
+  await history.click();
   const unavailable = page.getByRole('alertdialog');
   await expect(unavailable).toContainText("This page can't be loaded while offline.");
   await unavailable.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(unpack).toBeFocused();
+  await expect(history).toBeFocused();
   await expect(page).toHaveURL(/adjustments$/);
   const stock = page.getByRole('link', { name: 'Stock On Hand', exact: true });
   await expect(stock).not.toHaveAttribute('data-unavailable');

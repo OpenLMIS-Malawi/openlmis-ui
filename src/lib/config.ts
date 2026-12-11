@@ -5,7 +5,6 @@ import {
   ClipboardListIcon,
   HouseIcon,
   ListChecksIcon,
-  RefrigeratorIcon,
   Settings2Icon,
   TruckIcon,
   WarehouseIcon,
@@ -66,11 +65,6 @@ export const NAV_GROUPS: NavGroup[] = [
         ],
       },
       {
-        titleKey: 'nav.cce',
-        icon: RefrigeratorIcon,
-        items: [{ titleKey: 'nav.cce.inventory', to: '/cce/inventory' }],
-      },
-      {
         titleKey: 'nav.orders',
         icon: TruckIcon,
         items: [
@@ -103,7 +97,6 @@ export const NAV_GROUPS: NavGroup[] = [
         titleKey: 'nav.stock-management',
         icon: WarehouseIcon,
         items: [
-          { titleKey: 'nav.stock-management.unpack', to: '/stock-management/unpack' },
           { titleKey: 'nav.stock-management.issue', to: '/stock-management/issue' },
           { titleKey: 'nav.stock-management.receive', to: '/stock-management/receive' },
           {
@@ -133,7 +126,6 @@ export const NAV_GROUPS: NavGroup[] = [
             titleKey: 'nav.administration.report-categories',
             to: '/administration/report-categories',
           },
-          { titleKey: 'nav.administration.equipment', to: '/administration/equipment-catalog' },
           { titleKey: 'nav.administration.facilities', to: '/administration/facilities' },
           { titleKey: 'nav.administration.facility-types', to: '/administration/facility-types' },
           {
@@ -145,10 +137,6 @@ export const NAV_GROUPS: NavGroup[] = [
             to: '/administration/ideal-stock-amounts',
           },
           { titleKey: 'nav.administration.lots', to: '/administration/lots' },
-          {
-            titleKey: 'nav.administration.one-network-integration',
-            to: '/administration/one-network-integration',
-          },
           { titleKey: 'nav.administration.products', to: '/administration/products' },
           {
             titleKey: 'nav.administration.processing-schedules',

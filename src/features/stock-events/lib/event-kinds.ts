@@ -93,12 +93,12 @@ export type EventKindConfig = {
     | '/stock-management/adjustments'
     | '/stock-management/issue'
     | '/stock-management/receive'
-    | '/stock-management/unpack';
+    | null;
   editorRoute:
     | '/stock-management/adjustments/$programId'
     | '/stock-management/issue/$programId'
     | '/stock-management/receive/$programId'
-    | '/stock-management/unpack/$programId';
+    | null;
   historyType: 'adjustment' | 'issue' | 'receive';
   eventOrigin: NonNullable<StockEvent['eventOrigin']> | null;
   contents:
@@ -318,8 +318,8 @@ export const EVENT_KINDS = {
   },
   unpack: {
     right: RIGHTS.stockAdjust,
-    listRoute: '/stock-management/unpack',
-    editorRoute: '/stock-management/unpack/$programId',
+    listRoute: null,
+    editorRoute: null,
     historyType: 'adjustment',
     download: [],
     drafts: null,
@@ -381,8 +381,13 @@ export const EVENT_KINDS = {
 
 export type ConfiguredEventKind = keyof typeof EVENT_KINDS;
 
+export type EditableEventKind = Exclude<ConfiguredEventKind, 'unpack'>;
+
 export const OFFLINE_EVENT_TYPES = (Object.keys(EVENT_KINDS) as ConfiguredEventKind[]).filter(
-  (kind) => EVENT_KINDS[kind].download.length > 0 && EVENT_KINDS[kind].drafts === 'device',
+  (kind): kind is EditableEventKind =>
+    EVENT_KINDS[kind].listRoute !== null &&
+    EVENT_KINDS[kind].download.length > 0 &&
+    EVENT_KINDS[kind].drafts === 'device',
 );
 export const OFFLINE_EVENT_KINDS = OFFLINE_EVENT_TYPES.map((kind) => EVENT_KINDS[kind]);
 export const OFFLINE_EVENT_RIGHTS = [...new Set(OFFLINE_EVENT_KINDS.map((kind) => kind.right))];

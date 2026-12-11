@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, type ErrorComponentProps } from '@tanstack/react-router';
+import { createFileRoute, type ErrorComponentProps, notFound } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListError } from '@/components/app-shell/list-error';
@@ -23,12 +23,14 @@ import {
   minimalFacilitiesOptions,
   userProgramsOptions,
 } from '@/features/reference-data/api/queries';
+import { getFlag } from '@/lib/feature-flags';
 import { RIGHTS } from '@/lib/rights';
 import { getSessionUserId } from '@/lib/session-scope';
 
 export const Route = createFileRoute('/(protected)/_protected/requisitions/create-orders')({
   staticData: { rights: [RIGHTS.orderCreate] },
   loader: async ({ route, context: { queryClient } }) => {
+    if (!getFlag('SHOW_REQUISITION_LESS_ORDER')) throw notFound();
     await requireRouteRights(queryClient, route);
     const userId = getSessionUserId() ?? '';
     queryClient.prefetchQuery(userProgramsOptions(userId));

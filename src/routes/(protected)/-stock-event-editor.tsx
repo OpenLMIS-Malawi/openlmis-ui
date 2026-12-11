@@ -26,7 +26,6 @@ import { useLoginData } from '@/features/auth/store/login-data';
 import {
   deploymentTimeZoneOptions,
   homeFacilityOptions,
-  reasonsOptions,
   userProgramsOptions,
   userRecordOptions,
 } from '@/features/reference-data/api/queries';
@@ -54,6 +53,7 @@ import { ProductLotPickerSkeleton } from '@/features/stock-events/components/pro
 import {
   type ConfiguredEventKind,
   counterpartyOptions,
+  type EditableEventKind,
   EVENT_KINDS,
   type EventPrintCopy,
   homeStockDataset,
@@ -78,7 +78,7 @@ export async function loadStockEventEditor(
   queryClient: QueryClient,
   route: RouteWithRights,
   programId: string,
-  kind: ConfiguredEventKind,
+  kind: EditableEventKind,
 ) {
   const right = EVENT_KINDS[kind].right;
   const userId = useLoginData.getState().referenceDataUserId;
@@ -120,7 +120,6 @@ export async function loadStockEventEditor(
       queryClient.prefetchQuery(receiveApprovedProductsOptions(queryClient, filter, '', 0, device));
       queryClient.prefetchQuery(receiveFulfilsOptions(queryClient, filter, device));
     }
-    if (EVENT_KINDS[kind].contents.type === 'kit') queryClient.prefetchQuery(reasonsOptions());
     if (EVENT_KINDS[kind].reasons !== null)
       queryClient.prefetchQuery(
         eventValidReasonsOptions(

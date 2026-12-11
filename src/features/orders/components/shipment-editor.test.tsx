@@ -113,7 +113,6 @@ function fixture(status: string, edit = false, onReturn = vi.fn()) {
     <StrictMode>
       <ShipmentScreen
         orderId={order.id}
-        cceStatus="Unknown"
         access={{ canEdit: edit, canCancel: false, canPrint: false }}
         onReturn={onReturn}
       />
@@ -121,6 +120,19 @@ function fixture(status: string, edit = false, onReturn = vi.fn()) {
   );
   return { client, page, record, summaries, order };
 }
+it('keeps the shipment summary heading and requesting facility', async () => {
+  const { client, page, order } = fixture('FULFILLING', true);
+  renderPage(page, { queryClient: client });
+
+  const summary = await screen.findByRole('region', { name: 'orders.shipment.crumb' });
+  expect(within(summary).getByText('orders.view.columns.order-code')).toBeInTheDocument();
+  expect(within(summary).getByText('orders.shipment.facility')).toBeInTheDocument();
+  expect(
+    within(summary).getByText(order.requestingFacility.name ?? order.requestingFacility.id),
+  ).toBeInTheDocument();
+  expect(within(summary).queryByText('orders.shipment.cce-status')).not.toBeInTheDocument();
+});
+
 it.each(['stock', 'draft'] as const)(
   'explains a refused %s read, stays blocked after Close, and recovers through Try Again',
   async (read) => {

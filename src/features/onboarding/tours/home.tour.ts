@@ -3,7 +3,6 @@ import { sectionAnchor, TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 const SECTIONS = [
   'buq',
-  'cce',
   'orders',
   'reports',
   'requisitions',

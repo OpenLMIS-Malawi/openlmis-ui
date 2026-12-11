@@ -2,7 +2,6 @@ import type { Tour } from '@/features/onboarding/lib/types';
 import { accountTours } from '@/features/onboarding/tours/account.tour';
 import { adminEditorTours } from '@/features/onboarding/tours/admin-editor.tour';
 import { adminListTour } from '@/features/onboarding/tours/admin-list.tour';
-import { cceInventoryTour } from '@/features/onboarding/tours/cce-inventory.tour';
 import { homeTour } from '@/features/onboarding/tours/home.tour';
 import { offlineEventsTour } from '@/features/onboarding/tours/offline-events.tour';
 import { ordersTours } from '@/features/onboarding/tours/orders.tour';
@@ -36,7 +35,6 @@ const TOURS: readonly Tour[] = [
   adminListTour,
   ...adminEditorTours,
   reverseTour,
-  cceInventoryTour,
   ...reportsTours,
   ...accountTours,
 ];
