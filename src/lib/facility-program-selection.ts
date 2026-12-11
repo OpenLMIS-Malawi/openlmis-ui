@@ -17,7 +17,7 @@ export type NamedRecord = { id: string; code: string; name: string | null };
 export type FacilityProgramSources = {
   homeFacilityId: string | null | undefined;
   programs: readonly NamedRecord[];
-  facilities: readonly NamedRecord[];
+  facilities: readonly (NamedRecord & { active: boolean })[];
   grants: readonly { facilityId: string; programId: string }[];
 };
 
@@ -61,7 +61,9 @@ export function facilityProgramOptions({
       if (cached) return cached;
       const granted = facilitiesByProgram.get(programId);
       const offered = granted
-        ? facilities.filter((facility) => granted.has(facility.id)).sort(byLabel)
+        ? facilities
+            .filter((facility) => facility.active === true && granted.has(facility.id))
+            .sort(byLabel)
         : [];
       facilitiesForProgram.set(programId, offered);
       return offered;

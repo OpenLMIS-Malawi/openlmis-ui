@@ -11,12 +11,18 @@ import {
 
 const named = (id: string, name: string | null = id.toUpperCase()) => ({ id, code: id, name });
 
+const activeFacility = (id: string, name: string) => ({ ...named(id, name), active: true });
+
 const HOME = 'home';
 
 const sources = {
   homeFacilityId: HOME,
   programs: [named('pb', 'Beta'), named('pa', 'Alpha'), named('pc', 'Gamma'), named('pz', 'Zeta')],
-  facilities: [named(HOME, 'Home Clinic'), named('fz', 'Zomba'), named('fa', 'Ayotte')],
+  facilities: [
+    activeFacility(HOME, 'Home Clinic'),
+    activeFacility('fz', 'Zomba'),
+    activeFacility('fa', 'Ayotte'),
+  ],
   grants: [
     { facilityId: HOME, programId: 'pa' },
     { facilityId: HOME, programId: 'pb' },
@@ -33,7 +39,7 @@ describe('facilityProgramOptions', () => {
   const options = facilityProgramOptions(sources);
 
   it('finds the home facility among the facilities', () => {
-    expect(options.home).toEqual(named(HOME, 'Home Clinic'));
+    expect(options.home).toEqual(activeFacility(HOME, 'Home Clinic'));
   });
 
   it('offers my facility the programs granted there, by name', () => {
@@ -48,6 +54,25 @@ describe('facilityProgramOptions', () => {
     expect(options.facilitiesFor('pb').map((facility) => facility.id)).toEqual(['fa', HOME, 'fz']);
     expect(options.facilitiesFor('pc').map((facility) => facility.id)).toEqual(['fa']);
     expect(options.facilitiesFor('pa').map((facility) => facility.id)).toEqual([HOME]);
+  });
+
+  it('keeps inactive facilities out of Supervised while preserving My Programs', () => {
+    const options = facilityProgramOptions({
+      ...sources,
+      facilities: sources.facilities.map((facility) => ({
+        ...facility,
+        active: facility.id === 'fa',
+      })),
+      grants: [...sources.grants, { facilityId: 'fz', programId: 'pz' }],
+    });
+    const stale = { mode: 'supervised', programId: 'pb', facilityId: 'fz' } as const;
+    expect(options.facilitiesFor('pb').map(({ id }) => id)).toEqual(['fa']);
+    expect(options.supervisedPrograms.map(({ id }) => id)).toContain('pz');
+    expect(options.facilitiesFor('pz')).toEqual([]);
+    expect(validSelection(stale, options)).toBeNull();
+    expect(initialSelection(stale, options)).toEqual({ mode: 'supervised', programId: 'pb' });
+    const mine = { mode: 'my', programId: 'pb', facilityId: HOME } as const;
+    expect(validSelection(mine, options)).toEqual(mine);
   });
 
   it('has no home, and counts every grant as supervised, without a home facility', () => {

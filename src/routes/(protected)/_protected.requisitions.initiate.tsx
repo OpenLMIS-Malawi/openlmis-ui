@@ -120,12 +120,7 @@ export const Route = createFileRoute('/(protected)/_protected/requisitions/initi
     prefetchFacilityProgramOptions(queryClient, userId);
     const { emergency } = search;
     if (!isCompleteSelection(search) || !canSearch(permissions, search)) return;
-    const options = cachedFacilityProgramOptions(
-      queryClient,
-      userId,
-      pickerGrants(permissions),
-      true,
-    );
+    const options = cachedFacilityProgramOptions(queryClient, userId, pickerGrants(permissions));
     const selection = options && validSelection(search, options);
     if (!selection || (emergency && !cachedEmergencyEligibility(queryClient, userId))) return;
     queryClient.prefetchQuery(periodsForInitiateOptions(toQuery(selection, emergency)));
@@ -207,7 +202,7 @@ function InitiateBody({ userId }: { userId: string }) {
   const queryClient = useQueryClient();
   const { data: permissions } = useSuspenseQuery(permissionsOptions(userId));
   const grants = useMemo(() => pickerGrants(permissions), [permissions]);
-  const options = useFacilityProgramOptions(userId, grants, true);
+  const options = useFacilityProgramOptions(userId, grants);
   const { data: user } = useSuspenseQuery(userRecordOptions(userId));
   const homeId = user.homeFacilityId;
   const home = useQuery({ ...homeFacilityOptions(homeId ?? ''), enabled: !!homeId, retry: false });

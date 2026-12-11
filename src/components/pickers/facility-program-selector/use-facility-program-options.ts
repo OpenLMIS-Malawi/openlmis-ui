@@ -5,66 +5,42 @@ import {
   userProgramsOptions,
   userRecordOptions,
 } from '@/features/reference-data/api/queries';
-import type { MinimalFacility } from '@/features/reference-data/lib/types';
-import {
-  type FacilityProgramSources,
-  facilityProgramOptions,
-} from '@/lib/facility-program-selection';
+import { facilityProgramOptions } from '@/lib/facility-program-selection';
 import type { ProgramGrant } from '@/lib/permissions';
 
 const sourceQueries = (userId: string) =>
   [userRecordOptions(userId), userProgramsOptions(userId), minimalFacilitiesOptions()] as const;
 
-function buildOptions(
-  sources: FacilityProgramSources & { facilities: readonly MinimalFacility[] },
-  activeFacilitiesOnly: boolean,
-) {
-  return facilityProgramOptions({
-    ...sources,
-    facilities: activeFacilitiesOnly
-      ? sources.facilities.filter(
-          (facility) => facility.active !== false || facility.id === sources.homeFacilityId,
-        )
-      : sources.facilities,
-  });
-}
-
 export function cachedFacilityProgramOptions(
   queryClient: QueryClient,
   userId: string,
   grants: readonly ProgramGrant[],
-  activeFacilitiesOnly = false,
 ) {
   const [userQuery, programQuery, facilityQuery] = sourceQueries(userId);
   const user = queryClient.getQueryData(userQuery.queryKey);
   const programs = queryClient.getQueryData(programQuery.queryKey);
   const facilities = queryClient.getQueryData(facilityQuery.queryKey);
   if (!user || !programs || !facilities) return undefined;
-  return buildOptions(
-    { homeFacilityId: user.homeFacilityId, programs, facilities, grants },
-    activeFacilitiesOnly,
-  );
+  return facilityProgramOptions({
+    homeFacilityId: user.homeFacilityId,
+    programs,
+    facilities,
+    grants,
+  });
 }
 
 /** The picker's options for one right, from the same four reads legacy makes; suspends until they load. */
-export function useFacilityProgramOptions(
-  userId: string,
-  grants: readonly ProgramGrant[],
-  activeFacilitiesOnly = false,
-) {
+export function useFacilityProgramOptions(userId: string, grants: readonly ProgramGrant[]) {
   const [user, programs, facilities] = useSuspenseQueries({ queries: sourceQueries(userId) });
   return useMemo(
     () =>
-      buildOptions(
-        {
-          homeFacilityId: user.data.homeFacilityId,
-          programs: programs.data,
-          facilities: facilities.data,
-          grants,
-        },
-        activeFacilitiesOnly,
-      ),
-    [user.data.homeFacilityId, programs.data, facilities.data, grants, activeFacilitiesOnly],
+      facilityProgramOptions({
+        homeFacilityId: user.data.homeFacilityId,
+        programs: programs.data,
+        facilities: facilities.data,
+        grants,
+      }),
+    [user.data.homeFacilityId, programs.data, facilities.data, grants],
   );
 }
 

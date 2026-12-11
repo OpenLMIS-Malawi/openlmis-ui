@@ -9,10 +9,15 @@ import {
 
 const named = (id: string, name: string) => ({ id, code: id.toUpperCase(), name });
 
+const activeFacility = (id: string, name: string) => ({ ...named(id, name), active: true });
+
 const options = facilityProgramOptions({
   homeFacilityId: 'home',
   programs: [named('fp', 'Family Planning'), named('em', 'Essential Meds')],
-  facilities: [named('home', 'Comfort Health Clinic'), named('bal', 'Balaka District Hospital')],
+  facilities: [
+    activeFacility('home', 'Comfort Health Clinic'),
+    activeFacility('bal', 'Balaka District Hospital'),
+  ],
   grants: [
     { facilityId: 'home', programId: 'fp' },
     { facilityId: 'home', programId: 'em' },
@@ -85,7 +90,7 @@ describe('FacilityProgramSelector', () => {
       facilityProgramOptions({
         homeFacilityId: 'home',
         programs: [named('fp', 'Family Planning')],
-        facilities: [named('home', 'Comfort Health Clinic')],
+        facilities: [activeFacility('home', 'Comfort Health Clinic')],
         grants: [{ facilityId: 'home', programId: 'fp' }],
       }),
     );
@@ -139,7 +144,7 @@ describe('FacilityProgramSelector', () => {
       facilityProgramOptions({
         homeFacilityId: 'home',
         programs,
-        facilities: [named('home', 'Comfort Health Clinic')],
+        facilities: [activeFacility('home', 'Comfort Health Clinic')],
         grants: programs.map((program) => ({ facilityId: 'home', programId: program.id })),
       }),
     );
@@ -170,7 +175,7 @@ describe('FacilityProgramSelector', () => {
       facilityProgramOptions({
         homeFacilityId: 'home',
         programs: [named('fp', 'Family Planning')],
-        facilities: [named('home', 'Comfort Health Clinic')],
+        facilities: [activeFacility('home', 'Comfort Health Clinic')],
         grants: [{ facilityId: 'home', programId: 'fp' }],
       }),
     );
@@ -288,7 +293,10 @@ describe('FacilityProgramSelector', () => {
   it('lists every supervised facility, as legacy does, however many there are', async () => {
     const user = userEvent.setup();
     const facilities = Array.from({ length: 120 }, (_, index) =>
-      named(`f${String(index).padStart(3, '0')}`, `Facility ${String(index).padStart(3, '0')}`),
+      activeFacility(
+        `f${String(index).padStart(3, '0')}`,
+        `Facility ${String(index).padStart(3, '0')}`,
+      ),
     );
     renderSelector(
       { mode: 'supervised', programId: 'em' },
@@ -322,7 +330,10 @@ describe('FacilityProgramSelector', () => {
       facilityProgramOptions({
         homeFacilityId: 'home',
         programs: [named('em', 'Essential Meds')],
-        facilities: [named('home', 'Comfort Health Clinic'), named('bal', 'Balaka')],
+        facilities: [
+          activeFacility('home', 'Comfort Health Clinic'),
+          activeFacility('bal', 'Balaka'),
+        ],
         grants: [{ facilityId: 'bal', programId: 'em' }],
       }),
     );
@@ -360,7 +371,7 @@ function sourcesWithoutHome() {
   return {
     homeFacilityId: null,
     programs: [named('em', 'Essential Meds')],
-    facilities: [named('bal', 'Balaka District Hospital')],
+    facilities: [activeFacility('bal', 'Balaka District Hospital')],
     grants: [{ facilityId: 'bal', programId: 'em' }],
   };
 }
