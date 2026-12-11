@@ -500,15 +500,27 @@ function Periods({
         params: { requisitionId: record.id },
         state: openingState,
       });
-      assertSessionScope(attempt.sessionScope);
-      const created = queryClient.getQueryData(requisitionOptions(record.id).queryKey);
-      const periodId = created?.processingPeriod.id;
-      if (!periodId || periodId === row.id) return;
-      void queryClient.prefetchQuery(periodsForInitiateOptions(query));
+      if (!mutation.isCurrent()) return;
+      const detailOptions = requisitionOptions(record.id);
+      const periodOptions = periodsForInitiateOptions(query);
+      let periodId: string;
+      try {
+        const created =
+          queryClient.getQueryData(detailOptions.queryKey) ??
+          (await queryClient.ensureQueryData(detailOptions));
+        if (!mutation.isCurrent()) return;
+        periodId = created.processingPeriod.id;
+      } catch {
+        if (!mutation.isCurrent()) return;
+        void queryClient.invalidateQueries({ queryKey: periodOptions.queryKey });
+        return;
+      }
+      if (periodId === row.id) return;
+      void queryClient.prefetchQuery(periodOptions);
       const actual = await queryClient
         .ensureQueryData(processingPeriodOptions(periodId))
         .catch(() => undefined);
-      assertSessionScope(attempt.sessionScope);
+      if (!mutation.isCurrent()) return;
       toast.error(t('requisitions.initiate.period-mismatch-title'), {
         description: t('requisitions.initiate.period-mismatch', {
           period: actual?.name ?? periodId,

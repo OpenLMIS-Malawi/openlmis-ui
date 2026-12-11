@@ -23,7 +23,7 @@ import {
   userProgramsOptions,
   userRecordOptions,
 } from '@/features/reference-data/api/queries';
-import { requisitionOptions } from '@/features/requisitions/api/queries';
+import { periodsForInitiateOptions, requisitionOptions } from '@/features/requisitions/api/queries';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 import { client } from '@/integrations/axios';
 import { Route } from '@/routes/(protected)/_protected.requisitions.initiate';
@@ -372,12 +372,13 @@ it('opens the initiated requisition without waiting for a periods refetch', asyn
   const proceed = await screen.findByRole('button', {
     name: 'requisitions.initiate.proceed-label',
   });
-  const reads = vi.mocked(client.get).mock.calls.length;
   vi.mocked(client.get).mockImplementation(() => new Promise(() => {}));
   await userEvent.click(proceed);
   await screen.findByText('Opened requisition');
   expect(router.state.location.pathname).toBe('/requisitions/view/new');
-  expect(client.get).toHaveBeenCalledTimes(reads);
+  expect(
+    vi.mocked(client.get).mock.calls.filter(([url]) => url === '/requisitions/periodsForInitiate'),
+  ).toHaveLength(1);
   queryClient.clear();
 });
 
@@ -454,30 +455,59 @@ it('uses the server Date rather than the browser clock for regular periods', asy
   queryClient.clear();
 });
 
-it('opens the created LMIS Form and reports the period the server created', async () => {
-  const errorToast = vi.spyOn(toast, 'error');
-  const { router, queryClient } = renderRoute();
-  queryClient.setQueryData(requisitionOptions('new').queryKey, {
-    id: 'new',
-    processingPeriod: { id: 'other' },
-  } as RequisitionRecord);
-  queryClient.setQueryData(processingPeriodOptions('other').queryKey, {
-    ...period,
-    id: 'other',
-    name: 'February',
-    durationInMonths: 1,
+it.each(['from the cache', 'with a fallback read'])(
+  'opens the created LMIS Form and reports the period the server created %s',
+  async (source) => {
+    const errorToast = vi.spyOn(toast, 'error');
+    const { router, queryClient } = renderRoute();
+    const proceed = await screen.findByRole('button', {
+      name: 'requisitions.initiate.proceed-label',
+    });
+    const created = { id: 'new', processingPeriod: { id: 'other' } } as RequisitionRecord;
+    if (source === 'from the cache') {
+      queryClient.setQueryData(requisitionOptions('new').queryKey, created);
+    } else {
+      vi.mocked(client.get).mockResolvedValueOnce({ data: created, headers: {} });
+    }
+    queryClient.setQueryData(processingPeriodOptions('other').queryKey, {
+      ...period,
+      id: 'other',
+      name: 'February',
+      durationInMonths: 1,
+    });
+    await userEvent.click(proceed);
+    await screen.findByText('Opened requisition');
+    await waitFor(() =>
+      expect(errorToast).toHaveBeenCalledWith('requisitions.initiate.period-mismatch-title', {
+        description: 'requisitions.initiate.period-mismatch',
+      }),
+    );
+    expect(router.state.location.pathname).toBe('/requisitions/view/new');
+    expect(
+      vi
+        .mocked(client.get)
+        .mock.calls.filter(([url]) => url === '/requisitions/periodsForInitiate'),
+    ).toHaveLength(2);
+    queryClient.clear();
+  },
+);
+
+it('invalidates the searched periods when it cannot read the created LMIS Form', async () => {
+  const { queryClient } = renderRoute();
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  const proceed = await screen.findByRole('button', {
+    name: 'requisitions.initiate.proceed-label',
   });
-  await userEvent.click(
-    await screen.findByRole('button', { name: 'requisitions.initiate.proceed-label' }),
-  );
+  vi.mocked(client.get).mockRejectedValueOnce(httpError(503));
+  await userEvent.click(proceed);
   await screen.findByText('Opened requisition');
   await waitFor(() =>
-    expect(errorToast).toHaveBeenCalledWith('requisitions.initiate.period-mismatch-title', {
-      description: 'requisitions.initiate.period-mismatch',
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: periodsForInitiateOptions({ facilityId: f, programId: p, emergency: false })
+        .queryKey,
     }),
   );
-  expect(router.state.location.pathname).toBe('/requisitions/view/new');
-  expect(client.get).toHaveBeenCalledTimes(2);
+  expect(client.get).toHaveBeenCalledWith('/v2/requisitions/new');
   queryClient.clear();
 });
 
