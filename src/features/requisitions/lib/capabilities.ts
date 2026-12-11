@@ -96,15 +96,9 @@ export function requisitionCapabilities(context: CapabilityContext) {
     comments:
       canEdit ||
       ((status === 'INITIATED' || status === 'REJECTED') && has(RIGHTS.requisitionAuthorize)),
-    addFullSupplyProduct:
-      ((creator || authorizer) && (emergency || unskipHidden)) ||
-      (approver && !!context.unskipWhenApproving && !emergency && unskipHidden),
+    addFullSupplyProduct: (creator || authorizer) && (emergency || unskipHidden),
     addNonFullSupplyProduct: (creator || authorizer) && !!program.showNonFullSupplyTab,
-    skipLines:
-      canEdit &&
-      !emergency &&
-      hasSkip &&
-      (creator || authorizer || (approver && !!context.unskipWhenApproving)),
+    skipLines: (creator || authorizer) && !emergency && hasSkip,
     skippedFilter: !emergency && !!skipColumn && legacyEditor,
     productFilter: legacyEditor,
     approver,

@@ -106,7 +106,7 @@ it('predicts approval at the current node, independently from facility APPROVE u
     policy({ ...approval, program: { id: 'program', name: 'TB Monthly' } }).editableColumns,
   ).toEqual(['approvedQuantity', 'remarks']);
 });
-it('limits product additions and line skipping, including approver unskip', () => {
+it('limits product additions and line skipping, by facility rights and status', () => {
   expect(policy({ emergency: true })).toMatchObject({
     addFullSupplyProduct: true,
     skipLines: false,
@@ -118,56 +118,24 @@ it('limits product additions and line skipping, including approver unskip', () =
   expect(
     policy({ program: { id: 'program', showNonFullSupplyTab: false } }).addNonFullSupplyProduct,
   ).toBe(false);
-  expect(policy({ status: 'IN_APPROVAL', grants: ['REQUISITION_APPROVE'] })).toMatchObject({
-    skipLines: false,
-    addFullSupplyProduct: false,
+  expect(policy({ status: 'SUBMITTED', grants: ['REQUISITION_AUTHORIZE'] })).toMatchObject({
+    skipLines: true,
+    addFullSupplyProduct: true,
   });
-  expect(
-    policy({ status: 'IN_APPROVAL', grants: ['REQUISITION_APPROVE'], unskipWhenApproving: true }),
-  ).toMatchObject({ addFullSupplyProduct: true, addNonFullSupplyProduct: false });
-  expect(
-    policy({
-      status: 'IN_APPROVAL',
-      grants: ['REQUISITION_APPROVE'],
-      unskipWhenApproving: true,
-      emergency: true,
-    }).addFullSupplyProduct,
-  ).toBe(false);
-  expect(
-    policy({
-      status: 'IN_APPROVAL',
-      grants: ['REQUISITION_APPROVE'],
-      unskipWhenApproving: true,
-      template: {
-        columnsMap: {
-          skipped: column('skipped', 0, {
-            isDisplayed: false,
-            option: { optionName: 'hideSkippedLineItems' },
-          }),
-        },
-      },
-    }),
-  ).toMatchObject({ addFullSupplyProduct: true, skipLines: false });
-  expect(
-    policy({
-      status: 'IN_APPROVAL',
-      unskipWhenApproving: true,
-      unskipSettingFailed: true,
-      approvalNodes: [],
-    }).addFullSupplyProduct,
-  ).toBe(false);
-  expect(
-    policy({ status: 'IN_APPROVAL', grants: ['REQUISITION_APPROVE'], unskipWhenApproving: true })
-      .skipLines,
-  ).toBe(true);
-  expect(
-    requisitionCapabilities({
-      ...context,
-      status: 'IN_APPROVAL',
-      grants: ['REQUISITION_APPROVE'],
-      unskipWhenApproving: true,
-    }).skipLines,
-  ).toBe(true);
+  for (const status of ['AUTHORIZED', 'IN_APPROVAL'] as const) {
+    expect(
+      policy({
+        status,
+        grants: ['REQUISITION_APPROVE'],
+        unskipWhenApproving: true,
+        program: { id: 'program', code: 'tb' },
+      }),
+    ).toMatchObject({
+      skipLines: false,
+      addFullSupplyProduct: false,
+      addNonFullSupplyProduct: false,
+    });
+  }
 });
 
 it('offers Show Skipped Items and product search as legacy: submitters, authorizers, or anyone when unskip is on or unread', () => {

@@ -50,7 +50,7 @@ export function draftForPermittedFields(
   const fields = new Set(policy.editableColumns);
   fields.delete('skipped');
   if (fields.has('totalLossesAndAdjustments')) fields.add('stockAdjustments');
-  if ((!policy.approver || fields.size > 0) && (policy.skipLines || policy.addFullSupplyProduct))
+  if (policy.skipLines || policy.addFullSupplyProduct || policy.addNonFullSupplyProduct)
     fields.add('skipped');
   return {
     ...draft,
@@ -183,7 +183,9 @@ export function canSkipLine(
   template: RequisitionTemplate,
   context: ColumnContext,
 ) {
+  if (!['INITIATED', 'SUBMITTED', 'REJECTED'].includes(context.status)) return false;
   return compileColumns(template, context).every(({ name }) => {
+    if (context.emergency && name === 'beginningBalance') return true;
     const column = template.columnsMap[name];
     if (!column) return true;
     if (

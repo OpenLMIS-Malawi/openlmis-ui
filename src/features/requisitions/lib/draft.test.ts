@@ -175,6 +175,15 @@ it('uses only the compiled columns for skip eligibility in the current tab and s
     canSkipLine(values, template, { tab: 'fullSupply', status: 'INITIATED', emergency: true }),
   ).toBe(true);
   expect(canSkipLine(values, template, { tab: 'nonFullSupply', status: 'AUTHORIZED' })).toBe(false);
+  expect(
+    canSkipLine({ beginningBalance: 5, requestedQuantity: 1 }, template, {
+      tab: 'fullSupply',
+      status: 'INITIATED',
+      emergency: true,
+    }),
+  ).toBe(false);
+  for (const status of ['AUTHORIZED', 'IN_APPROVAL', 'APPROVED', 'RELEASED'] as const)
+    expect(canSkipLine({}, template, { tab: 'fullSupply', status })).toBe(false);
 });
 
 it('does not resurrect an unsaved added line removed before Sync', () => {
