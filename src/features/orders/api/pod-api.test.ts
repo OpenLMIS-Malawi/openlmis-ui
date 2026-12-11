@@ -24,7 +24,7 @@ it('expands the detail and takes only the first POD from an order lookup, includ
   expect(client.get).toHaveBeenCalledWith('/proofsOfDelivery', { params: { orderId: 'order' } });
   expect(await findProofOfDelivery('missing')).toBeNull();
 });
-it('sends the writable body and uses the shared PDF transport', async () => {
+it('sends the writable body and prints the Malawi POD by its ID', async () => {
   const body = {
     shipment: { id: 's' },
     status: 'INITIATED' as const,
@@ -36,9 +36,8 @@ it('sends the writable body and uses the shared PDF transport', async () => {
   vi.mocked(client.put).mockResolvedValue({ data: { id: 'pod', ...body } });
   expect(await saveProofOfDelivery('pod', body)).toEqual({ id: 'pod', ...body });
   expect(client.put).toHaveBeenCalledWith('/proofsOfDelivery/pod', body);
-  fetchProofOfDeliveryPdf('pod', 'ar');
-  expect(fetchReport).toHaveBeenCalledWith('/proofsOfDelivery/pod/print', {
+  fetchProofOfDeliveryPdf('pod');
+  expect(fetchReport).toHaveBeenCalledWith('/reports/proofsOfDelivery/pod/print', {
     format: 'pdf',
-    lang: 'ar',
   });
 });

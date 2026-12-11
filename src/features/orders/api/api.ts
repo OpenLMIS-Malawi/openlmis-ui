@@ -218,6 +218,6 @@ export async function findProofOfDelivery(orderId: string): Promise<PodResponse 
 export async function saveProofOfDelivery(id: string, body: PodBody): Promise<PodResponse> {
   return (await client.put<PodResponse>(`/proofsOfDelivery/${id}`, body)).data;
 }
-export function fetchProofOfDeliveryPdf(id: string, lang: string) {
-  return fetchReport(`/proofsOfDelivery/${id}/print`, { format: 'pdf', lang });
+export function fetchProofOfDeliveryPdf(id: string) {
+  return fetchReport(MALAWI_REPORTS.proofOfDelivery.pdf(id), { format: 'pdf' });
 }
