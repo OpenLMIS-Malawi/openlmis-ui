@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { ListError } from '@/components/app-shell/list-error';
 import { QueryBoundary } from '@/components/app-shell/query-boundary';
 import { DiscardChangesDialog } from '@/components/display/discard-changes-dialog';
+import { InvalidSubmitDialog } from '@/components/display/invalid-submit-dialog';
 import { toDateValue } from '@/components/form/date-value';
 import { ActionTooltip } from '@/components/shared/action-tooltip';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -425,6 +426,7 @@ function lifecycleLanded(kind: EditorAction, fresh: RequisitionRecord, node?: st
 }
 
 class PatientsPayloadError extends Error {}
+class MissingRejectionComment extends Error {}
 
 function reportRequisitionActionError(error: unknown) {
   if (
@@ -506,6 +508,11 @@ function RequisitionBody({
     patient?: string;
     target?: { id: string; field: string; fullSupply: boolean };
   } | null>(null);
+  const [commentRequired, setCommentRequired] = useState(false);
+  const commentArea = useRef<HTMLDivElement>(null);
+  const hasRejectionComment = useStore(editor.form.store, (state) =>
+    Boolean(state.values.draft.draftStatusMessage.trim()),
+  );
   const [rejectReasons, setRejectReasons] = useState<readonly RejectionReason[] | undefined>();
   const [serverStatus, setServerStatus] = useState<RequisitionRecord['status'] | null>(null);
   const [failure, setFailure] = useState<RequisitionFailure | null>(null);
@@ -529,6 +536,10 @@ function RequisitionBody({
   };
   const latest = useRef({ record, editor });
   latest.current = { record, editor };
+  const requireRejectionComment = (kind: string) =>
+    kind === 'reject' &&
+    !uncertain.current &&
+    !latest.current.editor.draft.draftStatusMessage.trim();
   const [opening] = useState(() =>
     requisitionReturnTarget(router.state.location.state, router.state.location.search),
   );
@@ -857,6 +868,7 @@ function RequisitionBody({
       let advanced = false;
       let saved: RequisitionRecord | undefined;
       const retry = uncertain.current;
+      if (requireRejectionComment(kind)) throw new MissingRejectionComment();
       if (retry) {
         if (kind !== retry.kind) throw new RequisitionRetryConflict();
         const fresh = await fetchRequisition(record.id);
@@ -913,8 +925,11 @@ function RequisitionBody({
           let base = saved ?? latest.current.record;
           try {
             if (kind === 'approve') await approveRequisition(record.id, attempt);
-            else if (kind === 'reject') await rejectRequisition(record.id, attempt, rejectReasons);
-            else if (kind === 'authorize') await authorizeRequisition(record.id, attempt);
+            else if (kind === 'reject') {
+              if (!retry && !attemptedSave.current?.draftStatusMessage?.trim())
+                throw new MissingRejectionComment();
+              await rejectRequisition(record.id, attempt, rejectReasons);
+            } else if (kind === 'authorize') await authorizeRequisition(record.id, attempt);
             else await submitRequisition(record.id, attempt);
           } catch (error) {
             assertSessionScope(scope);
@@ -1045,6 +1060,11 @@ function RequisitionBody({
   });
   const run = async (kind: EditorAction | 'update' | 'print') => {
     if (posting.current || finished.current) return false;
+    if (requireRejectionComment(kind)) {
+      setAction(null);
+      setCommentRequired(true);
+      return false;
+    }
     posting.current = true;
     setBusy(true);
     saveFailed.current = false;
@@ -1057,6 +1077,10 @@ function RequisitionBody({
     } catch (error) {
       if (!mutation.isCurrent()) return false;
       setAction(null);
+      if (error instanceof MissingRejectionComment) {
+        setCommentRequired(true);
+        return false;
+      }
       if (error instanceof PatientsPayloadError || isSilentApiError(error)) return false;
       reportRequisitionActionError(error);
       const failure =
@@ -1173,6 +1197,10 @@ function RequisitionBody({
       void run(uncertain.current.kind);
       return;
     }
+    if (requireRejectionComment(kind)) {
+      setCommentRequired(true);
+      return;
+    }
     if (kind === 'sync') {
       void run(kind);
       return;
@@ -1248,6 +1276,15 @@ function RequisitionBody({
     [openDialog],
   );
   const fullSupply = (search.tab ?? defaultRequisitionTab(record.template)) === 'fullSupply';
+  const rejectionReasonsRequested =
+    search.dialog === 'reject-reasons' &&
+    record.template.rejectionReasonWindowVisible &&
+    policy.actions.includes('reject') &&
+    !editingBlocked;
+  const showCommentRequired =
+    commentRequired || (rejectionReasonsRequested && !hasRejectionComment);
+  const commentTarget = () =>
+    commentArea.current?.querySelector<HTMLElement>('[data-comment-return]');
   const canAdd = fullSupply ? policy.addFullSupplyProduct : policy.addNonFullSupplyProduct;
   const selectOffered = (available: readonly Orderable[]) => {
     if (!canAdd || editor.device.outdated) return [];
@@ -1347,7 +1384,7 @@ function RequisitionBody({
             </RequisitionOutdatedAlert>
           )}
 
-          <div className="flex flex-col gap-4">
+          <div ref={commentArea} className="flex flex-col gap-4">
             <QueryBoundary
               resetKey={record.id}
               errorComponent={SectionError}
@@ -1448,19 +1485,38 @@ function RequisitionBody({
           onConfirm={() => void run(action)}
         />
       )}
-      {search.dialog === 'reject-reasons' &&
-        record.template.rejectionReasonWindowVisible &&
-        policy.actions.includes('reject') &&
-        !editingBlocked && (
-          <RejectReasonsDialog
-            onClose={closeDialog}
-            onConfirm={(reasons) => {
-              setRejectReasons(reasons);
-              closeDialog();
-              setAction('reject');
-            }}
-          />
-        )}
+      <InvalidSubmitDialog
+        open={showCommentRequired}
+        title={t('requisitions.edit.reject.comment-required-title')}
+        description={t('requisitions.edit.reject.comment-required')}
+        closeLabel={t('dialog.close')}
+        finalFocus={false}
+        onOpenChange={(open) => {
+          if (open) return;
+          setCommentRequired(false);
+          if (search.dialog === 'reject-reasons') void closeDialog();
+        }}
+        onOpenChangeComplete={(open) => {
+          if (open) return;
+          const control = commentTarget();
+          if (control) revealField(control, !!control.closest('li'));
+        }}
+      />
+      {rejectionReasonsRequested && hasRejectionComment && (
+        <RejectReasonsDialog
+          onClose={closeDialog}
+          onConfirm={(reasons) => {
+            if (requireRejectionComment('reject')) {
+              setCommentRequired(true);
+              void closeDialog();
+              return;
+            }
+            setRejectReasons(reasons);
+            closeDialog();
+            setAction('reject');
+          }}
+        />
+      )}
       {dateAction && (
         <StockCountDateDialog
           today={today}

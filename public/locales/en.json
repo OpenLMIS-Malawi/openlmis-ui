@@ -3287,6 +3287,8 @@
   "requisitions.edit.products.selection-description": "Choose products across pages. Searching keeps your selection.",
   "requisitions.edit.products.unit": "Unit Of Issue",
   "requisitions.edit.reconciling": "The outcome is not yet known. Try the action again, or choose Update to reload the LMIS Form, before continuing.",
+  "requisitions.edit.reject.comment-required": "You must enter a comment to explain the rejection.",
+  "requisitions.edit.reject.comment-required-title": "Comment Required",
   "requisitions.edit.remove-comment": "Remove Comment",
   "requisitions.edit.remove-product": "Remove Product",
   "requisitions.edit.remove-product-label": "Remove Product: {product}",

@@ -1368,6 +1368,7 @@ async function openApprover(
   reasons = false,
   fromList = true,
   adjustments = false,
+  draftStatusMessage = '',
 ) {
   useLoginData
     .getState()
@@ -1385,6 +1386,7 @@ async function openApprover(
   const base: RequisitionRecord = {
     ...editingRecord(),
     status: 'AUTHORIZED',
+    draftStatusMessage,
     supervisoryNode: 'node',
     template: {
       rejectionReasonWindowVisible: reasons,
@@ -1534,6 +1536,7 @@ it('takes a new key after a used-key approval leaves the record unchanged', asyn
 });
 it('reconciles a lost rejection as done without rejecting again', async () => {
   const { base, queryClient } = await openApprover();
+  await addComment('Please correct the stock balance.');
   const put = vi
     .spyOn(client, 'put')
     .mockImplementation(async (url) =>
@@ -1557,6 +1560,7 @@ it('reconciles a lost rejection as done without rejecting again', async () => {
 });
 it('requires a reason before confirming rejection and sends its DTO after saving', async () => {
   const { base, router, queryClient } = await openApprover(false, true);
+  await addComment('Please correct the stock balance.');
   const put = vi.spyOn(client, 'put').mockResolvedValue({ data: base, headers: {} });
   fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.reject' }));
   await screen.findByRole('combobox', { name: 'requisitions.reject.category' });
@@ -2256,6 +2260,7 @@ it.each(['submit', 'approve', 'reject'] as const)(
     if (kind === 'submit') await confirmAction();
     else if (kind === 'approve') await confirmApproval();
     else {
+      await addComment('Please correct the stock balance.');
       fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.reject' }));
       fireEvent.click(
         within(await screen.findByRole('alertdialog')).getByRole('button', {
@@ -2284,6 +2289,7 @@ it.each(['approve', 'reject'] as const)('returns direct %s to the approval list'
   vi.spyOn(client, 'post').mockResolvedValue({ data: {} });
   if (kind === 'approve') await confirmApproval();
   else {
+    await addComment('Please correct the stock balance.');
     fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.reject' }));
     fireEvent.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
@@ -2825,3 +2831,42 @@ it('rechecks eligibility after the user resolves a field conflict on a submitted
   expect(put).toHaveBeenCalledOnce();
   queryClient.clear();
 });
+
+it.each(['', '   '])(
+  'requires a current comment to reject even from bookmarked reasons (%j)',
+  async (comment) => {
+    vi.mocked(fetchStatusMessages).mockResolvedValueOnce([
+      {
+        status: 'AUTHORIZED',
+        body: 'Prior approval note',
+        createdDate: '2026-10-28T10:00:00Z',
+      },
+    ]);
+    const { queryClient, router } = await openApprover(false, true, true, false, comment);
+    const put = vi.spyOn(client, 'put');
+    await screen.findByText('Prior approval note');
+    const reject = screen.getByRole('button', { name: 'requisitions.edit.actions.reject' });
+    expect(reject).toBeEnabled();
+    fireEvent.click(reject);
+    await screen.findByText('requisitions.edit.reject.comment-required');
+    expect(
+      screen.queryByRole('combobox', { name: 'requisitions.reject.category' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'dialog.close' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    if (!comment) {
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'requisitions.edit.add-comment' })).toHaveFocus(),
+      );
+    }
+    await act(() =>
+      router.navigate({
+        to: '/requisitions/view/r',
+        search: { dialog: 'reject-reasons' },
+      } as never),
+    );
+    await screen.findByText('requisitions.edit.reject.comment-required');
+    expect(put).not.toHaveBeenCalled();
+    queryClient.clear();
+  },
+);
