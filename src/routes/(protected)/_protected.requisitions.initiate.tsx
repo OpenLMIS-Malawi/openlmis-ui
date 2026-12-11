@@ -1,4 +1,5 @@
 import {
+  type QueryClient,
   useQuery,
   useQueryClient,
   useSuspenseQueries,
@@ -21,6 +22,7 @@ import {
   SelectorSkeletonField,
 } from '@/components/pickers/facility-program-selector/facility-program-selector';
 import {
+  cachedFacilityProgramOptions,
   prefetchFacilityProgramOptions,
   useFacilityProgramOptions,
 } from '@/components/pickers/facility-program-selector/use-facility-program-options';
@@ -87,6 +89,8 @@ const ENTRY_RIGHTS = [
   RIGHTS.requisitionAuthorize,
 ];
 const PICKER_RIGHTS = [RIGHTS.requisitionCreate, RIGHTS.requisitionAuthorize];
+const pickerGrants = (permissions: Permissions) =>
+  permissions.grants.filter((grant) => PICKER_RIGHTS.includes(grant.right));
 const canSearch = (permissions: Permissions, selection: CompleteSelection) =>
   PICKER_RIGHTS.some((right) =>
     hasProgramGrant(permissions, right, selection.facilityId, selection.programId),
@@ -97,14 +101,35 @@ const toQuery = (selection: CompleteSelection, emergency?: boolean): InitiateQue
   emergency: emergency ?? false,
 });
 
+function cachedEmergencyEligibility(queryClient: QueryClient, userId: string) {
+  const homeId = queryClient.getQueryData(userRecordOptions(userId).queryKey)?.homeFacilityId;
+  if (!homeId) return false;
+  const home = queryClient.getQueryState(homeFacilityOptions(homeId).queryKey);
+  return home?.status === 'success' && allowsEmergency(home.data?.type?.code);
+}
+
 export const Route = createFileRoute('/(protected)/_protected/requisitions/initiate')({
   staticData: { rights: ENTRY_RIGHTS },
   validateSearch: initiateSearchSchema,
-  loader: async ({ route, context: { queryClient } }) => {
+  loaderDeps: ({ search }) => ({ search }),
+  loader: async ({ route, context: { queryClient }, deps: { search } }) => {
     const userId = useLoginData.getState().referenceDataUserId;
-    await requireRouteRights(queryClient, route);
-    if (!userId || useLoginData.getState().referenceDataUserId !== userId) return;
+    const scope = getSessionScope();
+    const permissions = await requireRouteRights(queryClient, route);
+    if (!userId || scope !== getSessionScope()) return;
     prefetchFacilityProgramOptions(queryClient, userId);
+    const { emergency } = search;
+    if (!isCompleteSelection(search) || !canSearch(permissions, search)) return;
+    const options = cachedFacilityProgramOptions(
+      queryClient,
+      userId,
+      pickerGrants(permissions),
+      true,
+    );
+    const selection = options && validSelection(search, options);
+    if (!selection || (emergency && !cachedEmergencyEligibility(queryClient, userId))) return;
+    queryClient.prefetchQuery(periodsForInitiateOptions(toQuery(selection, emergency)));
+    queryClient.prefetchQuery(facilityOptions(selection.facilityId));
   },
   pendingComponent: InitiatePending,
   component: InitiatePage,
@@ -181,24 +206,16 @@ function InitiateBody({ userId }: { userId: string }) {
   const navigate = Route.useNavigate();
   const queryClient = useQueryClient();
   const { data: permissions } = useSuspenseQuery(permissionsOptions(userId));
-  const grants = useMemo(
-    () => permissions.grants.filter((grant) => PICKER_RIGHTS.includes(grant.right)),
-    [permissions],
-  );
+  const grants = useMemo(() => pickerGrants(permissions), [permissions]);
   const options = useFacilityProgramOptions(userId, grants, true);
   const { data: user } = useSuspenseQuery(userRecordOptions(userId));
   const homeId = user.homeFacilityId;
   const home = useQuery({ ...homeFacilityOptions(homeId ?? ''), enabled: !!homeId, retry: false });
   const emergencyEligible = home.isSuccess && allowsEmergency(home.data.type?.code);
-  const checkEmergency = useCallback(() => {
-    if (getSessionUserId() !== userId) return false;
-    const currentHome = queryClient.getQueryData(
-      userRecordOptions(userId).queryKey,
-    )?.homeFacilityId;
-    if (!currentHome) return false;
-    const current = queryClient.getQueryState(homeFacilityOptions(currentHome).queryKey);
-    return current?.status === 'success' && allowsEmergency(current.data?.type?.code);
-  }, [queryClient, userId]);
+  const checkEmergency = useCallback(
+    () => getSessionUserId() === userId && cachedEmergencyEligibility(queryClient, userId),
+    [queryClient, userId],
+  );
   const applied = useMemo(
     () => ({ mode: search.mode, facilityId: search.facilityId, programId: search.programId }),
     [search.mode, search.facilityId, search.programId],

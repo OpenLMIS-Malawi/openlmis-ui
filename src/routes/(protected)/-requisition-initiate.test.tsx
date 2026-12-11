@@ -15,7 +15,14 @@ import { fetchPermissionStrings } from '@/features/auth/api/api';
 import { ForbiddenError } from '@/features/auth/lib/access';
 import { useLoginData } from '@/features/auth/store/login-data';
 import { fetchFacility, fetchMinimalFacilities } from '@/features/reference-data/api/api';
-import { processingPeriodOptions } from '@/features/reference-data/api/queries';
+import {
+  facilityOptions,
+  homeFacilityOptions,
+  minimalFacilitiesOptions,
+  processingPeriodOptions,
+  userProgramsOptions,
+  userRecordOptions,
+} from '@/features/reference-data/api/queries';
 import { requisitionOptions } from '@/features/requisitions/api/queries';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 import { client } from '@/integrations/axios';
@@ -232,6 +239,48 @@ it('refuses a user who lacks all three entry rights', async () => {
   expect(client.get).not.toHaveBeenCalled();
   queryClient.clear();
 });
+
+it.each([
+  { active: true, homeType: 'DHO', emergency: true, prefetch: true },
+  { active: true, homeType: 'HC', emergency: false, prefetch: true },
+  { active: true, homeType: 'HC', emergency: true, prefetch: false },
+  { active: false, homeType: 'DHO', emergency: true, prefetch: false },
+])(
+  'prefetches only validated bookmarked selections: %o',
+  async ({ active, homeType, emergency, prefetch }) => {
+    vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
+    vi.mocked(fetchMinimalFacilities).mockResolvedValueOnce([
+      { id: f, name: 'Comfort', code: 'HOME', active: true },
+      { id: supervised, name: 'Supervised', code: 'OTHER', active },
+    ]);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await Promise.all([
+      queryClient.prefetchQuery(userRecordOptions('u')),
+      queryClient.prefetchQuery(userProgramsOptions('u')),
+      queryClient.prefetchQuery(minimalFacilitiesOptions()),
+    ]);
+    queryClient.setQueryData(homeFacilityOptions(f).queryKey, facility(f, homeType));
+    const search = { mode: 'supervised', facilityId: supervised, programId: p, emergency };
+    await (Route.options.loader as CallableFunction)({
+      route: Route,
+      context: { queryClient },
+      deps: { search },
+    });
+    if (prefetch) {
+      expect(client.get).toHaveBeenCalledWith('/requisitions/periodsForInitiate', {
+        params: { facilityId: supervised, programId: p, emergency },
+      });
+      expect(fetchFacility).toHaveBeenCalledWith(supervised);
+      await waitFor(() =>
+        expect(queryClient.getQueryData(facilityOptions(supervised).queryKey)?.id).toBe(supervised),
+      );
+    } else {
+      expect(client.get).not.toHaveBeenCalled();
+      expect(fetchFacility).not.toHaveBeenCalled();
+    }
+    queryClient.clear();
+  },
+);
 
 it('opens an existing requisition for an AUTHORIZE-only user without posting', async () => {
   vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_AUTHORIZE|${f}|${p}`]);
