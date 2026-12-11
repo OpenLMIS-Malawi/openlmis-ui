@@ -126,6 +126,7 @@ function useColumns(
           ),
           cell: ({ row }) => (
             <ViewRequisition
+              list="approval"
               disabled={stale}
               record={row.original}
               includeFacility

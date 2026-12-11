@@ -106,10 +106,12 @@ export function usesCompactEventColumns(kind: ConfiguredEventKind, width?: numbe
   const minimum = EVENT_KINDS[kind].twoLineSelectMinWidth;
   return minimum !== null && width !== undefined && width >= minimum;
 }
-function columnLabel(id: CellId, key: ParseKeys, side: EventKindConfig['counterparty']): ParseKeys {
+function columnLabel(id: CellId, key: ParseKeys, config: EventKindConfig): ParseKeys {
+  const side = config.counterparty;
+  if (id === 'comments') return config.copy.reasonComments;
   if (side === 'none') return key;
   if (id === 'destination') return COUNTERPARTY[side].column;
-  if (id === 'destinationComments') return COUNTERPARTY[side].comments;
+  if (id === 'destinationComments') return COUNTERPARTY[side].editorComments;
   return key;
 }
 const NO_ASSIGNMENTS: readonly ValidAssignment[] = [];
@@ -283,7 +285,7 @@ const LineCell = memo(function LineCell({
   const product = productLabel(line.orderable);
   const lotLabel =
     line.lot?.lotCode ??
-    t(line.productHasLots ? 'stock-events.no-lot-defined' : 'stock-events.product-has-no-lots');
+    t(line.productHasLots ? 'stock-events.no-batch-defined' : 'stock-events.no-batch-for-product');
   const row = t('stock-events.row-identity', { product: name, lot: lotLabel, position: index + 1 });
   const label = (key: ParseKeys) => t('stock-events.field-of', { field: t(key), row });
   const side = EVENT_KINDS[kind].counterparty;
@@ -396,7 +398,7 @@ const LineCell = memo(function LineCell({
               <field.TextareaField
                 disabled={disabled}
                 dir="auto"
-                label={label(counterparty.comments)}
+                label={label(counterparty.editorComments)}
                 layout="inline"
                 hideErrors
                 maxLength={255}
@@ -459,7 +461,7 @@ const LineCell = memo(function LineCell({
               <field.TextareaField
                 disabled={disabled}
                 dir="auto"
-                label={label('stock-events.reason-comments')}
+                label={label(EVENT_KINDS[kind].copy.reasonComments)}
                 layout="inline"
                 hideErrors
               />
@@ -656,7 +658,7 @@ export function EventLineTable({
               (id !== 'destination' && id !== 'destinationComments')) &&
             (config.reasons !== null || (id !== 'reason' && id !== 'comments')),
         ).map(([id, columnKey]) => {
-          const key = columnLabel(id, columnKey, config.counterparty);
+          const key = columnLabel(id, columnKey, config);
           return helper.display({
             id,
             header: () => (
@@ -698,8 +700,8 @@ export function EventLineTable({
                   {id === 'lotCode' && (
                     <TextSizer
                       labels={[
-                        t('stock-events.no-lot-defined'),
-                        t('stock-events.product-has-no-lots'),
+                        t('stock-events.no-batch-defined'),
+                        t('stock-events.no-batch-for-product'),
                       ]}
                     />
                   )}
@@ -952,7 +954,7 @@ function EventLineCard(props: Omit<CellProps, 'id'> & { columns: CellId[] }) {
       <CardRows>
         {details.map((id) => {
           const key = COLUMNS.find(([columnId]) => columnId === id)?.[1] ?? 'stock-events.product';
-          const label = t(columnLabel(id, key, config.counterparty));
+          const label = t(columnLabel(id, key, config));
           const cell = <LineCell key={id} {...cellProps} id={id} />;
           return CARD_READ_ONLY.includes(id) ? (
             <SettingsItem key={id} label={label}>

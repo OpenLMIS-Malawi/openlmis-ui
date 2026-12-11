@@ -535,7 +535,7 @@ function InventoryCell({
   const error =
     id === 'count' && !summary && errorsShown(line, editor) ? inventoryLineError(line) : null;
   const unaccountedErrorId = `inventory-unaccounted-${line.key}`;
-  const row = `${productName(line.orderable)} ${inventoryLotCode(line) ?? t('stock-events.no-lot-defined')}`;
+  const row = `${productName(line.orderable)} ${inventoryLotCode(line) ?? t('stock-events.no-batch-defined')}`;
   const label = (field: string) => t('stock-events.field-of', { field, row });
   const number = (value: number | null | undefined) => (
     <span className="tabular-nums">
@@ -584,7 +584,7 @@ function InventoryCell({
         );
       return summary ? null : (
         <span className={cards ? 'min-w-0 wrap-anywhere whitespace-normal' : 'whitespace-nowrap'}>
-          <bdi>{inventoryLotCode(line) ?? t('stock-events.no-lot-defined')}</bdi>
+          <bdi>{inventoryLotCode(line) ?? t('stock-events.no-batch-defined')}</bdi>
         </span>
       );
     case 'expiry':

@@ -66,7 +66,7 @@ it('excludes listed lots, respects the new-lot right, and adds zero counts', asy
   expect(
     screen.queryByRole('option', { name: 'physical-inventory.add-new-lot' }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole('option', { name: 'stock-events.no-lot-defined' }));
+  await user.click(screen.getByRole('option', { name: 'stock-events.no-batch-defined' }));
   await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
   await user.type(screen.getByRole('textbox', { name: 'stock-events.field-of' }), '0');
   await user.click(screen.getByRole('button', { name: 'physical-inventory.add-items' }));
@@ -138,7 +138,7 @@ it('accepts only digits for the added product Current Stock', async () => {
     />,
   );
   await choose(user, 'stock-events.product', 'Product');
-  await choose(user, 'stock-events.lot-code', 'stock-events.no-lot-defined');
+  await choose(user, 'stock-events.lot-code', 'stock-events.no-batch-defined');
   await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
   const input = screen.getByRole('textbox', { name: 'stock-events.field-of' });
   await user.type(input, '-1.٢x۳');
@@ -178,10 +178,10 @@ it('labels a no-lot item by the available lots left in its product group', async
     />,
   );
   await choose(user, 'stock-events.product', 'Product');
-  await choose(user, 'stock-events.lot-code', 'stock-events.no-lot-defined');
+  await choose(user, 'stock-events.lot-code', 'stock-events.no-batch-defined');
   await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
   expect(
-    await within(screen.getByRole('table')).findByText('stock-events.product-has-no-lots'),
+    await within(screen.getByRole('table')).findByText('stock-events.no-batch-for-product'),
   ).toBeInTheDocument();
 });
 
@@ -220,10 +220,10 @@ it('keeps No Lot Defined in the items table when the available group has a lot',
     />,
   );
   await choose(user, 'stock-events.product', 'Product');
-  await choose(user, 'stock-events.lot-code', 'stock-events.no-lot-defined');
+  await choose(user, 'stock-events.lot-code', 'stock-events.no-batch-defined');
   await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
   expect(
-    await within(screen.getByRole('table')).findByText('stock-events.no-lot-defined'),
+    await within(screen.getByRole('table')).findByText('stock-events.no-batch-defined'),
   ).toBeInTheDocument();
 });
 
@@ -249,7 +249,7 @@ it('leaves an unnamed product blank in the picker and added-items table, as lega
   const option = screen.getByRole('option');
   expect(option).not.toHaveTextContent('0517-0920');
   await user.click(option);
-  await choose(user, 'stock-events.lot-code', 'stock-events.no-lot-defined');
+  await choose(user, 'stock-events.lot-code', 'stock-events.no-batch-defined');
   await user.click(screen.getByRole('button', { name: 'stock-events.add' }));
   const cells = within(screen.getByRole('table')).getAllByRole('cell');
   expect(cells[0]).toHaveTextContent('0517-0920');

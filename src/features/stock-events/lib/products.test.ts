@@ -57,7 +57,7 @@ describe('eventLotOptions', () => {
       value: '',
       lot: null,
       card: cards[1],
-      labelKey: 'stock-events.no-lot-defined',
+      labelKey: 'stock-events.no-batch-defined',
     });
     expect(options[1]).toEqual({ value: 'l1', lot: early, card: cards[2], label: 'LC2017A' });
     expect(cards[0]?.lot).toBe(late);
@@ -65,7 +65,7 @@ describe('eventLotOptions', () => {
   it('uses the no-lot option label even when the picker hides the lot select', () => {
     const noLot = card('s0', null);
     expect(eventLotOptions([noLot])).toEqual([
-      { value: '', lot: null, card: noLot, labelKey: 'stock-events.no-lot-defined' },
+      { value: '', lot: null, card: noLot, labelKey: 'stock-events.no-batch-defined' },
     ]);
     expect(eventLotOptions([])).toEqual([]);
   });
@@ -169,7 +169,7 @@ describe('receiveLotOptions', () => {
     expect(options[1]).toEqual({
       value: '',
       lot: null,
-      labelKey: 'stock-events.no-lot-defined',
+      labelKey: 'stock-events.no-batch-defined',
       card: { orderable: traded, lot: null, stockOnHand: 7 },
     });
     expect(options.slice(2).map((option) => option.card?.stockOnHand)).toEqual([null, 0, null]);
@@ -184,7 +184,7 @@ describe('receiveLotOptions', () => {
       {
         value: '',
         lot: null,
-        labelKey: 'stock-events.no-lot-defined',
+        labelKey: 'stock-events.no-batch-defined',
         card: { orderable: orderable('o2', 'Plain'), lot: null, stockOnHand: null },
       },
     ]);

@@ -343,7 +343,7 @@ const reservesNewLots = (kind: ConfiguredEventKind, canManageLots: boolean) =>
   canManageLots && EVENT_KINDS[kind].newLots !== 'none';
 
 const lotPlaceholder = (picked: boolean, hasLots: boolean): ParseKeys =>
-  picked && !hasLots ? 'stock-events.product-has-no-lots' : 'stock-events.lot-code';
+  picked && !hasLots ? 'stock-events.no-batch-for-product' : 'stock-events.lot-code';
 
 function PickerAddSlot({ children }: { children: ReactNode }) {
   return (

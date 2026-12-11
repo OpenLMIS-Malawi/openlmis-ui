@@ -1062,7 +1062,7 @@ it.each([false, true])(
     await user.click(within(dialog).getByRole('combobox', { name: 'stock-events.lot-code' }));
     await user.click(
       screen.getByRole('option', {
-        name: newLot ? 'physical-inventory.add-new-lot' : 'stock-events.no-lot-defined',
+        name: newLot ? 'physical-inventory.add-new-lot' : 'stock-events.no-batch-defined',
       }),
     );
     if (newLot)

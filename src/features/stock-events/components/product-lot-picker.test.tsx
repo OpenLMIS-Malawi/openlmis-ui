@@ -87,7 +87,7 @@ describe('ProductLotPicker', () => {
       </I18nextProvider>,
       { queryClient },
     );
-    const lot = await screen.findByRole('combobox', { name: 'Lot Code' });
+    const lot = await screen.findByRole('combobox', { name: 'Batch Number' });
     const lastCode = `BATCH-${count - 1}`;
     if (count === 10) {
       await user.type(lot, lastCode);
@@ -116,7 +116,7 @@ describe('ProductLotPicker', () => {
     const label = await screen.findByText('Product');
     expect(label).toBeVisible();
     expect(label.parentElement).toHaveTextContent('*');
-    expect(screen.getByRole('combobox', { name: 'Lot Code' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Batch Number' })).toBeDisabled();
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent(en['stock-events.products-loading']);
     expect(status).toHaveClass('sr-only');
@@ -161,18 +161,20 @@ describe('ProductLotPicker', () => {
       { queryClient },
     );
     const product = await screen.findByRole('combobox', { name: 'Product' });
-    expect(screen.getByRole('combobox', { name: 'Lot Code' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Batch Number' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
     await user.click(product);
     await user.click(await screen.findByRole('option', { name: 'Aspirin' }));
-    const lot = screen.getByRole('combobox', { name: 'Lot Code' });
+    const lot = screen.getByRole('combobox', { name: 'Batch Number' });
     const add = screen.getByRole('button', { name: 'Add' });
-    expect(lot).toHaveTextContent('Lot Code');
+    expect(lot).toHaveTextContent('Batch Number');
     expect(add).toBeDisabled();
     await user.click(add);
     expect(onAdd).not.toHaveBeenCalled();
     await user.click(lot);
-    await user.click(await screen.findByRole('option', { name: noLot ? 'No Lot Defined' : 'LOT' }));
+    await user.click(
+      await screen.findByRole('option', { name: noLot ? 'No Batch Defined' : 'LOT' }),
+    );
     expect(add).toBeEnabled();
     await user.click(add);
     expect(onAdd).toHaveBeenCalledWith(
@@ -182,7 +184,7 @@ describe('ProductLotPicker', () => {
     await user.click(product);
     await user.click(await screen.findByRole('option', { name: 'Ibuprofen' }));
     expect(lot).toBeDisabled();
-    expect(lot).toHaveTextContent('Product Has No Lots');
+    expect(lot).toHaveTextContent('No Batch Defined');
     expect(add).toBeEnabled();
   });
 });
@@ -219,8 +221,9 @@ it.each([true, false])(
     );
     expect(await screen.findByRole('combobox', { name: 'Product' })).toHaveValue('Aspirin');
     expect(screen.queryByText('Product') === null).toBe(noLot);
-    if (noLot) expect(screen.queryByRole('combobox', { name: 'Lot Code' })).not.toBeInTheDocument();
-    else expect(screen.getByRole('combobox', { name: 'Lot Code' })).toHaveTextContent('LOT');
+    if (noLot)
+      expect(screen.queryByRole('combobox', { name: 'Batch Number' })).not.toBeInTheDocument();
+    else expect(screen.getByRole('combobox', { name: 'Batch Number' })).toHaveTextContent('LOT');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(onAdd).toHaveBeenCalledWith(offered, !noLot);
     await user.click(screen.getByRole('combobox', { name: 'Product' }));
@@ -443,17 +446,17 @@ describe('ProductLotPicker with approved products', () => {
       expect(screen.queryByRole('option', { name: 'Product 000' })).not.toBeInTheDocument(),
     );
     await user.click(screen.getByRole('option', { name: 'Product 119' }));
-    await user.click(await screen.findByRole('combobox', { name: 'Lot Code' }));
-    await user.click(await screen.findByRole('option', { name: 'No Lot Defined' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Batch Number' }));
+    await user.click(await screen.findByRole('option', { name: 'No Batch Defined' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(onAdd).toHaveBeenCalledWith(
       { orderable: products[119], lot: null, stockOnHand: null },
       false,
     );
-    await user.click(screen.getByRole('combobox', { name: 'Lot Code' }));
-    await user.click(screen.getByRole('option', { name: 'Add New Lot' }));
-    await user.type(screen.getByRole('textbox', { name: 'New Lot Code' }), 'new-1');
+    await user.click(screen.getByRole('combobox', { name: 'Batch Number' }));
+    await user.click(screen.getByRole('option', { name: 'Add New Batch Number' }));
+    await user.type(screen.getByRole('textbox', { name: 'New Batch Number' }), 'new-1');
     await user.click(screen.getByRole('button', { name: 'Open Calendar Expiry Date' }));
     await user.selectOptions(
       await screen.findByRole('combobox', { name: 'Choose the Year' }),
@@ -462,8 +465,8 @@ describe('ProductLotPicker with approved products', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Choose the Month' }), '0');
     await user.click(screen.getByRole('button', { name: /January 1st, 2031/ }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
-    expect(screen.getByRole('textbox', { name: 'New Lot Code' })).toHaveAccessibleDescription(
-      'Another receipt on this device already uses this lot code with expiry Jan 1, 2030.',
+    expect(screen.getByRole('textbox', { name: 'New Batch Number' })).toHaveAccessibleDescription(
+      'Another receipt on this device already uses this batch number with expiry Jan 1, 2030.',
     );
     expect(fetchApprovedProducts).not.toHaveBeenCalled();
   });
@@ -516,7 +519,7 @@ describe('ProductLotPicker with approved products', () => {
     expect(await screen.findByRole('option', { name: 'Ibuprofen' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Aspirin' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    await user.click(screen.getByRole('combobox', { name: 'Lot Code' }));
+    await user.click(screen.getByRole('combobox', { name: 'Batch Number' }));
     expect(await screen.findByRole('option', { name: 'LOT-B' })).toBeVisible();
     await user.click(screen.getByRole('option', { name: 'LOT-A / Jan 1, 2030' }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
@@ -560,13 +563,13 @@ describe('ProductLotPicker with approved products', () => {
   it('keeps loaded lots and stock on hand usable when a refresh fails', async () => {
     const { user, queryClient } = renderApproved();
     await pickProduct(user, 'Aspirin');
-    await user.click(await screen.findByRole('combobox', { name: 'Lot Code' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Batch Number' }));
     await user.click(await screen.findByRole('option', { name: /^LOT-A/ }));
     vi.mocked(fetchLotsByTradeItems).mockRejectedValue(new Error('Unavailable'));
     vi.mocked(fetchEventStockOnHand).mockRejectedValue(new Error('Unavailable'));
     await act(async () => queryClient.refetchQueries());
     await act(() => new Promise((done) => setTimeout(done)));
-    expect(screen.getByRole('combobox', { name: 'Lot Code' })).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: 'Batch Number' })).toBeEnabled();
     expect(screen.queryByText(en['stock-events.lots-error-title'])).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
   });
@@ -588,7 +591,7 @@ describe('ProductLotPicker with approved products', () => {
     );
     expect(fetchLotsByTradeItems).toHaveBeenCalledWith(['trade']);
     await pickProduct(user, 'Aspirin');
-    await user.click(screen.getByRole('combobox', { name: 'Lot Code' }));
+    await user.click(screen.getByRole('combobox', { name: 'Batch Number' }));
     await user.click(await screen.findByRole('option', { name: /^LOT-A/ }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(onAdd).toHaveBeenCalledWith(
@@ -610,8 +613,8 @@ describe('ProductLotPicker with approved products', () => {
     await pickProduct(user, 'Ibuprofen');
     const add = screen.getByRole('button', { name: 'Add' });
     expect(add).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('Loading Lots...');
-    const lot = screen.getByRole('combobox', { name: 'Lot Code' });
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Batches...');
+    const lot = screen.getByRole('combobox', { name: 'Batch Number' });
     expect(lot).toBeDisabled();
     expect(fetchEventStockOnHand).toHaveBeenCalledWith({
       facilityId: 'facility',
@@ -622,7 +625,7 @@ describe('ProductLotPicker with approved products', () => {
     await waitFor(() => expect(add).toBeEnabled());
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(lot).toBeDisabled();
-    expect(lot).toHaveTextContent('Product Has No Lots');
+    expect(lot).toHaveTextContent('No Batch Defined');
     await user.click(add);
     expect(onAdd).toHaveBeenCalledWith(
       { orderable: ibuprofen, lot: null, stockOnHand: null },
@@ -663,7 +666,9 @@ describe('ProductLotPicker with approved products', () => {
     expect(await screen.findByText(en['stock-events.lots-error-title'])).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Try Again' }));
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Lot Code' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Batch Number' })).toBeEnabled(),
+    );
     expect(screen.queryByText(en['stock-events.lots-error-title'])).not.toBeInTheDocument();
   });
 
@@ -678,17 +683,17 @@ describe('ProductLotPicker with approved products', () => {
       ],
     });
     await pickProduct(user, 'Aspirin');
-    await user.click(await screen.findByRole('combobox', { name: 'Lot Code' }));
-    await user.click(await screen.findByRole('option', { name: 'Add New Lot' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Batch Number' }));
+    await user.click(await screen.findByRole('option', { name: 'Add New Batch Number' }));
     const expiry = screen.getByRole('textbox', { name: 'Expiry Date' });
-    const code = screen.getByRole('textbox', { name: 'New Lot Code' });
+    const code = screen.getByRole('textbox', { name: 'New Batch Number' });
     await user.type(code, '{Enter}');
     expect(code).toHaveAccessibleDescription('This field is required');
     await user.type(code, 'lot-a{Enter}');
-    expect(code).toHaveAccessibleDescription('This lot code already exists.');
+    expect(code).toHaveAccessibleDescription('This batch number already exists.');
     await user.clear(code);
     await user.type(code, 'new-1{Enter}');
-    expect(code).toHaveAccessibleDescription('This lot code already exists.');
+    expect(code).toHaveAccessibleDescription('This batch number already exists.');
     await user.clear(code);
     await user.type(code, 'NEW-2');
     await user.type(expiry, '31/02/2031{Enter}');
@@ -717,12 +722,12 @@ describe('ProductLotPicker with approved products', () => {
     async ({ cards }) => {
       const { user, onAdd, onSubmit } = renderApproved({ canManageLots: true, cards });
       await pickProduct(user, 'Aspirin');
-      await user.click(await screen.findByRole('combobox', { name: 'Lot Code' }));
-      await user.click(await screen.findByRole('option', { name: 'Add New Lot' }));
+      await user.click(await screen.findByRole('combobox', { name: 'Batch Number' }));
+      await user.click(await screen.findByRole('option', { name: 'Add New Batch Number' }));
       const fields = cards
-        ? within(await screen.findByRole('dialog', { name: 'Add New Lot' }))
+        ? within(await screen.findByRole('dialog', { name: 'Add New Batch Number' }))
         : screen;
-      await user.type(fields.getByRole('textbox', { name: 'New Lot Code' }), 'NEW-2');
+      await user.type(fields.getByRole('textbox', { name: 'New Batch Number' }), 'NEW-2');
       const expiry = fields.getByRole('textbox', { name: 'Expiry Date' });
       await user.type(expiry, '31/02/2031');
       expect(await screen.findByRole('grid')).toBeVisible();
@@ -746,22 +751,22 @@ describe('ProductLotPicker with approved products', () => {
   it('adds a new lot through a dialog on phones and keeps the previous lot on Cancel', async () => {
     const { user, onAdd, onSubmit } = renderApproved({ canManageLots: true, cards: true });
     await pickProduct(user, 'Aspirin');
-    const lot = await screen.findByRole('combobox', { name: 'Lot Code' });
+    const lot = await screen.findByRole('combobox', { name: 'Batch Number' });
     await user.click(lot);
-    await user.click(await screen.findByRole('option', { name: 'Add New Lot' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add New Lot' });
+    await user.click(await screen.findByRole('option', { name: 'Add New Batch Number' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add New Batch Number' });
     expect(dialog).toHaveAccessibleDescription(/Aspirin - tablet/);
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(lot).toHaveTextContent('Lot Code');
+    expect(lot).toHaveTextContent('Batch Number');
     await waitFor(() => expect(lot).toHaveFocus());
-    expect(screen.queryByRole('textbox', { name: 'New Lot Code' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'New Batch Number' })).not.toBeInTheDocument();
     await user.click(lot);
-    await user.click(await screen.findByRole('option', { name: 'Add New Lot' }));
-    const reopened = await screen.findByRole('dialog', { name: 'Add New Lot' });
-    const code = within(reopened).getByRole('textbox', { name: 'New Lot Code' });
+    await user.click(await screen.findByRole('option', { name: 'Add New Batch Number' }));
+    const reopened = await screen.findByRole('dialog', { name: 'Add New Batch Number' });
+    const code = within(reopened).getByRole('textbox', { name: 'New Batch Number' });
     await user.type(code, 'lot-a{Enter}');
-    expect(code).toHaveAccessibleDescription('This lot code already exists.');
+    expect(code).toHaveAccessibleDescription('This batch number already exists.');
     await user.clear(code);
     await user.type(code, 'NEW-2');
     await user.click(within(reopened).getByRole('button', { name: 'Add' }));
@@ -815,8 +820,8 @@ describe('ProductLotPicker with approved products', () => {
         expect.objectContaining({ orderableIds: ['aspirin'] }),
       ),
     );
-    await user.click(await screen.findByRole('combobox', { name: 'Lot Code' }));
-    await user.click(await screen.findByRole('option', { name: 'No Lot Defined' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Batch Number' }));
+    await user.click(await screen.findByRole('option', { name: 'No Batch Defined' }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(onAdd).toHaveBeenCalledWith({ orderable: generic, lot: null, stockOnHand: null }, true);
   });
@@ -830,17 +835,17 @@ describe('ProductLotPicker with approved products', () => {
     await waitFor(() =>
       expect(screen.getByRole('combobox', { name: 'Product' })).toHaveValue('Aspirin'),
     );
-    await user.click(await screen.findByRole('combobox', { name: 'Lot Code' }));
-    await user.click(await screen.findByRole('option', { name: 'Add New Lot' }));
-    await user.type(screen.getByRole('textbox', { name: 'New Lot Code' }), 'NEW-1');
+    await user.click(await screen.findByRole('combobox', { name: 'Batch Number' }));
+    await user.click(await screen.findByRole('option', { name: 'Add New Batch Number' }));
+    await user.type(screen.getByRole('textbox', { name: 'New Batch Number' }), 'NEW-1');
     await act(async () => fulfils.resolve({ aspirin: { canFulfillForMe: ['generic'] } }));
     await waitFor(() => expect(fetchOrderablesByIds).toHaveBeenCalled());
     await user.click(screen.getByRole('combobox', { name: 'Product' }));
     await screen.findByRole('option', { name: 'Salicylate' });
     await user.keyboard('{Escape}');
     expect(screen.getByRole('combobox', { name: 'Product' })).toHaveValue('Aspirin');
-    expect(screen.getByRole('combobox', { name: 'Lot Code' })).toBeEnabled();
-    expect(screen.getByRole('textbox', { name: 'New Lot Code' })).toHaveValue('NEW-1');
+    expect(screen.getByRole('combobox', { name: 'Batch Number' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'New Batch Number' })).toHaveValue('NEW-1');
   });
 
   it('retries a failed product search', async () => {

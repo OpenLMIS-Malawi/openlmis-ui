@@ -19,7 +19,7 @@ export type EventLotOption = {
   card: EventStockCard;
 } & (
   | { label: string; labelKey?: never }
-  | { labelKey: 'stock-events.no-lot-defined'; label?: never }
+  | { labelKey: 'stock-events.no-batch-defined'; label?: never }
 );
 
 export type ApprovedProductOption = Omit<EventProductOption, 'cards'> & { approvedId: string };
@@ -110,7 +110,7 @@ export function receiveLotOptions(
     ...(canAddLot && orderable.identifiers?.tradeItem
       ? [{ value: ADD_NEW_LOT, lot: null, labelKey: 'stock-events.add-new-lot' } as const]
       : []),
-    { value: '', lot: null, labelKey: 'stock-events.no-lot-defined', card: card(null) },
+    { value: '', lot: null, labelKey: 'stock-events.no-batch-defined', card: card(null) },
     ...[...lots]
       .sort(byExpiry)
       .map((lot) => ({ value: lot.id, label: lot.lotCode, lot, card: card(lot) })),
@@ -134,7 +134,7 @@ export function eventLotOptions(cards: readonly EventStockCard[]): EventLotOptio
       value: '',
       lot: null,
       card: noLot,
-      labelKey: 'stock-events.no-lot-defined',
+      labelKey: 'stock-events.no-batch-defined',
     });
   }
   return sorted;

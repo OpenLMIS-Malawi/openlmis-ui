@@ -211,7 +211,7 @@ it.each([1200, 390])('keeps row details and navigation in the %ipx layout', asyn
   await screen.findByText('January');
   expect(screen.getByText('Jan 1, 2026')).toBeVisible();
   expect(screen.getByText('requisitions.status.authorized')).toBeVisible();
-  const link = screen.getByRole('button', { name: 'requisitions.view.action-name' });
+  const link = screen.getByRole('button', { name: 'requisitions.view.search-action-name' });
   const destination = new URL(link.getAttribute('href') ?? '', 'http://localhost');
   expect(destination.pathname).toBe('/requisitions/view/r1');
   expect(Object.fromEntries(destination.searchParams)).toEqual({ facility: 'f', page: '3' });
@@ -488,11 +488,13 @@ it('keeps View one click away on every row and adds removal beside it once copie
   const user = userEvent.setup();
   const { queryClient } = renderRoute('/requisitions/view?facility=f');
   await screen.findByText('Online Only');
-  const views = screen.getAllByRole('button', { name: 'requisitions.view.action-name' });
+  const views = screen.getAllByRole('button', { name: 'requisitions.view.search-action-name' });
   expect(views).toHaveLength(2);
   await act(async () => resolveCopies([savedCopy()]));
   const remove = await screen.findByRole('button', { name: 'requisitions.offline.remove' });
-  expect(screen.getAllByRole('button', { name: 'requisitions.view.action-name' })).toEqual(views);
+  expect(screen.getAllByRole('button', { name: 'requisitions.view.search-action-name' })).toEqual(
+    views,
+  );
   expect(screen.queryByRole('button', { name: 'card-actions.actions-for' })).toBeNull();
   await user.click(remove);
   expect(await screen.findByRole('alertdialog')).toHaveTextContent(
@@ -543,7 +545,7 @@ it('keeps View and saved-copy removal as card buttons on phones', async () => {
   });
   const { queryClient } = renderRoute('/requisitions/view?facility=f');
   await screen.findByText('Online Only');
-  const views = screen.getAllByRole('button', { name: 'requisitions.view.action-name' });
+  const views = screen.getAllByRole('button', { name: 'requisitions.view.search-action-name' });
   expect(views).toHaveLength(2);
   const remove = await screen.findByRole('button', { name: 'requisitions.offline.remove' });
   expect(remove.closest('[data-card-actions]')).toContainElement(views[1]);
@@ -566,9 +568,9 @@ it('offers the saved batch action and removal after View offline', async () => {
   await screen.findByText('Saved Copy');
   await act(() => onlineManager.setOnline(false));
   await waitFor(() =>
-    expect(screen.getAllByRole('button', { name: 'requisitions.view.action-name' })).toHaveLength(
-      2,
-    ),
+    expect(
+      screen.getAllByRole('button', { name: 'requisitions.view.search-action-name' }),
+    ).toHaveLength(2),
   );
   await user.click(await screen.findByRole('button', { name: 'card-actions.actions-for' }));
   expect(

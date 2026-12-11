@@ -486,7 +486,7 @@ export function EventEditor({
         keyword,
         reasons,
         (value) => formatDateValue(value, i18n.language),
-        t('stock-events.no-lot-defined'),
+        t('stock-events.no-batch-defined'),
         assignments,
       ).map((line) => line.key),
     );

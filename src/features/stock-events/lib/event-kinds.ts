@@ -37,6 +37,7 @@ export const COUNTERPARTY = {
     resource: 'validDestinations',
     column: 'stock-events.issue-to',
     comments: 'stock-events.destination-comments',
+    editorComments: 'stock-events.destination-comments',
     noLookupTitle: 'stock-events.no-destinations-title',
     noLookupDescription: 'stock-events.no-destinations-description',
     lookupErrorTitle: 'stock-events.destinations-error-title',
@@ -46,6 +47,7 @@ export const COUNTERPARTY = {
     resource: 'validSources',
     column: 'stock-events.received-from',
     comments: 'stock-events.source-comments',
+    editorComments: 'stock-receive.remarks',
     noLookupTitle: 'stock-events.no-sources-title',
     noLookupDescription: 'stock-events.no-sources-description',
     lookupErrorTitle: 'stock-events.sources-error-title',
@@ -56,6 +58,7 @@ export const COUNTERPARTY = {
   { resource: 'validSources' | 'validDestinations' } & Record<
     | 'column'
     | 'comments'
+    | 'editorComments'
     | 'noLookupTitle'
     | 'noLookupDescription'
     | 'lookupErrorTitle'
@@ -141,6 +144,7 @@ export type EventKindConfig = {
     | 'pageDescription'
     | 'product'
     | 'productPlaceholder'
+    | 'reasonComments'
     | 'noProducts'
     | 'clearTitle'
     | 'clearDescription'
@@ -190,6 +194,7 @@ export const EVENT_KINDS = {
       pageDescription: 'stock-adjustment.page-description',
       product: 'stock-events.product',
       productPlaceholder: 'stock-events.select-product',
+      reasonComments: 'stock-adjustment.remarks',
       noProducts: 'stock-adjustment.no-products',
       clearTitle: 'stock-events.clear-title',
       clearDescription: 'stock-events.clear-description',
@@ -245,6 +250,7 @@ export const EVENT_KINDS = {
       pageDescription: 'stock-issue.page-description',
       product: 'stock-events.product',
       productPlaceholder: 'stock-events.select-product',
+      reasonComments: 'stock-events.reason-comments',
       noProducts: 'stock-issue.no-products',
       clearTitle: 'stock-events.clear-title',
       clearDescription: 'stock-events.clear-description',
@@ -301,6 +307,7 @@ export const EVENT_KINDS = {
       noProducts: 'stock-receive.no-products',
       product: 'stock-events.product',
       productPlaceholder: 'stock-events.select-product',
+      reasonComments: 'stock-events.reason-comments',
       clearTitle: 'stock-events.clear-title',
       clearDescription: 'stock-events.clear-description',
       editorTitle: 'stock-receive.editor-title',
@@ -363,6 +370,7 @@ export const EVENT_KINDS = {
       editorDescription: 'stock-unpack.editor-description',
       product: 'stock-unpack.kit',
       productPlaceholder: 'stock-unpack.select-kit',
+      reasonComments: 'stock-events.reason-comments',
       noProducts: 'stock-unpack.no-kits',
       clearTitle: 'stock-unpack.clear-title',
       clearDescription: 'stock-unpack.clear-description',

@@ -425,7 +425,7 @@ function InventoryDraftRows({
   const form = usePhysicalInventoryForm(formLines, validationAttempted);
   const deferred = useDeferredValue(search);
   const formatDate = inventoryFormats(i18n.language).date;
-  const noLotLabel = t('stock-events.no-lot-defined');
+  const noLotLabel = t('stock-events.no-batch-defined');
   const allLines = useStore(
     form.store,
     (state) => Object.values(state.values.lines),

@@ -126,12 +126,14 @@ export function ViewRequisition({
   record,
   linkProps,
   disabled,
+  list,
   includeFacility = false,
   actions = [],
 }: {
   record: ListRecord;
   linkProps: { search: RequisitionSearch } | { state: HistoryState };
   disabled: boolean;
+  list: 'search' | 'approval';
   includeFacility?: boolean;
   actions?: CardAction[];
 }) {
@@ -141,15 +143,20 @@ export function ViewRequisition({
   const offline = useOfflineNavigation();
   const copy = use(RequisitionCopiesContext)?.find((copy) => copy.id === record.id);
   const unavailable = !online && !copy?.single;
-  const label = t('requisitions.view.action');
-  const name = t('requisitions.view.action-name', {
-    program: record.program?.name ?? '',
-    period: includeFacility
-      ? [record.processingPeriod?.name, record.facility?.code, record.facility?.name]
-          .filter(Boolean)
-          .join(' - ')
-      : (record.processingPeriod?.name ?? ''),
-  });
+  const label = t(
+    list === 'search' ? 'requisitions.view.search-action' : 'requisitions.view.action',
+  );
+  const name = t(
+    list === 'search' ? 'requisitions.view.search-action-name' : 'requisitions.view.action-name',
+    {
+      program: record.program?.name ?? '',
+      period: includeFacility
+        ? [record.processingPeriod?.name, record.facility?.code, record.facility?.name]
+            .filter(Boolean)
+            .join(' - ')
+        : (record.processingPeriod?.name ?? ''),
+    },
+  );
   const batchAction: CardAction[] =
     !online && copy?.batch
       ? [
@@ -213,7 +220,7 @@ export function ViewRequisition({
     );
   return (
     <fieldset aria-label={groupLabel} className="flex items-center justify-end gap-1">
-      <ViewSlot>
+      <ViewSlot label={label}>
         {unavailable ? (
           <Button
             aria-label={name}
@@ -244,13 +251,12 @@ export function ViewRequisition({
   );
 }
 
-function ViewSlot({ children }: { children: ReactNode }) {
-  const { t } = useTranslation();
+function ViewSlot({ children, label }: { children: ReactNode; label: string }) {
   return (
     <div className="grid justify-items-end">
       <div aria-hidden className="invisible col-start-1 row-start-1">
         <Button nativeButton={false} render={<span />} size="sm" variant="outline">
-          {t('requisitions.view.action')}
+          {label}
           <WifiOffIcon data-icon="inline-end" />
         </Button>
       </div>

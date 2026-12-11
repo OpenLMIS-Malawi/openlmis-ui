@@ -82,9 +82,9 @@ test('inventory counts and new lots survive offline restart and only explicit Sa
     });
     await add.getByRole('combobox', { name: 'Product', exact: true }).fill('Second');
     await page.getByRole('option', { name: 'Second Product', exact: true }).click();
-    await add.getByRole('combobox', { name: 'Lot Code', exact: true }).click();
-    await page.getByRole('option', { name: 'Add New Lot', exact: true }).click();
-    await add.getByRole('textbox', { name: 'New Lot Code', exact: true }).fill('OFFLINE-LOT');
+    await add.getByRole('combobox', { name: 'Batch Number', exact: true }).click();
+    await page.getByRole('option', { name: 'Add New Batch Number', exact: true }).click();
+    await add.getByRole('textbox', { name: 'New Batch Number', exact: true }).fill('OFFLINE-LOT');
     await add.getByRole('button', { name: 'Add', exact: true }).click();
     await add.getByRole('textbox', { name: /^Current Stock, Second Product/ }).fill('0');
     await add

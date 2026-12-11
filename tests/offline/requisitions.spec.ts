@@ -47,7 +47,7 @@ for (const language of ['en']) {
     try {
       await requisitionStubs(context, mutations);
       let page = context.pages()[0];
-      await login(page, 'download-user', 'View Requisitions', '/requisitions/view');
+      await login(page, 'download-user', 'View LMIS Forms', '/requisitions/view');
       await page.waitForFunction(async () =>
         (await indexedDB.databases()).some((db) => db.name?.endsWith(':download-user')),
       );
@@ -172,7 +172,7 @@ test('removal rejects a stale dirty warning and stops the other tab from recreat
   try {
     await requisitionStubs(context, mutations);
     const editor = context.pages()[0];
-    await login(editor, 'download-user', 'View Requisitions', '/requisitions/view');
+    await login(editor, 'download-user', 'View LMIS Forms', '/requisitions/view');
     await editor.goto(`./requisitions/view/${requisition}?tab=fullSupply`);
     await expect.poll(async () => (await records(editor, 'requisitionCopies')).length).toBe(1);
     const input = editor.getByRole('textbox', { name: /^Requested Quantity:/ });
@@ -212,7 +212,7 @@ test('removal rejects a stale dirty warning and stops the other tab from recreat
     ).toBeVisible();
     await expect(editor.locator('input[placeholder=Doses]')).toBeDisabled();
     expect(await records(editor, 'requisitionDrafts')).toEqual([]);
-    await expect(list.getByText('No Saved Requisitions', { exact: true })).toBeVisible();
+    await expect(list.getByText('No Saved LMIS Forms', { exact: true })).toBeVisible();
     await expect(list.locator('main h1')).toBeFocused();
     expect(mutations).toEqual([]);
   } finally {
@@ -236,7 +236,7 @@ test('reconnect rechecks the server version and rights before sending saved loca
   try {
     await requisitionStubs(context, mutations, controls);
     const page = context.pages()[0];
-    await login(page, 'download-user', 'View Requisitions', '/requisitions/view');
+    await login(page, 'download-user', 'View LMIS Forms', '/requisitions/view');
     await page.goto(`./requisitions/view/${requisition}?tab=fullSupply`);
     await expect.poll(async () => (await records(page, 'requisitionCopies')).length).toBe(1);
     const input = page.getByRole('textbox', { name: /^Requested Quantity:/ });
@@ -296,7 +296,7 @@ test('an incomplete available-product download never publishes offline readiness
   try {
     await requisitionStubs(context, mutations, { missingAvailable: true });
     const page = context.pages()[0];
-    await login(page, 'download-user', 'View Requisitions', '/requisitions/view');
+    await login(page, 'download-user', 'View LMIS Forms', '/requisitions/view');
     await page.goto(`./requisitions/view/${requisition}?tab=fullSupply`);
     await expect(page.getByRole('alert')).toContainText('Offline Access Unavailable');
     expect(await records(page, 'requisitionCopies')).toEqual([]);
@@ -325,19 +325,19 @@ test('a clean copy survives sign-out and never appears in another user’s local
     await requisitionStubs(context, mutations, controls);
     await context.route('**/api/users/auth/logout', (route) => route.fulfill({ json: {} }));
     const page = context.pages()[0];
-    await login(page, 'download-user', 'View Requisitions', '/requisitions/view');
+    await login(page, 'download-user', 'View LMIS Forms', '/requisitions/view');
     await page.goto(`./requisitions/view/${requisition}?tab=fullSupply`);
     await expect.poll(async () => (await records(page, 'requisitionCopies')).length).toBe(1);
     await page.getByRole('button', { name: 'Account Menu', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Log Out', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
     controls.userId = 'second-user';
-    await login(page, 'second-user', 'View Requisitions', '/requisitions/view');
+    await login(page, 'second-user', 'View LMIS Forms', '/requisitions/view');
     await expect
       .poll(async () => (await records(page, 'requisitionAccess', 'second-user')).length)
       .toBe(1);
     await page.goto(`./requisitions/view?facility=${home}&offline=true`);
-    await expect(page.getByText('No Saved Requisitions', { exact: true })).toBeVisible();
+    await expect(page.getByText('No Saved LMIS Forms', { exact: true })).toBeVisible();
     expect(await records(page, 'requisitionCopies', 'second-user')).toEqual([]);
     expect(await records(page, 'requisitionCopies', 'download-user')).toHaveLength(1);
     expect(mutations).toEqual([]);
@@ -357,7 +357,7 @@ test('supervision-only VIEW access keeps its sidebar link after a cold offline b
   try {
     await requisitionStubs(context, mutations, { supervisionOnlyView: true });
     let page = context.pages()[0];
-    await login(page, 'download-user', 'View Requisitions', '/requisitions/view');
+    await login(page, 'download-user', 'View LMIS Forms', '/requisitions/view');
     await page.goto(`./requisitions/view/${requisition}?tab=fullSupply`);
     await expect.poll(async () => (await records(page, 'requisitionCopies')).length).toBe(1);
     await waitForOfflineShell(page);
@@ -369,7 +369,7 @@ test('supervision-only VIEW access keeps its sidebar link after a cold offline b
       if (new URL(request.url()).pathname === '/api/roles') roleRequests.push(request.url());
     });
     await page.goto('./home');
-    await page.getByRole('button', { name: 'Requisitions', exact: true }).click();
+    await page.getByRole('button', { name: 'LMIS Forms', exact: true }).click();
     const view = page.getByRole('link', { name: 'View', exact: true });
     await expect(view).toBeVisible();
     await expect(view).toHaveAttribute('href', '/v2/requisitions/view');
@@ -392,7 +392,7 @@ test('confirmed batch approval persists its status and reopens read-only offline
   try {
     await requisitionStubs(context, mutations);
     const page = context.pages()[0];
-    await login(page, 'download-user', 'View Requisitions', '/requisitions/view');
+    await login(page, 'download-user', 'View LMIS Forms', '/requisitions/view');
     await page.goto(`./requisitions/approve/batch?ids=${batchId}`);
     await expect.poll(async () => (await records(page, 'requisitionCopies')).length).toBe(1);
     const copy = (await records(page, 'requisitionCopies'))[0];
