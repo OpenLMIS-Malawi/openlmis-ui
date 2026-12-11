@@ -187,10 +187,11 @@ function StockCardPage() {
       </WorkspaceHeader>
       <WorkspaceContent>
         <div className="flex flex-col gap-4" ref={measure}>
-          {online && !data.card.device && facilityType && data.card.program.code ? (
+          {!data.card.device && facilityType && data.card.program.code ? (
             <StockCardHeaderWithThresholds
               card={data.card}
               facilityType={facilityType}
+              online={online}
               userId={data.userId}
               unit={unit}
             />
@@ -246,21 +247,24 @@ function StockCardPage() {
 function StockCardHeaderWithThresholds({
   card,
   facilityType,
+  online,
   userId,
   unit,
 }: {
   card: StockCard;
   facilityType: string;
+  online: boolean;
   userId: string;
   unit: QuantityUnit;
 }) {
-  const { data: stockPeriods } = useQuery(
-    facilityTypeStockThresholdsOptions({
+  const { data: stockPeriods } = useQuery({
+    ...facilityTypeStockThresholdsOptions({
       orderableId: card.orderable.id,
       facilityType,
       program: card.program.code,
     }),
-  );
+    enabled: online,
+  });
   const { id, historyGeneration } = card;
   useEffect(() => {
     if (!stockPeriods || !historyGeneration) return;
