@@ -109,7 +109,7 @@ export const FULFILL_ORDER_HIDEABLE_COLUMNS = hideableColumns('fulfill');
 export const POD_ORDER_HIDEABLE_COLUMNS = hideableColumns('pod');
 export const ORDER_HIDEABLE_COLUMNS = hideableColumns('view');
 const NO_ROWS: OrderSummary[] = [];
-const NO_ACCESS: OrderAccess = { canEdit: false, retrySupplierIds: [] };
+const NO_ACCESS: OrderAccess = { canEdit: false, canReport: false, retrySupplierIds: [] };
 const noop = () => {};
 const rowId = (order: OrderSummary) => order.id;
 

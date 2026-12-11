@@ -58,7 +58,7 @@ export function OrderRowButtons({
   const print = usePrintReport({
     serverAuthorized: true,
     userId: getSessionUserId() ?? '',
-    request: (language) => fetchOrderPdf(order.id, language),
+    request: () => fetchOrderPdf(order.id),
     onReport: () => openReport(`${order.orderCode ?? order.id}.pdf`, t('orders.print')),
     successTitle: t('orders.print-success-title'),
     successDescription: t('orders.print-success-description'),

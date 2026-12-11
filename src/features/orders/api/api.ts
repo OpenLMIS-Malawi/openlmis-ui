@@ -18,6 +18,7 @@ import type {
 import { client } from '@/integrations/axios';
 import { fetchByIds, fetchIdBatches } from '@/lib/fetch-by-ids';
 import { fetchReport, fetchReportFile } from '@/lib/fetch-report';
+import { MALAWI_REPORTS } from '@/lib/malawi-reports';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 import type { Page } from '@/lib/types';
 
@@ -192,12 +193,12 @@ export async function fetchOrderRequestingFacilityIds(ids: readonly string[]): P
   ).data;
 }
 
-export function fetchOrderPdf(id: string, language: string) {
-  return fetchReport(`/orders/${id}/print`, { format: 'pdf', lang: language });
+export function fetchOrderPdf(id: string) {
+  return fetchReport(MALAWI_REPORTS.order.pdf, { order: id });
 }
 
 export function fetchOrderCsv(id: string) {
-  return fetchReportFile(`/orders/${id}/export`, { type: 'csv' });
+  return fetchReportFile(MALAWI_REPORTS.order.csv, { order: id });
 }
 
 export async function retryOrderTransfer(id: string) {

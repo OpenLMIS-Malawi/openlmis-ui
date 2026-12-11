@@ -171,6 +171,8 @@ function OrdersPage() {
   const access = useMemo(
     () => ({
       canEdit: permissions.rights.has(RIGHTS.orderCreate),
+      canReport:
+        permissions.rights.has(RIGHTS.ordersView) || permissions.rights.has(RIGHTS.reportsView),
       retrySupplierIds: facilityGrants(permissions, RIGHTS.ordersTransfer).map(
         ({ facilityId }) => facilityId,
       ),

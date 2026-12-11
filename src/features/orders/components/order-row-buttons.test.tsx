@@ -42,7 +42,7 @@ it.each(['false', 'true', 'rejected'] as const)(
         <OrderRowButtons
           order={{ ...orderSummary('a'), status: 'TRANSFER_FAILED' }}
           search={{}}
-          access={{ canEdit: false, retrySupplierIds: ['supplier'] }}
+          access={{ canEdit: false, canReport: true, retrySupplierIds: ['supplier'] }}
           disabled={false}
         />
         <Toaster />
@@ -93,7 +93,7 @@ it.each([false, true])(
           <OrderRowButtons
             order={orderSummary('b')}
             search={{}}
-            access={{ canEdit: false, retrySupplierIds: [] }}
+            access={{ canEdit: false, canReport: true, retrySupplierIds: [] }}
             disabled={false}
           />
         </InCardContext>
