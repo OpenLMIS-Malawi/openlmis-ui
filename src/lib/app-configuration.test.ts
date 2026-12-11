@@ -5,6 +5,7 @@ import {
   DEFAULT_LOGO_URL,
   getAppConfiguration,
   getAppName,
+  getLogoUrl,
   loadAppConfiguration,
   parseAppConfiguration,
   rememberAppConfiguration,
@@ -240,7 +241,9 @@ describe('applyBranding', () => {
     applyBranding(parseAppConfiguration(stored));
     images[0]?.onerror?.();
 
-    expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe(DEFAULT_LOGO_URL);
+    expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe(
+      `${import.meta.env.BASE_URL}olmis.png`,
+    );
   });
 
   it('keeps a newer logo when an older one fails to load late', () => {
@@ -264,19 +267,22 @@ describe('applyBranding', () => {
     expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe(newer.logo.url);
   });
 
-  it('falls back to the built-in name and logo under the base path', () => {
+  it('restores the Malawi name and logo and the OpenLMIS favicon after a reset', () => {
+    applyBranding(parseAppConfiguration(stored));
     applyBranding(DEFAULT_APP_CONFIGURATION);
 
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    expect(document.title).toBe('OpenLMIS');
-    expect(icon?.getAttribute('href')).toBe(DEFAULT_LOGO_URL);
-    expect(DEFAULT_LOGO_URL).toBe(`${import.meta.env.BASE_URL}olmis.png`);
+    expect(document.title).toBe('Malawi OpenLMIS');
+    expect(icon?.getAttribute('href')).toBe(`${import.meta.env.BASE_URL}olmis.png`);
+    expect(icon?.type).toBe('image/png');
+    expect(getLogoUrl(DEFAULT_APP_CONFIGURATION)).toBe(DEFAULT_LOGO_URL);
+    expect(DEFAULT_LOGO_URL).toBe(`${import.meta.env.BASE_URL}malawi-logo.png`);
   });
 });
 
 describe('getAppName', () => {
-  it('is the configured name, or OpenLMIS', () => {
-    expect(getAppName(DEFAULT_APP_CONFIGURATION)).toBe('OpenLMIS');
+  it('is the configured name, or Malawi OpenLMIS', () => {
+    expect(getAppName(DEFAULT_APP_CONFIGURATION)).toBe('Malawi OpenLMIS');
     expect(getAppName(parseAppConfiguration(stored))).toBe('SIGECA');
   });
 });

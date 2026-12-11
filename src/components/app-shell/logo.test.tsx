@@ -39,6 +39,9 @@ describe('Logo', () => {
   it('shows the built-in logo when nothing is configured', () => {
     render(<Logo />);
 
-    expect(screen.getByRole('img', { name: 'OpenLMIS' })).toHaveAttribute('src', DEFAULT_LOGO_URL);
+    expect(screen.getByRole('img', { name: 'Malawi OpenLMIS' })).toHaveAttribute(
+      'src',
+      DEFAULT_LOGO_URL,
+    );
   });
 });

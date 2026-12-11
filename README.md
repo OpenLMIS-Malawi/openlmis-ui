@@ -2,7 +2,8 @@
 
 The new OpenLMIS UI for Malawi. It is the
 [core OpenLMIS UI](https://github.com/OpenLMIS/openlmis-ui) plus Malawi's changes, served under
-`/v2` beside the current Malawi UI.
+`/v2` beside the current Malawi UI. The interface defaults to the Malawi OpenLMIS name, the
+Malawi coat of arms and the teal theme. The browser tab uses the OpenLMIS icon.
 
 - **Core repo:** [OpenLMIS/openlmis-ui](https://github.com/OpenLMIS/openlmis-ui) (`upstream`)
 - **Image:** [`openlmismw/openlmis-ui`](https://hub.docker.com/r/openlmismw/openlmis-ui)

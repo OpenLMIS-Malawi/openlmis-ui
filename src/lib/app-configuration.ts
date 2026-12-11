@@ -6,7 +6,8 @@ const CACHE_KEY = 'openlmis-ui.app-configuration';
 const LOAD_TIMEOUT_MS = 3000;
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
-export const DEFAULT_LOGO_URL = `${import.meta.env.BASE_URL}olmis.png`;
+export const DEFAULT_LOGO_URL = `${import.meta.env.BASE_URL}malawi-logo.png`;
+const DEFAULT_FAVICON_URL = `${import.meta.env.BASE_URL}olmis.png`;
 
 export const APPEARANCES = ['light', 'dark', 'system'] as const;
 
@@ -133,17 +134,17 @@ export function applyBranding(configuration: AppConfiguration): void {
     icon.rel = 'icon';
     document.head.append(icon);
   }
-  const logoUrl = getLogoUrl(configuration);
-  icon.href = logoUrl;
+  const uploadedLogoUrl = configuration.logo?.url;
+  icon.href = uploadedLogoUrl ?? DEFAULT_FAVICON_URL;
   icon.type = configuration.logo?.contentType ?? 'image/png';
 
-  if (logoUrl === DEFAULT_LOGO_URL) return;
+  if (!uploadedLogoUrl) return;
   const probe = new Image();
   const target = icon;
   probe.onerror = () => {
-    if (target.getAttribute('href') !== logoUrl) return;
-    target.href = DEFAULT_LOGO_URL;
+    if (target.getAttribute('href') !== uploadedLogoUrl) return;
+    target.href = DEFAULT_FAVICON_URL;
     target.type = 'image/png';
   };
-  probe.src = logoUrl;
+  probe.src = uploadedLogoUrl;
 }

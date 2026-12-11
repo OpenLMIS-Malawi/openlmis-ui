@@ -20,7 +20,7 @@ describe('presetName', () => {
 
   it('falls back to the default for an unknown or missing name', () => {
     expect(presetName('ocean')).toBe(DEFAULT_THEME_PRESET);
-    expect(presetName(null)).toBe(DEFAULT_THEME_PRESET);
+    expect(presetName(null)).toBe('teal');
   });
 });
 

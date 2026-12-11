@@ -85,7 +85,7 @@ export const THEME_PRESETS = {
 
 export type ThemePresetName = keyof typeof THEME_PRESETS;
 
-export const DEFAULT_THEME_PRESET: ThemePresetName = 'blue';
+export const DEFAULT_THEME_PRESET: ThemePresetName = 'teal';
 
 function isThemePresetName(name: string | null): name is ThemePresetName {
   return name !== null && Object.hasOwn(THEME_PRESETS, name);

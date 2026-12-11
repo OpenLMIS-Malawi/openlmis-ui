@@ -156,7 +156,7 @@ describe('resetBrandingSteps', () => {
 describe('isBrandingDefault', () => {
   it('is true when the built-in name and logo are in use, saved or not', () => {
     expect(isBrandingDefault(unset)).toBe(true);
-    expect(isBrandingDefault({ ...unset, appName: 'OpenLMIS' })).toBe(true);
+    expect(isBrandingDefault({ ...unset, appName: 'Malawi OpenLMIS' })).toBe(true);
     expect(isBrandingDefault({ ...unset, appName: 'SIGECA' })).toBe(false);
     expect(isBrandingDefault({ ...saved, appName: null })).toBe(false);
     expect(isBrandingDefault({ ...unset, showAppName: false })).toBe(false);

@@ -175,11 +175,11 @@ describe('BrandingSettings', () => {
     });
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     await waitFor(async () => expect(await nameField()).toHaveValue(''));
-    expect(await nameField()).toHaveAttribute('placeholder', 'OpenLMIS');
+    expect(await nameField()).toHaveAttribute('placeholder', 'Malawi OpenLMIS');
   });
 
   it('offers no Reset while the built-in branding is in use, even when it was typed in', async () => {
-    renderBranding({ ...savedConfiguration, appName: 'OpenLMIS', logo: null });
+    renderBranding({ ...savedConfiguration, appName: 'Malawi OpenLMIS', logo: null });
 
     expect(
       await screen.findByRole('button', { name: 'system-settings.branding.reset' }),
