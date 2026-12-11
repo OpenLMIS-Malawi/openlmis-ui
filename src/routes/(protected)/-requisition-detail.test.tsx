@@ -357,14 +357,16 @@ it('retains edits through tabs and pages and marks calculated errors live', asyn
     ],
   });
   const { router, queryClient } = renderRoute('/requisitions/view/r?detailSize=1');
-  const input = await screen.findByRole('textbox', { name: 'totalReceivedQuantity: Product (P1)' });
+  const input = await screen.findByRole('textbox', {
+    name: 'totalReceivedQuantity: Product (10) (P1)',
+  });
   await waitFor(() => expect(input).toBeEnabled());
   expect(
-    screen.queryByRole('textbox', { name: 'beginningBalance: Product (P1)' }),
+    screen.queryByRole('textbox', { name: 'beginningBalance: Product (10) (P1)' }),
   ).not.toBeInTheDocument();
   fireEvent.change(input, { target: { value: '1' } });
   await waitFor(() => expect(screen.getByRole('button', { name: /Page 1:/ })).toBeInTheDocument());
-  expect(screen.getByRole('checkbox', { name: 'skipped: Product (P1)' })).toHaveAttribute(
+  expect(screen.getByRole('checkbox', { name: 'skipped: Product (10) (P1)' })).toHaveAttribute(
     'aria-disabled',
     'true',
   );
@@ -374,12 +376,12 @@ it('retains edits through tabs and pages and marks calculated errors live', asyn
     search: { detailSize: 1, detailPage: 2 },
   } as never);
   expect(
-    await screen.findByRole('textbox', { name: 'totalReceivedQuantity: Product (P1)' }),
+    await screen.findByRole('textbox', { name: 'totalReceivedQuantity: Product (10) (P1)' }),
   ).toHaveValue('2');
   await router.navigate({ to: '/requisitions/view/r', search: { detailSize: 1 } } as never);
   await waitFor(() =>
     expect(
-      screen.getByRole('textbox', { name: 'totalReceivedQuantity: Product (P1)' }),
+      screen.getByRole('textbox', { name: 'totalReceivedQuantity: Product (10) (P1)' }),
     ).toHaveValue('1'),
   );
   fireEvent.click(screen.getByRole('tab', { name: 'requisitions.requisition.non-full-supply' }));
@@ -387,7 +389,7 @@ it('retains edits through tabs and pages and marks calculated errors live', asyn
   fireEvent.click(screen.getByRole('tab', { name: /requisitions.requisition.full-supply/ }));
   await waitFor(() =>
     expect(
-      screen.getByRole('textbox', { name: 'totalReceivedQuantity: Product (P1)' }),
+      screen.getByRole('textbox', { name: 'totalReceivedQuantity: Product (10) (P1)' }),
     ).toHaveValue('1'),
   );
   expect(
@@ -395,9 +397,12 @@ it('retains edits through tabs and pages and marks calculated errors live', asyn
       'requisitions.edit.invalid-lines',
     ),
   ).toBeInTheDocument();
-  fireEvent.change(screen.getByRole('textbox', { name: 'totalReceivedQuantity: Product (P1)' }), {
-    target: { value: '10' },
-  });
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'totalReceivedQuantity: Product (10) (P1)' }),
+    {
+      target: { value: '10' },
+    },
+  );
   await waitFor(() =>
     expect(
       screen.queryByLabelText('requisitions.edit.validation.negative'),
@@ -475,7 +480,9 @@ async function openEditor(
     state,
   );
   await waitFor(() =>
-    expect(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' })).toBeEnabled(),
+    expect(
+      screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }),
+    ).toBeEnabled(),
   );
   return { ...rendered, base };
 }
@@ -519,7 +526,9 @@ it('jumps to the first invalid cell on another page after closing validation', a
   fireEvent.click(within(dialog).getByRole('button', { name: 'dialog.close' }));
   await waitFor(() => expect(router.state.location.search).toMatchObject({ detailPage: 2 }));
   await waitFor(() =>
-    expect(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' })).toHaveFocus(),
+    expect(
+      screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }),
+    ).toHaveFocus(),
   );
   queryClient.clear();
 });
@@ -527,9 +536,12 @@ it.each(['sync', 'submit'] as const)(
   'keeps device edits and offers Update when the save before %s fails',
   async (kind) => {
     const { queryClient } = await openEditor();
-    fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
-      target: { value: '42' },
-    });
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }),
+      {
+        target: { value: '42' },
+      },
+    );
     vi.spyOn(client, 'put').mockRejectedValue(httpError(409));
     const post = vi.spyOn(client, 'post').mockResolvedValue({ data: {} });
     if (kind === 'submit') await confirmAction();
@@ -544,9 +556,9 @@ it.each(['sync', 'submit'] as const)(
       (await getLocalDb().table('requisitionDrafts').get('r')).draft.lines.line.requestedQuantity,
     ).toBe('42');
     fireEvent.click(within(dialog).getByRole('button', { name: 'dialog.close' }));
-    expect(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' })).toHaveValue(
-      '42',
-    );
+    expect(
+      screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }),
+    ).toHaveValue('42');
     queryClient.clear();
   },
 );
@@ -562,13 +574,15 @@ it('locks editing during Sync and uses the refetched ETag next time', async () =
         resolve = done;
       }),
   );
-  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }), {
     target: { value: '12' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' }));
   await waitFor(() => expect(put).toHaveBeenCalledOnce());
   expect(put.mock.calls[0][1]).toMatchObject({ draftStatusMessage: '' });
-  expect(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' })).toBeDisabled();
+  expect(
+    screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }),
+  ).toBeDisabled();
   vi.mocked(fetchRequisition).mockResolvedValue({
     ...base,
     eTag: '"fresh"',
@@ -591,7 +605,7 @@ it('locks editing during Sync and uses the refetched ETag next time', async () =
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' })).toBeEnabled(),
   );
-  expect(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' })).toHaveValue(
+  expect(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' })).toHaveValue(
     '12',
   );
   put.mockResolvedValue({ data: base, headers: { etag: '"next"' } });
@@ -610,7 +624,7 @@ it.each(['sync', 'submit'] as const)(
     const pending = Promise.withResolvers<typeof fresh>();
     vi.mocked(fetchRequisition).mockReturnValueOnce(pending.promise).mockResolvedValue(fresh);
     const put = vi.spyOn(client, 'put').mockResolvedValue({ data: base, headers: {} });
-    const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+    const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' });
     fireEvent.change(input, { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' }));
     await waitFor(() => expect(put).toHaveBeenCalledOnce());
@@ -636,7 +650,7 @@ it.each(['sync', 'submit'] as const)(
 );
 it('refetches after a saved PUT loses its GET before sending the next PUT', async () => {
   const { base, queryClient } = await openEditor();
-  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' });
   fireEvent.change(input, { target: { value: '12' } });
   const calls: string[] = [];
   const put = vi.spyOn(client, 'put').mockImplementation(async () => {
@@ -714,7 +728,7 @@ it('checks a reused action key and retains saved values before Update', async ()
   vi.spyOn(client, 'post').mockRejectedValue(
     httpError(409, { messageKey: 'requisition.error.validation.idempotencyKey.alreadyUsed' }),
   );
-  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }), {
     target: { value: '12' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.submit' }));
@@ -781,7 +795,7 @@ it('adds an available emergency full-supply product to its tab with the program 
   await user.click(await screen.findByRole('button', { name: 'requisitions.edit.add-product' }));
   const dialog = await screen.findByRole('dialog');
   expect(
-    screen.getAllByRole('textbox', { name: 'requestedQuantity: Product (P1)', hidden: true }),
+    screen.getAllByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)', hidden: true }),
   ).toHaveLength(2);
   expect(
     screen.queryByRole('status', { name: 'pending-products', hidden: true }),
@@ -793,7 +807,7 @@ it('adds an available emergency full-supply product to its tab with the program 
     within(dialog).getByRole('button', { name: 'requisitions.edit.products.add-picked' }),
   );
   await waitFor(() => expect(router.state.location.search.addProduct).toBeUndefined());
-  const input = await screen.findByRole('textbox', { name: 'requestedQuantity: Added (P2)' });
+  const input = await screen.findByRole('textbox', { name: 'requestedQuantity: Added (10) (P2)' });
   fireEvent.change(input, { target: { value: '30' } });
   const put = vi
     .spyOn(client, 'put')
@@ -820,7 +834,9 @@ it('does not mark untouched lines until editing or a submit attempt', async () =
     to: '/requisitions/view/r',
     search: { detailSize: 1, detailPage: 2 },
   } as never);
-  const input = await screen.findByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+  const input = await screen.findByRole('textbox', {
+    name: 'requestedQuantity: Product (10) (P1)',
+  });
   expect(input).not.toHaveAttribute('aria-invalid', 'true');
   await waitFor(() => expect(input).toBeEnabled());
   fireEvent.change(input, { target: { value: '1' } });
@@ -855,7 +871,9 @@ it('keeps an outdated device draft read-only until Update', async () => {
   vi.mocked(fetchRequisition).mockResolvedValue(base);
   const { queryClient } = renderRoute('/requisitions/view/r');
   await screen.findByText('requisitions.edit.outdated-title');
-  for (const input of screen.getAllByRole('textbox', { name: 'requestedQuantity: Product (P1)' }))
+  for (const input of screen.getAllByRole('textbox', {
+    name: 'requestedQuantity: Product (10) (P1)',
+  }))
     expect(input).toBeDisabled();
   expect(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' })).toBeDisabled();
   queryClient.clear();
@@ -878,7 +896,9 @@ it('opens the editable adjustments dialog from its grid button', async () => {
   vi.mocked(fetchRequisition).mockResolvedValue(base);
   const { queryClient } = renderRoute('/requisitions/view/r');
   const adjustmentButton = (
-    await screen.findAllByRole('button', { name: /^totalLossesAndAdjustments: .*Product \(P1\)/ })
+    await screen.findAllByRole('button', {
+      name: /^totalLossesAndAdjustments: .*Product \(10\) \(P1\)/,
+    })
   )[0];
   await waitFor(() => expect(adjustmentButton).toBeEnabled());
   fireEvent.click(adjustmentButton);
@@ -892,7 +912,7 @@ it('opens the editable adjustments dialog from its grid button', async () => {
 
 it('validates the latest cell edits after the draft is already dirty', async () => {
   const { queryClient } = await openEditor();
-  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' });
   fireEvent.change(input, { target: { value: '12' } });
   fireEvent.change(input, { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.submit' }));
@@ -923,7 +943,7 @@ it('locks grid and comment editing while Submit is pending', async () => {
   await confirmAction();
   await waitFor(() => expect(post).toHaveBeenCalledOnce());
   expect(
-    screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)', hidden: true }),
+    screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)', hidden: true }),
   ).toBeDisabled();
   expect(
     screen.getByRole('button', { name: 'requisitions.edit.edit-comment', hidden: true }),
@@ -998,7 +1018,7 @@ it('refuses a timed-out Submit retry when the server draft changed', async () =>
 });
 it('keeps edits and makes no reads when closing a forbidden Sync', async () => {
   const { queryClient } = await openEditor();
-  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' });
   fireEvent.change(input, { target: { value: '42' } });
   vi.spyOn(client, 'put').mockRejectedValue(httpError(403));
   fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' }));
@@ -1031,7 +1051,7 @@ it('shows only the save error dialog when saving before Print fails', async () =
 
 it('offers only Load for a newer device draft and adopts it without overwriting it', async () => {
   const { queryClient } = await openEditor();
-  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }), {
     target: { value: '12' },
   });
   const table = getLocalDb().table('requisitionDrafts');
@@ -1042,7 +1062,7 @@ it('offers only Load for a newer device draft and adopts it without overwriting 
     revision: stored.revision + 1,
     draft: { ...stored.draft, lines: { line: { requestedQuantity: '99' } } },
   });
-  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }), {
     target: { value: '13' },
   });
   const dialog = await screen.findByRole('alertdialog');
@@ -1052,9 +1072,9 @@ it('offers only Load for a newer device draft and adopts it without overwriting 
   expect(within(dialog).getAllByRole('button')).toHaveLength(1);
   fireEvent.click(within(dialog).getByRole('button', { name: 'stock-events.draft-load' }));
   await waitFor(() =>
-    expect(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' })).toHaveValue(
-      '99',
-    ),
+    expect(
+      screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }),
+    ).toHaveValue('99'),
   );
   expect((await table.get('r')).revision).toBe(stored.revision + 1);
   queryClient.clear();
@@ -1075,7 +1095,7 @@ it('confirms Update before discarding a conflicting device draft', async () => {
   const capture = await import('@/features/requisitions/lib/offline-capture-single');
   const saveCopy = vi.spyOn(capture, 'captureSingle').mockResolvedValue({} as never);
   const { base, queryClient } = await openEditor(false, true);
-  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' });
   fireEvent.change(input, { target: { value: '42' } });
   vi.spyOn(client, 'put').mockRejectedValue(httpError(409));
   fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' }));
@@ -1089,7 +1109,7 @@ it('confirms Update before discarding a conflicting device draft', async () => {
   fireEvent.click(
     within(screen.getByRole('alertdialog')).getByRole('button', { name: 'dialog.cancel' }),
   );
-  expect(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' })).toHaveValue(
+  expect(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' })).toHaveValue(
     '42',
   );
   fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' }));
@@ -1108,9 +1128,9 @@ it('confirms Update before discarding a conflicting device draft', async () => {
   );
   await waitFor(() => expect(fetchRequisition).toHaveBeenCalledTimes(updateReads + 1));
   await waitFor(() =>
-    expect(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' })).toHaveValue(
-      '10',
-    ),
+    expect(
+      screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }),
+    ).toHaveValue('10'),
   );
   queryClient.clear();
 });
@@ -1202,23 +1222,25 @@ it.each([1000, 390])(
     ]);
     vi.mocked(fetchRequisition).mockResolvedValue(base);
     const { queryClient } = renderRoute('/requisitions/view/r?detailSize=1');
-    const input = await screen.findByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+    const input = await screen.findByRole('textbox', {
+      name: 'requestedQuantity: Product (10) (P1)',
+    });
     await waitFor(() => expect(input).toBeEnabled());
     await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
     expect(input).toHaveAccessibleDescription('stock-events.positive-number');
     expect(input).toHaveValue('-');
     expect(
-      screen.getByRole('textbox', { name: 'totalReceivedQuantity: Product (P1)' }),
+      screen.getByRole('textbox', { name: 'totalReceivedQuantity: Product (10) (P1)' }),
     ).toHaveValue('1x');
-    expect(screen.getByRole('textbox', { name: 'totalStockoutDays: Product (P1)' })).toHaveValue(
-      '1x',
-    );
+    expect(
+      screen.getByRole('textbox', { name: 'totalStockoutDays: Product (10) (P1)' }),
+    ).toHaveValue('1x');
     queryClient.clear();
   },
 );
 it.each(['-', '1x'])('keeps invalid typed %s editable with a cell error', async (value) => {
   const { queryClient } = await openEditor();
-  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' });
   fireEvent.change(input, { target: { value } });
   await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
   expect(input).toHaveValue(value);
@@ -1227,7 +1249,7 @@ it.each(['-', '1x'])('keeps invalid typed %s editable with a cell error', async 
 it('keeps open editor inputs and device autosave working offline while server actions are disabled', async () => {
   const { queryClient } = await openEditor();
   act(() => onlineManager.setOnline(false));
-  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' });
   expect(input).toBeEnabled();
   fireEvent.change(input, { target: { value: '42' } });
   await waitFor(async () =>
@@ -1293,9 +1315,12 @@ it.each(['read', 'write'] as const)(
     if (failure === 'read') vi.spyOn(records, 'readOwnedRecord').mockRejectedValueOnce(error);
     const { base, queryClient } = await openEditor();
     if (failure === 'write') vi.spyOn(store, 'saveRevisionedDraft').mockRejectedValue(error);
-    fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
-      target: { value: '12' },
-    });
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }),
+      {
+        target: { value: '12' },
+      },
+    );
     await screen.findByText('stock-events.draft-failed');
     const saved = {
       ...base,
@@ -1346,7 +1371,7 @@ it('returns to Create/Authorize after tab and grid paging changes before finishi
   fireEvent.click(screen.getByRole('tab', { name: /requisitions.requisition.non-full-supply/ }));
   await waitFor(() => expect(router.state.location.search.tab).toBe('nonFullSupply'));
   fireEvent.click(screen.getByRole('tab', { name: /requisitions.requisition.full-supply/ }));
-  await screen.findByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+  await screen.findByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' });
   fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
   await waitFor(() => expect(router.state.location.search.detailPage).toBe(2));
   expect(router.state.location.state.requisitionReturn).toEqual({
@@ -1439,7 +1464,9 @@ async function openApprover(
       : undefined,
   );
   await waitFor(() =>
-    expect(screen.getByRole('textbox', { name: 'approvedQuantity: Product (P1)' })).toBeEnabled(),
+    expect(
+      screen.getByRole('textbox', { name: 'approvedQuantity: Product (10) (P1)' }),
+    ).toBeEnabled(),
   );
   return { ...rendered, base };
 }
@@ -1682,7 +1709,9 @@ it('keeps approval edits blocked and ignores repeated clicks while reconciliatio
   fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.approve' }));
   fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.approve' }));
   await waitFor(() => expect(fetchRequisition).toHaveBeenCalledTimes(reads + 1));
-  expect(screen.getByRole('textbox', { name: 'approvedQuantity: Product (P1)' })).toBeDisabled();
+  expect(
+    screen.getByRole('textbox', { name: 'approvedQuantity: Product (10) (P1)' }),
+  ).toBeDisabled();
   complete({ ...base, status: 'APPROVED' });
   await screen.findByText('Approval List');
   expect(put).toHaveBeenCalledOnce();
@@ -1967,7 +1996,7 @@ it.each(['overflowing', 'unreadable'] as const)(
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'requisitions.requisition.priority' }));
     const tc = await screen.findByRole('textbox', {
-      name: 'numberOfPatientsOnTreatmentNextMonth: Product (10010510AE)',
+      name: 'numberOfPatientsOnTreatmentNextMonth: Product (10) (10010510AE)',
     });
     await waitFor(() => expect(tc).toBeEnabled());
     expect(tc).toHaveValue('2');
@@ -1991,7 +2020,7 @@ it.each([false, true])(
   'shows a refreshed reopened record, or keeps local edits as outdated (edited: %s)',
   async (edited) => {
     const { base, router, queryClient } = await openEditor();
-    const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+    const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' });
     if (edited) fireEvent.change(input, { target: { value: '42' } });
     vi.mocked(fetchRequisition).mockResolvedValue({
       ...base,
@@ -2030,9 +2059,12 @@ it('renders only the edited requisition line while typing', async () => {
   });
   modelTracking.enabled = true;
   modelTracking.rows = [];
-  fireEvent.change(screen.getAllByRole('textbox', { name: 'requestedQuantity: Product (P1)' })[0], {
-    target: { value: '42' },
-  });
+  fireEvent.change(
+    screen.getAllByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' })[0],
+    {
+      target: { value: '42' },
+    },
+  );
   await waitFor(() => expect(new Set(modelTracking.rows).size).toBe(1));
   modelTracking.enabled = false;
   queryClient.clear();
@@ -2040,7 +2072,7 @@ it('renders only the edited requisition line while typing', async () => {
 
 it('preserves approval edits on a conflict after another approver acted and reloads on Update', async () => {
   const { base, queryClient } = await openApprover();
-  const input = screen.getByRole('textbox', { name: 'approvedQuantity: Product (P1)' });
+  const input = screen.getByRole('textbox', { name: 'approvedQuantity: Product (10) (P1)' });
   fireEvent.change(input, { target: { value: '27' } });
   const put = vi
     .spyOn(client, 'put')
@@ -2391,7 +2423,7 @@ it('uses neutral discard wording when device drafts are unavailable', async () =
     deviceAvailable: false,
   }));
   const { router, queryClient } = await openEditor();
-  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }), {
     target: { value: '42' },
   });
   act(() => {
@@ -2426,9 +2458,12 @@ it.each([false, true])(
     vi.mocked(fetchRequisition).mockReturnValueOnce(refreshed.promise).mockResolvedValue(saved);
     const put = Promise.withResolvers<unknown>();
     vi.spyOn(client, 'put').mockReturnValueOnce(put.promise as never);
-    fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
-      target: { value: '42' },
-    });
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }),
+      {
+        target: { value: '42' },
+      },
+    );
     fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' }));
     const navigateToList = () => {
       act(() => void router.navigate({ to: '/requisitions/view' }));
@@ -2472,7 +2507,7 @@ it('uses the GET ETag after a failed Approve before retrying its PUT', async () 
 
 it('reconciles a lost PUT response before saving again with the fresh version', async () => {
   const { base, queryClient } = await openEditor();
-  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }), {
     target: { value: '12' },
   });
   const put = vi
@@ -2499,7 +2534,7 @@ it('reconciles a lost PUT response before saving again with the fresh version', 
   });
   expect(put.mock.calls[1][2]).toMatchObject({ headers: { 'If-Match': '"fresh"' } });
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }), {
     target: { value: '14' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' }));
@@ -2536,7 +2571,7 @@ it.each(['submit', 'authorize', 'approve'] as const)(
 
 it('automatically saves a clean conflict merge once with the fresh date and ETag', async () => {
   const { base, queryClient } = await openEditor();
-  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }), {
     target: { value: '12' },
   });
   const put = vi
@@ -2567,7 +2602,7 @@ it('keeps typing during conflict recovery and prevents another Sync', async () =
     .mockReturnValueOnce(fresh.promise)
     .mockResolvedValue(base);
   const calls = get.mock.calls.length;
-  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' });
+  const input = screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' });
   fireEvent.change(input, { target: { value: '12' } });
   fireEvent.click(screen.getByRole('button', { name: 'requisitions.edit.actions.sync' }));
   await waitFor(() => expect(get.mock.calls.length).toBe(calls + 1));
@@ -2643,7 +2678,7 @@ it('uses the GET modified date to retry an uncertain Approve without another sav
 it('saves a resolved field conflict with the fresh server version', async () => {
   const user = userEvent.setup();
   const { base, queryClient } = await openEditor();
-  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }), {
     target: { value: '12' },
   });
   const put = vi
@@ -2823,7 +2858,7 @@ it.each(['submitted', 'node'] as const)(
 it('rechecks eligibility after the user resolves a field conflict on a submitted record', async () => {
   const user = userEvent.setup();
   const { base, queryClient } = await openEditor();
-  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (P1)' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'requestedQuantity: Product (10) (P1)' }), {
     target: { value: '12' },
   });
   const put = vi

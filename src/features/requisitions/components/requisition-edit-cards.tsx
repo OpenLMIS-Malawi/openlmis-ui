@@ -29,6 +29,7 @@ import {
 } from '@/features/requisitions/components/requisition-grid';
 import { useLiveGridLine } from '@/features/requisitions/hooks/use-live-grid-line';
 import { gridRowTone } from '@/features/requisitions/lib/grid-row-tone';
+import { requisitionProductName } from '@/features/requisitions/lib/malawi-product-name';
 import type { GridColumn } from '@/features/requisitions/lib/template';
 import { EMPTY_VALUE } from '@/lib/empty-value';
 import type { QuantityUnit } from '@/lib/quantity';
@@ -231,13 +232,13 @@ const RequisitionEditCardView = memo(function RequisitionEditCardView({
       <CardBand>
         <bdi>
           {model.product
-            ? `${productLabel(model.product)} (${model.product.productCode})`
+            ? `${requisitionProductName(model.product) || productLabel(model.product)} (${model.product.productCode})`
             : EMPTY_VALUE}
         </bdi>
         {remove && (
           <CardActions
             label={t('card-actions.actions-for', {
-              name: model.product?.fullProductName ?? '',
+              name: requisitionProductName(model.product) ?? '',
             })}
             actions={[
               {
@@ -246,7 +247,7 @@ const RequisitionEditCardView = memo(function RequisitionEditCardView({
                 data: { 'data-requisition-remove': model.line.id },
                 label: t('requisitions.edit.remove-product'),
                 name: t('requisitions.edit.remove-product-label', {
-                  product: model.product?.fullProductName ?? '',
+                  product: requisitionProductName(model.product) ?? '',
                 }),
                 icon: <Trash2Icon />,
                 destructive: true,

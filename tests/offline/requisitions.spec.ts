@@ -60,10 +60,10 @@ for (const language of ['en']) {
         })
         .toBe(1);
       await page.goto(`./requisitions/view/${requisition}?tab=fullSupply`);
-      await expect(page.getByText('Fixture Medicine', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText('Fixture Medicine (1)', { exact: true }).first()).toBeVisible();
       await expect.poll(async () => (await records(page, 'requisitionCopies')).length).toBe(1);
       await page.goto(`./requisitions/approve/batch?ids=${batchId}`);
-      await expect(page.getByText(/Fixture Medicine/).first()).toBeVisible();
+      await expect(page.getByText(/Fixture Medicine \(1\)/).first()).toBeVisible();
       await expect.poll(async () => (await records(page, 'requisitionCopies')).length).toBe(2);
       const copies = await records(page, 'requisitionCopies');
       await mkdir('.screenshots/FM-191', { recursive: true });
@@ -104,7 +104,7 @@ for (const language of ['en']) {
       });
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.goto(`./requisitions/view/${requisition}?tab=fullSupply`);
-      await expect(page.getByText('Fixture Medicine', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText('Fixture Medicine (1)', { exact: true }).first()).toBeVisible();
       await expect(page.getByText('Fixture Clinic', { exact: false }).first()).toBeVisible();
       const add = page.getByRole('button', {
         name: labels['requisitions.edit.add-product'],
@@ -114,10 +114,10 @@ for (const language of ['en']) {
       await expect(page.getByText('Available Medicine', { exact: true })).toBeVisible();
       await page.getByRole('checkbox', { name: /Available Medicine/ }).check();
       await page.getByRole('dialog').locator('button[type=submit]').click();
-      await expect(page.getByText('Available Medicine', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText('Available Medicine (1)', { exact: true }).first()).toBeVisible();
       await expect.poll(async () => (await records(page, 'requisitionDrafts')).length).toBe(1);
       await page.reload();
-      await expect(page.getByText('Available Medicine', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText('Available Medicine (1)', { exact: true }).first()).toBeVisible();
       await page.setViewportSize({ width: 390, height: 844 });
       await mkdir('.screenshots/FM-191', { recursive: true });
       await page.screenshot({
@@ -127,7 +127,7 @@ for (const language of ['en']) {
       await page.goto(`./requisitions/approve?program=${program}`);
       await expect(page.getByText('November 2026', { exact: true }).first()).toBeVisible();
       await page.goto(`./requisitions/approve/batch?ids=${batchId}`);
-      await expect(page.getByText(/Fixture Medicine/).first()).toBeVisible();
+      await expect(page.getByText(/Fixture Medicine \(1\)/).first()).toBeVisible();
       const quantity = page.getByRole('textbox').first();
       await quantity.fill('7');
       await expect.poll(async () => (await records(page, 'requisitionBatchDrafts')).length).toBe(1);

@@ -73,6 +73,7 @@ import { formatCurrency } from '@/features/requisitions/lib/currency';
 import { canRemoveLine, type LineDraft } from '@/features/requisitions/lib/draft';
 import { gridRowTone } from '@/features/requisitions/lib/grid-row-tone';
 import { filterLines, type RequisitionLine } from '@/features/requisitions/lib/lines';
+import { requisitionProductName } from '@/features/requisitions/lib/malawi-product-name';
 import type { PatientsData } from '@/features/requisitions/lib/patients';
 import { PATIENT_QUANTITY_COLUMNS } from '@/features/requisitions/lib/patients';
 import type { RequisitionLineItem } from '@/features/requisitions/lib/requisition';
@@ -509,7 +510,7 @@ export function RequisitionGridView({
         values: baselineModels.map((model) =>
           String(
             column.name === 'orderable.fullProductName'
-              ? (model.product?.fullProductName ?? '')
+              ? (requisitionProductName(model.product) ?? '')
               : column.name === 'orderable.productCode'
                 ? (model.product?.productCode ?? '')
                 : column.kind === 'unit'
@@ -878,7 +879,7 @@ const RequisitionProductRowView = memo(function RequisitionProductRowView({
               variant="destructive-ghost"
               size="icon-sm"
               aria-label={t('requisitions.edit.remove-product-label', {
-                product: model.product?.fullProductName ?? '',
+                product: requisitionProductName(model.product) ?? '',
               })}
               data-requisition-remove={model.line.id}
               disabled={editing?.pending}
@@ -1017,12 +1018,12 @@ function renderValue(
         (product?.productCode ?? null)
       ) : product ? (
         <bdi
-          title={product?.fullProductName ?? undefined}
+          title={requisitionProductName(product) ?? undefined}
           className={context.cards ? undefined : 'line-clamp-3 max-w-96 whitespace-normal'}
         >
           {context.cards
-            ? `${productLabel(product)} (${product.productCode})`
-            : product.fullProductName}
+            ? `${requisitionProductName(product) || productLabel(product)} (${product.productCode})`
+            : requisitionProductName(product)}
         </bdi>
       ) : null;
     case 'packSize':
@@ -1037,7 +1038,7 @@ function renderValue(
           <SkipCheckbox
             disabled
             checked={!!line.skipped}
-            aria-label={`${column.label}: ${product?.fullProductName ?? product?.productCode ?? ''}`}
+            aria-label={`${column.label}: ${requisitionProductName(product) ?? product?.productCode ?? ''}`}
           />
         </div>
       );
@@ -1065,7 +1066,7 @@ function renderValue(
         <AdjustmentsCell
           mode="view"
           cards={context.cards}
-          name={`${column.label}: ${text}, ${product?.fullProductName ?? product?.productCode ?? ''}`}
+          name={`${column.label}: ${text}, ${requisitionProductName(product) ?? product?.productCode ?? ''}`}
           onOpen={() => context.onAdjustments(line.id)}
         >
           {quantity}
@@ -1122,7 +1123,7 @@ function RequisitionEditCell({
 }) {
   const { editor } = editing;
   const id = model.line.id;
-  const rowLabel = `${model.product?.fullProductName ?? ''} (${model.product?.productCode ?? id})`;
+  const rowLabel = `${requisitionProductName(model.product) ?? ''} (${model.product?.productCode ?? id})`;
   const label = `${column.label}: ${rowLabel}`;
   const difference =
     error === 'requisitions.edit.validation.balance' &&

@@ -34,6 +34,7 @@ import { useGridWidths } from '@/features/requisitions/hooks/use-grid-widths';
 import { batchApprovable, batchRowTotals, batchTotals } from '@/features/requisitions/lib/batch';
 import type { BatchRequisition, BatchRow } from '@/features/requisitions/lib/batch-types';
 import { formatCurrency } from '@/features/requisitions/lib/currency';
+import { requisitionProductName } from '@/features/requisitions/lib/malawi-product-name';
 import { revealField } from '@/lib/reveal-field';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
@@ -83,10 +84,10 @@ const ProductRow = memo(function ProductRow({
       </TableCell>
       <TableCell sticky stickyOffset="var(--batch-code-width)" rowHeader>
         <div
-          title={row.product.fullProductName}
+          title={requisitionProductName(row.product) ?? undefined}
           className="line-clamp-3 max-w-96 whitespace-normal"
         >
-          {row.product.fullProductName}
+          {requisitionProductName(row.product)}
         </div>
       </TableCell>
       {records.map((record) => {
@@ -146,7 +147,7 @@ export const BatchGrid = memo(function BatchGrid({ ref }: { ref?: Ref<BatchGridH
       },
       {
         label: t('requisitions.batch.name'),
-        values: rows.map((r) => r.product.fullProductName),
+        values: rows.map((r) => requisitionProductName(r.product) ?? ''),
         min: 240,
       },
       ...records.flatMap(() => [
