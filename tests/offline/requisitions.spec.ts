@@ -87,9 +87,13 @@ for (const language of ['en']) {
       await page.goto(`./requisitions/view?facility=${home}&offline=true`);
       await expect(page.getByText('November 2026', { exact: true }).first()).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
-      await expect(
-        page.getByRole('columnheader', { name: labels['requisitions.offline.label'], exact: true }),
-      ).toBeVisible();
+      const offlineHelp = page.getByRole('button', {
+        name: labels['requisitions.offline.column-help-label'],
+        exact: true,
+      });
+      const offlineColumn = page.getByRole('columnheader').filter({ has: offlineHelp });
+      await expect(offlineColumn).toContainText(labels['requisitions.offline.label']);
+      await expect(offlineHelp).toBeVisible();
       await page.screenshot({
         path: `.screenshots/FM-191/view-offline-${language}-desktop.png`,
         fullPage: true,
