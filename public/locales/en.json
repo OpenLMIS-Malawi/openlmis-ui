@@ -997,6 +997,7 @@
   "lots.product": "Product",
   "lots.product-code": "Product Code",
   "lots.product-name": "Product Name",
+  "lots.search-by-batch-number": "Search By Batch Number",
   "lots.search-error": "Could not search products. Try again.",
   "lots.search-hint": "Showing {shown} of {count, number}. Type to search.",
   "lots.search-more": "Showing {shown} of {count, number}. Type more to narrow.",

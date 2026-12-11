@@ -30,6 +30,28 @@ describe('toLotsQuery', () => {
     expect(toLotsQuery({})).toEqual({ page: 0, size: 10, tradeItemIdIgnored: true });
   });
 
+  it('trims Batch Number and keeps it separate from the open batch', () => {
+    const search = lotsSearchSchema.parse({
+      lotCode: '  AbC-123  ',
+      lot: PRODUCT,
+      product: PRODUCT,
+      expiryFrom: '2019-01-01',
+    });
+    expect(search.lot).toBe(PRODUCT);
+    expect(toLotsQuery(search)).toEqual({
+      page: 0,
+      size: 10,
+      tradeItemIdIgnored: true,
+      lotCode: 'AbC-123',
+      orderableId: PRODUCT,
+      expirationDateFrom: '2019-01-01',
+    });
+    expect(hasLotFilters(lotsSearchSchema.parse({ lotCode: 'AbC' }))).toBe(true);
+    const blank = lotsSearchSchema.parse({ lotCode: '  ' });
+    expect(hasLotFilters(blank)).toBe(false);
+    expect(toLotsQuery(blank)).not.toHaveProperty('lotCode');
+  });
+
   it('sends the filters the URL holds, with the page counted from 0', () => {
     expect(
       toLotsQuery({
