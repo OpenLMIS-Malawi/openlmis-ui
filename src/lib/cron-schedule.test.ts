@@ -24,6 +24,25 @@ describe('parseSchedule', () => {
     expect(toCron(schedule)).toBe(cron);
   });
 
+  it.each([
+    {
+      cron: '0 0 8 ? * MON',
+      pattern: { frequency: 'weekly', weekday: '1' },
+      edited: '0 15 9 * * 1',
+    },
+    {
+      cron: '0 0 8 15 * ?',
+      pattern: { frequency: 'monthly', dayOfMonth: '15' },
+      edited: '0 15 9 15 * *',
+    },
+    { cron: '0 0 8 ? * *', pattern: { frequency: 'daily' }, edited: '0 15 9 * * *' },
+  ])('keeps $cron intact until the schedule changes', ({ cron, pattern, edited }) => {
+    const schedule = parseSchedule(cron);
+    expect(schedule).toMatchObject({ ...pattern, time: '08:00' });
+    expect(toCron(schedule)).toBe(cron);
+    expect(toCron({ ...schedule, time: '09:15' })).toBe(edited);
+  });
+
   it('keeps anything else as a custom schedule, as typed', () => {
     expect(parseSchedule('0 0/5 * * * *')).toMatchObject({
       frequency: 'custom',

@@ -17,7 +17,9 @@ export const cronScheduleSchema = z.object({
 export type CronSchedule = z.infer<typeof cronScheduleSchema>;
 
 // Spring cron uses seconds, minutes, hours, day of month, month and day of week.
-const SIMPLE_CRON = /^0 (\d{1,2}) (\d{1,2}) (\*|\d{1,2}) \* (\*|[0-6])$/;
+const SIMPLE_CRON =
+  /^0 (\d{1,2}) (\d{1,2}) ([*?]|\d{1,2}) \* ([*?0-6]|SUN|MON|TUE|WED|THU|FRI|SAT)$/i;
+const WEEKDAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const CRON_FIELD = /^[\dA-Za-z*?/,#-]+$/;
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -29,7 +31,9 @@ function validDay(day: string) {
 
 /** Keep complex expressions in Custom and recognize only simple recurrence patterns. */
 export function parseSchedule(cron: string): CronSchedule {
-  const [, minute, hour, day, weekday] = SIMPLE_CRON.exec(cron) ?? [];
+  const [, minute, hour, dayField, weekdayField] = SIMPLE_CRON.exec(cron) ?? [];
+  const day = dayField === '?' ? '*' : dayField;
+  const weekday = weekdayField === '?' ? '*' : weekdayField;
   if (
     !minute ||
     !hour ||
@@ -41,9 +45,10 @@ export function parseSchedule(cron: string): CronSchedule {
   ) {
     return { frequency: 'custom', weekday: '0', dayOfMonth: '1', time: '', cron };
   }
+  const namedDay = WEEKDAY_NAMES.indexOf(weekday.toUpperCase());
   return {
     frequency: day !== '*' ? 'monthly' : weekday !== '*' ? 'weekly' : 'daily',
-    weekday: weekday === '*' ? '0' : weekday,
+    weekday: namedDay >= 0 ? String(namedDay) : weekday === '*' ? '0' : weekday,
     dayOfMonth: day === '*' ? '1' : String(Number(day)),
     time: `${pad(hour)}:${pad(minute)}`,
     cron,
@@ -57,6 +62,15 @@ export function toCron({ frequency, weekday, dayOfMonth, time, cron }: CronSched
   const [, hour, minute] = match;
   const day = frequency === 'monthly' ? toWholeNumber(dayOfMonth) : '*';
   const dayOfWeek = frequency === 'weekly' ? weekday : '*';
+  const saved = parseSchedule(cron);
+  if (
+    saved.frequency === frequency &&
+    saved.time === time &&
+    (frequency !== 'weekly' || saved.weekday === weekday) &&
+    (frequency !== 'monthly' || saved.dayOfMonth === String(day))
+  ) {
+    return cron;
+  }
   return `0 ${Number(minute)} ${Number(hour)} ${day} * ${dayOfWeek}`;
 }
 
