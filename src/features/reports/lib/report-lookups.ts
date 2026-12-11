@@ -97,17 +97,19 @@ export function projectOptions(
   items: readonly unknown[],
   valueProperty: string,
   labelProperty: string | null,
+  useLabelAsValue = false,
 ): ReportChoice[] {
   const seen = new Set<string>();
   const choices: ReportChoice[] = [];
   for (const item of items) {
     if (!item || typeof item !== 'object') continue;
     const record = item as Record<string, unknown>;
-    const value = choiceText(record[valueProperty]);
+    const projectedValue = choiceText(record[valueProperty]);
+    const label = (labelProperty && choiceText(record[labelProperty])) || projectedValue;
+    const value = useLabelAsValue ? label : projectedValue;
     if (!value || seen.has(value)) continue;
     seen.add(value);
-    const label = labelProperty ? choiceText(record[labelProperty]) : '';
-    choices.push({ value, label: label || value });
+    choices.push({ value, label });
   }
   return choices;
 }

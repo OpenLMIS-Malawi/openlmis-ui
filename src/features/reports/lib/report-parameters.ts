@@ -59,10 +59,21 @@ type FieldBase = {
 export type ReportField = FieldBase &
   (
     | { kind: 'date' | 'boolean' | 'whole-number' | 'text' }
-    | { kind: 'choice'; source: ReportChoiceSource }
+    | { kind: 'choice' | 'multi-choice'; source: ReportChoiceSource }
   );
 
-export type ReportFormValues = Record<string, string | null>;
+export type ReportFormValues = Record<string, string | string[] | null>;
+
+export function isReportChoice(
+  field: ReportField,
+): field is Extract<ReportField, { source: ReportChoiceSource }> {
+  return field.kind === 'choice' || field.kind === 'multi-choice';
+}
+
+export function emptyReportFieldValue(field: ReportField) {
+  if (field.kind === 'multi-choice') return [];
+  return field.kind === 'choice' ? null : '';
+}
 
 const HELP: Record<string, ReportHelp> = {
   GeographicZone: 'geographic-zone',
@@ -95,7 +106,8 @@ export function classifyParameters(
   const list = parameters ?? [];
   const keys = new Map<string, string>();
   list.forEach((parameter, index) => {
-    if (!keys.has(parameter.name)) keys.set(parameter.name, `report-parameter-${index}`);
+    if (parameter.description !== 'multipleselect' && !keys.has(parameter.name))
+      keys.set(parameter.name, `report-parameter-${index}`);
   });
   return list.map((parameter, index) => {
     const base: FieldBase = {
@@ -106,6 +118,13 @@ export function classifyParameters(
       ...(HELP[parameter.name] ? { help: HELP[parameter.name] } : {}),
     };
     const hasOptions = (parameter.options?.length ?? 0) > 0;
+    if (parameter.description === 'multipleselect')
+      return {
+        ...base,
+        required: false,
+        kind: 'multi-choice',
+        source: choiceSource(parameter, keys, api),
+      };
     if (parameter.description === 'datepickers') return { ...base, kind: 'date' };
     if (parameter.description === 'booleanSelect' && !hasOptions)
       return { ...base, kind: 'boolean' };
@@ -121,12 +140,13 @@ export const emptyReportValues = (
   formats: ReportFormats,
 ): ReportFormValues => ({
   format: formats[0],
-  ...Object.fromEntries(fields.map((field) => [field.key, field.kind === 'choice' ? null : ''])),
+  ...Object.fromEntries(fields.map((field) => [field.key, emptyReportFieldValue(field)])),
 });
 
 const REQUIRED = 'reports.generate.required';
 
 function fieldSchema(field: ReportField) {
+  if (field.kind === 'multi-choice') return z.array(z.string());
   if (field.kind === 'whole-number')
     return wholeNumberText(
       {
@@ -163,6 +183,10 @@ export function serializeReportParams(
   const params: Record<string, string> = {};
   for (const field of fields) {
     const value = values[field.key];
+    if (Array.isArray(value)) {
+      params[field.name] = value.map((label) => label.replaceAll(',', ';;')).join(';');
+      continue;
+    }
     if (value === null || value === undefined) continue;
     const sent = field.kind === 'whole-number' ? toLatinDigits(value.trim()) : value;
     if (sent !== '') params[field.name] = sent;

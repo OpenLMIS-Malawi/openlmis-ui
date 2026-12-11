@@ -99,6 +99,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -1411,12 +1412,18 @@ type MultiComboboxFieldProps = FieldProps & {
   items: readonly ComboboxFieldItem[];
   placeholder?: string;
   emptyMessage: ReactNode;
+  addLabel?: (label: string) => string;
+  loading?: boolean;
+  searchOnly?: boolean;
   removeLabel: (label: string) => string;
   size?: 'default' | 'lg';
 };
 
 export function MultiComboboxField({
+  addLabel,
   label,
+  loading,
+  searchOnly = false,
   layout,
   description,
   required,
@@ -1431,10 +1438,20 @@ export function MultiComboboxField({
   const state = useFieldErrors(description);
   const { isInvalid, describedBy: ariaDescribedBy } = state;
   const anchor = useComboboxAnchor();
+  const [query, setQuery] = useState('');
+  const { contains } = useComboboxFilter();
   const selected = useMemo(() => {
     const chosen = new Set(field.state.value);
-    return items.filter((item) => chosen.has(item.value));
-  }, [items, field.state.value]);
+    if (!searchOnly) return items.filter((item) => chosen.has(item.value));
+    const itemByValue = new Map(items.map((item) => [item.value, item]));
+    return field.state.value
+      .map((value) => itemByValue.get(value))
+      .filter((item) => item !== undefined);
+  }, [items, field.state.value, searchOnly]);
+  const search = query.trim();
+  const filteredItems = searchOnly
+    ? items.filter((item) => search && contains(item.label, search) && !selected.includes(item))
+    : undefined;
 
   return (
     <FieldFrame
@@ -1450,7 +1467,10 @@ export function MultiComboboxField({
         isItemEqualToValue={(item, value) => item.value === value.value}
         itemToStringLabel={(item) => item.label}
         items={items}
+        filteredItems={filteredItems}
         multiple
+        onInputValueChange={searchOnly ? setQuery : undefined}
+        openOnInputClick={!searchOnly}
         onValueChange={(chosen, details) => {
           if (details.reason === 'escape-key' && chosen.length === 0)
             return details.allowPropagation();
@@ -1476,15 +1496,21 @@ export function MultiComboboxField({
                   onBlur={field.handleBlur}
                   placeholder={values.length === 0 ? placeholder : undefined}
                 />
+                {loading && <Spinner aria-hidden="true" />}
               </>
             )}
           </ComboboxValue>
         </ComboboxChips>
         <ComboboxContent anchor={anchor}>
-          <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
+          {(!searchOnly || search) && <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>}
           <ComboboxList>
             {(item: ComboboxFieldItem) => (
-              <ComboboxItem disabled={item.disabled} key={item.value} value={item}>
+              <ComboboxItem
+                aria-label={addLabel?.(item.label)}
+                disabled={item.disabled}
+                key={item.value}
+                value={item}
+              >
                 <span dir="auto">{item.label}</span>
               </ComboboxItem>
             )}

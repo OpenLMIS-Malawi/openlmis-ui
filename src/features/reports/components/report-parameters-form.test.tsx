@@ -12,7 +12,7 @@ import { downloadFile } from '@/lib/download-file';
 import { reportCaughtError } from '@/lib/report-error';
 import { httpError } from '@/test-utils/http-error';
 import { renderPage } from '@/test-utils/render-page';
-import { STOCK_ON_HAND, TIMELINESS } from '@/test-utils/report-templates';
+import { reportParameter, STOCK_ON_HAND, TIMELINESS } from '@/test-utils/report-templates';
 
 vi.mock('@/features/reports/api/api', async (original) => ({
   ...(await original<typeof import('@/features/reports/api/api')>()),
@@ -108,6 +108,58 @@ it('loads periods for the chosen program only, clearing Period and ignoring a la
     expect(screen.getByRole('combobox', { name: 'Period Name' })).toHaveValue(''),
   );
   expect(screen.getByRole('combobox', { name: 'Period Name' })).toBeDisabled();
+});
+
+it('submits multi-select display labels in selection order and clears tags when the parent changes', async () => {
+  const user = userEvent.setup();
+  const template = {
+    ...TIMELINESS,
+    supportedFormats: ['csv'],
+    templateParameters: [
+      reportParameter({ name: 'parent', displayName: 'Parent', options: ['First', 'Second'] }),
+      reportParameter({
+        name: 'batches',
+        displayName: 'Batches',
+        description: 'multipleselect',
+        required: true,
+        selectExpression: '/api/lots',
+        selectProperty: 'id',
+        displayProperty: 'name',
+        dependencies: [{ dependency: 'parent', placeholder: 'parent' }],
+      }),
+    ],
+  };
+  vi.mocked(fetchParameterOptions).mockResolvedValue([
+    { id: 'two', name: 'C,D,E' },
+    { id: 'one', name: 'A,B' },
+    { id: 'three', name: 'A,B' },
+  ]);
+  vi.mocked(generateReport).mockResolvedValue({ ...pdf(), filename: 'report.csv' });
+  renderPage(<ReportParametersForm template={template} module="malawi" userId={USER} />);
+  const batches = await screen.findByRole('combobox', { name: 'Batches' });
+  expect(batches).toBeDisabled();
+  await choose(user, 'Parent', 'First');
+  await waitFor(() => expect(batches).toBeEnabled());
+  await user.click(batches);
+  expect(screen.queryByRole('option')).not.toBeInTheDocument();
+  await user.type(batches, 'a');
+  await user.click(await screen.findByText('A,B'));
+  await user.type(batches, 'c');
+  await user.click(await screen.findByText('C,D,E'));
+  await user.click(screen.getByRole('button', { name: 'reports.generate.submit' }));
+  await waitFor(() =>
+    expect(generateReport).toHaveBeenCalledWith(
+      'malawi',
+      'timeliness',
+      'csv',
+      { parent: 'First', batches: 'A;;B;C;;D;;E', lang: 'en' },
+      expect.any(AbortSignal),
+    ),
+  );
+  await choose(user, 'Parent', 'Second');
+  expect(
+    screen.queryByRole('button', { name: 'reports.generate.remove-option' }),
+  ).not.toBeInTheDocument();
 });
 
 it('sends one exact request on a double Generate and keeps every value when it fails', async () => {

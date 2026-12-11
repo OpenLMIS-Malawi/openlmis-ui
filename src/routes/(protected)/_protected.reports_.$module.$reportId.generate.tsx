@@ -29,7 +29,7 @@ import {
   reportTemplateOptions,
 } from '@/features/reports/api/queries';
 import { ReportParametersForm } from '@/features/reports/components/report-parameters-form';
-import { classifyParameters } from '@/features/reports/lib/report-parameters';
+import { classifyParameters, isReportChoice } from '@/features/reports/lib/report-parameters';
 import { isNotFound } from '@/lib/http';
 import { RIGHTS } from '@/lib/rights';
 import { getReportingModules } from '@/lib/runtime-config';
@@ -56,7 +56,7 @@ export const Route = createFileRoute('/(protected)/_protected/reports_/$module/$
       assertSessionScope(scope);
       for (const field of classifyParameters(template.templateParameters, apiBase())) {
         if (
-          field.kind === 'choice' &&
+          isReportChoice(field) &&
           field.source.type === 'lookup' &&
           field.source.dependencies.length === 0
         )

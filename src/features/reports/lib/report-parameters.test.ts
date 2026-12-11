@@ -204,6 +204,22 @@ describe('reportParametersSchema and serializeReportParams', () => {
     ).toEqual({ Program: 'p1', Period: 'q1', lang: 'en' });
   });
 
+  it('sends one encoded entry for a multi-select and keeps an empty selection optional', () => {
+    const fields = classifyParameters(
+      [reportParameter({ name: 'batches', description: 'multipleselect', required: true })],
+      API,
+    );
+    const key = fields[0]?.key ?? '';
+    const defaults = emptyReportValues(fields, ['pdf']);
+    expect(defaults[key]).toEqual([]);
+    expect(reportParametersSchema(fields).safeParse(defaults).success).toBe(true);
+    expect(serializeReportParams(fields, defaults, 'en')).toEqual({ batches: '', lang: 'en' });
+    expect(serializeReportParams(fields, { ...defaults, [key]: [' A,B,C ', 'D'] }, 'en')).toEqual({
+      batches: ' A;;B;;C ;D',
+      lang: 'en',
+    });
+  });
+
   it('keeps false and zero, sends dates unchanged and lets a template lang win', () => {
     const fields = classifyParameters(
       [

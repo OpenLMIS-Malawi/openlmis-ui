@@ -12,10 +12,12 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { reportParameterOptionsOptions } from '@/features/reports/api/queries';
 import { IncompleteLookupError, projectOptions } from '@/features/reports/lib/report-lookups';
-import type {
-  ReportChoiceSource,
-  ReportField,
-  ReportFormValues,
+import {
+  emptyReportFieldValue,
+  isReportChoice,
+  type ReportChoiceSource,
+  type ReportField,
+  type ReportFormValues,
 } from '@/features/reports/lib/report-parameters';
 import { isRefused } from '@/lib/http';
 import { reportCaughtError } from '@/lib/report-error';
@@ -47,20 +49,21 @@ export const ReportParameterField = withForm({
           : undefined;
     const children = fields.filter(
       (other) =>
-        other.kind === 'choice' &&
+        isReportChoice(other) &&
         other.source.type === 'lookup' &&
         other.source.dependencies.some(({ parentKey }) => parentKey === parameter.key),
     );
     const listeners = children.length
       ? {
           onChange: () => {
-            for (const child of children) form.setFieldValue(child.key, null);
+            for (const child of children)
+              form.setFieldValue(child.key, emptyReportFieldValue(child));
           },
         }
       : undefined;
     const common = { label: parameter.label, required: parameter.required, description };
 
-    if (parameter.kind === 'choice')
+    if (isReportChoice(parameter))
       return (
         <ReportChoiceField
           form={form}
@@ -137,10 +140,11 @@ const ReportChoiceField = withForm({
       [dependencies, parents],
     );
     const lookup = source.type === 'lookup' ? source.lookup : null;
+    const multiple = field.kind === 'multi-choice';
     const select = useCallback(
       (items: unknown[]) =>
-        lookup ? projectOptions(items, lookup.valueProperty, lookup.labelProperty) : [],
-      [lookup],
+        lookup ? projectOptions(items, lookup.valueProperty, lookup.labelProperty, multiple) : [],
+      [lookup, multiple],
     );
     const query = useQuery({
       ...reportParameterOptionsOptions(userId, lookup ?? { method: 'GET', path: '' }, params ?? {}),
@@ -161,36 +165,45 @@ const ReportChoiceField = withForm({
     const unsupported = source.type === 'unsupported';
     const blocked = unsupported || waitingFor.length > 0 || loading || (failed && !query.data);
 
+    const common = {
+      label: field.label,
+      required: field.required,
+      description:
+        waitingFor.length > 0
+          ? t('reports.generate.choose-parent-first', { name: waitingFor.join(', ') })
+          : description,
+      loading,
+      disabled: blocked,
+      items,
+      placeholder: loading
+        ? loadingKey
+          ? t(loadingKey)
+          : t('reports.generate.loading-field', { name: field.label })
+        : !blocked && items.length === 0
+          ? t('reports.generate.no-choices')
+          : t('reports.generate.select-option'),
+      emptyMessage: t('reports.generate.no-matches'),
+      size: 'lg' as const,
+    };
     return (
       <div className="flex flex-col gap-2" data-report-field={field.key}>
         <form.AppField name={field.key} listeners={listeners}>
-          {(control) => (
-            <control.ComboboxField
-              label={field.label}
-              required={field.required}
-              description={
-                waitingFor.length > 0
-                  ? t('reports.generate.choose-parent-first', { name: waitingFor.join(', ') })
-                  : description
-              }
-              loading={loading}
-              disabled={blocked}
-              items={items}
-              placeholder={
-                loading
-                  ? loadingKey
-                    ? t(loadingKey)
-                    : t('reports.generate.loading-field', { name: field.label })
-                  : !blocked && items.length === 0
-                    ? t('reports.generate.no-choices')
-                    : t('reports.generate.select-option')
-              }
-              emptyMessage={t('reports.generate.no-matches')}
-              clearLabel={t('reports.generate.clear-choice', { name: field.label })}
-              virtualized
-              size="lg"
-            />
-          )}
+          {(control) =>
+            multiple ? (
+              <control.MultiComboboxField
+                {...common}
+                searchOnly
+                addLabel={(name) => t('reports.generate.add-option', { name })}
+                removeLabel={(name) => t('reports.generate.remove-option', { name })}
+              />
+            ) : (
+              <control.ComboboxField
+                {...common}
+                clearLabel={t('reports.generate.clear-choice', { name: field.label })}
+                virtualized
+              />
+            )
+          }
         </form.AppField>
         {unsupported && (
           <Alert variant="destructive">
