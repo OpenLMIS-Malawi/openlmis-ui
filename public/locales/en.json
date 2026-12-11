@@ -1108,6 +1108,7 @@
   "nav.offline-events": "Offline Events",
   "nav.orders": "Orders",
   "nav.orders.fulfill": "Fulfill Orders",
+  "nav.orders.health-centre-orders": "View Health Centre Orders",
   "nav.orders.proof-of-delivery": "Manage Proof Of Delivery",
   "nav.orders.view": "View Orders",
   "nav.reports": "Reports",

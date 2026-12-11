@@ -51,6 +51,7 @@ import { Route as protectedProtectedBuqCreateRouteImport } from './routes/(prote
 import { Route as protectedProtectedBuqNationalApprovalRouteImport } from './routes/(protected)/_protected.buq.national-approval'
 import { Route as protectedProtectedBuqPrepareRouteImport } from './routes/(protected)/_protected.buq.prepare'
 import { Route as protectedProtectedOrdersFulfillmentRouteImport } from './routes/(protected)/_protected.orders.fulfillment'
+import { Route as protectedProtectedOrdersHealthCentreOrdersRouteImport } from './routes/(protected)/_protected.orders.health-centre-orders'
 import { Route as protectedProtectedOrdersProofOfDeliveryRouteImport } from './routes/(protected)/_protected.orders.proof-of-delivery'
 import { Route as protectedProtectedOrdersViewRouteImport } from './routes/(protected)/_protected.orders.view'
 import { Route as protectedProtectedProfileIndexRouteImport } from './routes/(protected)/_protected.profile.index'
@@ -351,6 +352,12 @@ const protectedProtectedOrdersFulfillmentRoute =
   protectedProtectedOrdersFulfillmentRouteImport.update({
     id: '/orders/fulfillment',
     path: '/orders/fulfillment',
+    getParentRoute: () => protectedProtectedRoute,
+  } as any)
+const protectedProtectedOrdersHealthCentreOrdersRoute =
+  protectedProtectedOrdersHealthCentreOrdersRouteImport.update({
+    id: '/orders/health-centre-orders',
+    path: '/orders/health-centre-orders',
     getParentRoute: () => protectedProtectedRoute,
   } as any)
 const protectedProtectedOrdersProofOfDeliveryRoute =
@@ -738,6 +745,7 @@ export interface FileRoutesByFullPath {
   '/buq/national-approval': typeof protectedProtectedBuqNationalApprovalRoute
   '/buq/prepare': typeof protectedProtectedBuqPrepareRoute
   '/orders/fulfillment': typeof protectedProtectedOrdersFulfillmentRoute
+  '/orders/health-centre-orders': typeof protectedProtectedOrdersHealthCentreOrdersRoute
   '/orders/proof-of-delivery': typeof protectedProtectedOrdersProofOfDeliveryRoute
   '/orders/view': typeof protectedProtectedOrdersViewRoute
   '/profile/notifications': typeof protectedProtectedProfileNotificationsRoute
@@ -835,6 +843,7 @@ export interface FileRoutesByTo {
   '/buq/national-approval': typeof protectedProtectedBuqNationalApprovalRoute
   '/buq/prepare': typeof protectedProtectedBuqPrepareRoute
   '/orders/fulfillment': typeof protectedProtectedOrdersFulfillmentRoute
+  '/orders/health-centre-orders': typeof protectedProtectedOrdersHealthCentreOrdersRoute
   '/orders/proof-of-delivery': typeof protectedProtectedOrdersProofOfDeliveryRoute
   '/orders/view': typeof protectedProtectedOrdersViewRoute
   '/profile/notifications': typeof protectedProtectedProfileNotificationsRoute
@@ -935,6 +944,7 @@ export interface FileRoutesById {
   '/(protected)/_protected/buq/national-approval': typeof protectedProtectedBuqNationalApprovalRoute
   '/(protected)/_protected/buq/prepare': typeof protectedProtectedBuqPrepareRoute
   '/(protected)/_protected/orders/fulfillment': typeof protectedProtectedOrdersFulfillmentRoute
+  '/(protected)/_protected/orders/health-centre-orders': typeof protectedProtectedOrdersHealthCentreOrdersRoute
   '/(protected)/_protected/orders/proof-of-delivery': typeof protectedProtectedOrdersProofOfDeliveryRoute
   '/(protected)/_protected/orders/view': typeof protectedProtectedOrdersViewRoute
   '/(protected)/_protected/profile/notifications': typeof protectedProtectedProfileNotificationsRoute
@@ -1036,6 +1046,7 @@ export interface FileRouteTypes {
     | '/buq/national-approval'
     | '/buq/prepare'
     | '/orders/fulfillment'
+    | '/orders/health-centre-orders'
     | '/orders/proof-of-delivery'
     | '/orders/view'
     | '/profile/notifications'
@@ -1133,6 +1144,7 @@ export interface FileRouteTypes {
     | '/buq/national-approval'
     | '/buq/prepare'
     | '/orders/fulfillment'
+    | '/orders/health-centre-orders'
     | '/orders/proof-of-delivery'
     | '/orders/view'
     | '/profile/notifications'
@@ -1232,6 +1244,7 @@ export interface FileRouteTypes {
     | '/(protected)/_protected/buq/national-approval'
     | '/(protected)/_protected/buq/prepare'
     | '/(protected)/_protected/orders/fulfillment'
+    | '/(protected)/_protected/orders/health-centre-orders'
     | '/(protected)/_protected/orders/proof-of-delivery'
     | '/(protected)/_protected/orders/view'
     | '/(protected)/_protected/profile/notifications'
@@ -1592,6 +1605,13 @@ declare module '@tanstack/react-router' {
       path: '/orders/fulfillment'
       fullPath: '/orders/fulfillment'
       preLoaderRoute: typeof protectedProtectedOrdersFulfillmentRouteImport
+      parentRoute: typeof protectedProtectedRoute
+    }
+    '/(protected)/_protected/orders/health-centre-orders': {
+      id: '/(protected)/_protected/orders/health-centre-orders'
+      path: '/orders/health-centre-orders'
+      fullPath: '/orders/health-centre-orders'
+      preLoaderRoute: typeof protectedProtectedOrdersHealthCentreOrdersRouteImport
       parentRoute: typeof protectedProtectedRoute
     }
     '/(protected)/_protected/orders/proof-of-delivery': {
@@ -2107,6 +2127,7 @@ interface protectedProtectedRouteChildren {
   protectedProtectedBuqNationalApprovalRoute: typeof protectedProtectedBuqNationalApprovalRoute
   protectedProtectedBuqPrepareRoute: typeof protectedProtectedBuqPrepareRoute
   protectedProtectedOrdersFulfillmentRoute: typeof protectedProtectedOrdersFulfillmentRoute
+  protectedProtectedOrdersHealthCentreOrdersRoute: typeof protectedProtectedOrdersHealthCentreOrdersRoute
   protectedProtectedOrdersProofOfDeliveryRoute: typeof protectedProtectedOrdersProofOfDeliveryRoute
   protectedProtectedOrdersViewRoute: typeof protectedProtectedOrdersViewRoute
   protectedProtectedRequisitionsApproveRoute: typeof protectedProtectedRequisitionsApproveRoute
@@ -2220,6 +2241,8 @@ const protectedProtectedRouteChildren: protectedProtectedRouteChildren = {
   protectedProtectedBuqPrepareRoute: protectedProtectedBuqPrepareRoute,
   protectedProtectedOrdersFulfillmentRoute:
     protectedProtectedOrdersFulfillmentRoute,
+  protectedProtectedOrdersHealthCentreOrdersRoute:
+    protectedProtectedOrdersHealthCentreOrdersRoute,
   protectedProtectedOrdersProofOfDeliveryRoute:
     protectedProtectedOrdersProofOfDeliveryRoute,
   protectedProtectedOrdersViewRoute: protectedProtectedOrdersViewRoute,
