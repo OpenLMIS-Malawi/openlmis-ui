@@ -137,6 +137,7 @@ export type EventKindConfig = {
   reasonRequired: boolean;
   lockedDefaultReason: boolean;
   stockCardPickerExpiry: boolean;
+  keepStockCardBatchField: boolean;
   reasonComments: boolean;
   counterpartyCommentName: ((name: string | null | undefined) => boolean) | null;
   reasons: ((assignments: readonly ValidReasonAssignment[]) => Reason[]) | null;
@@ -190,6 +191,7 @@ export const EVENT_KINDS = {
     reasonRequired: true,
     lockedDefaultReason: false,
     stockCardPickerExpiry: false,
+    keepStockCardBatchField: true,
     reasonComments: true,
     counterpartyCommentName: null,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
@@ -250,6 +252,7 @@ export const EVENT_KINDS = {
     reasonRequired: true,
     lockedDefaultReason: true,
     stockCardPickerExpiry: true,
+    keepStockCardBatchField: false,
     reasonComments: false,
     counterpartyCommentName: isMalawiCounterpartyCommentName,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
@@ -310,6 +313,7 @@ export const EVENT_KINDS = {
     reasonRequired: true,
     lockedDefaultReason: true,
     stockCardPickerExpiry: false,
+    keepStockCardBatchField: false,
     reasonComments: false,
     counterpartyCommentName: isMalawiCounterpartyCommentName,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
@@ -378,6 +382,7 @@ export const EVENT_KINDS = {
     reasonRequired: false,
     lockedDefaultReason: false,
     stockCardPickerExpiry: false,
+    keepStockCardBatchField: false,
     reasonComments: false,
     counterpartyCommentName: null,
     reasons: null,

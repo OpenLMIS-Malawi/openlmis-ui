@@ -111,9 +111,13 @@ it('uploads a frozen Issue body with its recorded comments', async () => {
   const deps = dependencies();
   await syncStockEvents(getLocalDb(), event.userId, deps);
   expect(deps.send).toHaveBeenCalledWith(expect.objectContaining({ postBody: event.postBody }));
-  expect(JSON.parse(event.postBody).lineItems[0]).toMatchObject({
-    reasonFreeText: 'Recorded remark',
-    destinationFreeText: 'Recorded destination comment',
+  expect(JSON.parse(event.postBody)).toMatchObject({
+    lineItems: [
+      {
+        reasonFreeText: 'Recorded remark',
+        destinationFreeText: 'Recorded destination comment',
+      },
+    ],
   });
 });
 

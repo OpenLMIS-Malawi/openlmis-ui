@@ -118,6 +118,7 @@ describe('ProductLotPicker', () => {
           { ...card, lot: { id: 'earlier', lotCode: 'SAME', expirationDate: '2030-01-03' } },
           { ...card, lot: { id: 'undated', lotCode: 'UNDATED', expirationDate: null } },
         ],
+        device: undefined,
       },
     );
     const onAdd = vi.fn();
@@ -261,10 +262,13 @@ it.each([true, false])(
       { queryClient },
     );
     expect(await screen.findByRole('combobox', { name: 'Product' })).toHaveValue('Aspirin');
-    expect(screen.queryByText('Product') === null).toBe(noLot);
-    if (noLot)
-      expect(screen.queryByRole('combobox', { name: 'Batch Number' })).not.toBeInTheDocument();
-    else expect(screen.getByRole('combobox', { name: 'Batch Number' })).toHaveTextContent('LOT');
+    const batch = screen.getByRole('combobox', { name: 'Batch Number' });
+    if (noLot) {
+      expect(batch).toBeDisabled();
+      expect(batch).toHaveTextContent('No Batch Defined');
+    } else {
+      expect(batch).toHaveTextContent('LOT');
+    }
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(onAdd).toHaveBeenCalledWith(offered, !noLot);
     await user.click(screen.getByRole('combobox', { name: 'Product' }));

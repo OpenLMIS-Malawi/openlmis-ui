@@ -189,7 +189,7 @@ function StockCardLotPicker({
   bundleScope,
 }: BaseProps & { cardFilter: EventCardFilter }) {
   const { t, i18n } = useTranslation();
-  const { copy, stockCardPickerExpiry } = EVENT_KINDS[kind];
+  const { copy, stockCardPickerExpiry, keepStockCardBatchField } = EVENT_KINDS[kind];
   const id = useId();
   const {
     data: { cards },
@@ -216,7 +216,9 @@ function StockCardLotPicker({
   if (lots.length === 1 && selectedLotId !== lotId) setLotId(selectedLotId);
   const pickedLot = lots.find((item) => item.value === selectedLotId);
   const pickedCard = pickedLot?.card;
-  const joined = !products.some((item) => item.cards.some((card) => card.lot !== null));
+  const joined =
+    !keepStockCardBatchField &&
+    !products.some((item) => item.cards.some((card) => card.lot !== null));
   useEffect(() => {
     rememberPickerLayout(kind, programId, joined ? 'joined' : 'labelled');
   }, [kind, programId, joined]);
