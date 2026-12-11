@@ -96,6 +96,46 @@ describe('NotificationSettings', () => {
     expect(screen.queryByText('profile.notifications.digest-email-only')).not.toBeInTheDocument();
   });
 
+  it.each([1000, 390])(
+    'edits a saved monthly digest at %ipx and omits the schedule when off',
+    async (width) => {
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
+      const monthly: DigestSubscription = {
+        digestConfiguration: { id: 'd1' },
+        preferredChannel: 'EMAIL',
+        useDigest: true,
+        cronExpression: '0 5 17 1 * *',
+      };
+      vi.mocked(fetchSubscriptions).mockResolvedValue([monthly]);
+      const { user, queryClient } = await renderSettings();
+      const day = screen.getByRole('textbox', { name: /cron.day-of-month/ });
+      const save = screen.getByRole('button', { name: 'profile.notifications.save' });
+      expect(day).toHaveValue('1');
+      expect(save).toBeDisabled();
+
+      await user.clear(day);
+      await user.type(day, '31');
+      const changed = { ...monthly, cronExpression: '0 5 17 31 * *' };
+      vi.mocked(fetchSubscriptions).mockResolvedValue([changed]);
+      await user.click(save);
+      await waitFor(() => {
+        expect(saveSubscriptions).toHaveBeenLastCalledWith('u1', [changed]);
+        expect(queryClient.isMutating()).toBe(0);
+      });
+
+      await user.click(digestSwitch());
+      expect(screen.queryByRole('textbox', { name: /cron.day-of-month/ })).toBeNull();
+      const off: DigestSubscription = {
+        digestConfiguration: { id: 'd1' },
+        preferredChannel: 'EMAIL',
+        useDigest: false,
+      };
+      vi.mocked(fetchSubscriptions).mockResolvedValue([off]);
+      await user.click(save);
+      await waitFor(() => expect(saveSubscriptions).toHaveBeenLastCalledWith('u1', [off]));
+    },
+  );
+
   it('keeps what was saved on screen when the refresh after a save fails', async () => {
     const { user, queryClient } = await renderSettings();
     await user.click(digestSwitch());

@@ -39,19 +39,16 @@ import {
   countDigestChanges,
   type DigestRow,
   digestFormSchema,
-  FREQUENCIES,
-  type Frequency,
   tagLabel,
-  toCron,
   toDigestRows,
   toSubscriptions,
-  WEEKDAYS,
 } from '@/features/profile/lib/digest';
 import type { DigestConfiguration, DigestSubscription } from '@/features/profile/lib/types';
 import { useCardLayout } from '@/hooks/use-card-view';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { apiErrorText } from '@/lib/api-error';
+import { FREQUENCIES, type Frequency, toCron, WEEKDAYS } from '@/lib/cron-schedule';
 import { reportApiError } from '@/lib/report-error';
 import { revealField } from '@/lib/reveal-field';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
@@ -165,7 +162,7 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
   ];
   const frequencies = FREQUENCIES.map((value) => ({
     value,
-    label: t(`profile.notifications.${value}`),
+    label: t(value === 'monthly' ? 'cron.monthly' : `profile.notifications.${value}`),
   }));
   const weekdays = useMemo(() => {
     const format = new Intl.DateTimeFormat(i18n.language, { weekday: 'long' });
@@ -234,6 +231,17 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
               items={weekdays}
               label={named(t('profile.notifications.weekday'))}
               layout="inline"
+            />
+          )}
+        </form.AppField>
+      ),
+      dayOfMonth: (
+        <form.AppField name={`rows[${index}].schedule.dayOfMonth`}>
+          {(field) => (
+            <field.NumberField
+              label={cards ? named(t('cron.day-of-month')) : t('cron.day-of-month')}
+              layout={cards ? 'inline' : 'stacked'}
+              required
             />
           )}
         </form.AppField>
@@ -348,6 +356,11 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
                             {fields.weekday}
                           </CardControlRow>
                         )}
+                        {row.useDigest && row.schedule.frequency === 'monthly' && (
+                          <CardControlRow label={t('cron.day-of-month')}>
+                            {fields.dayOfMonth}
+                          </CardControlRow>
+                        )}
                         {row.useDigest && (
                           <CardControlRow
                             label={t(
@@ -388,6 +401,9 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
                                 <div className="min-w-28">{fields.frequency}</div>
                                 {row.schedule.frequency === 'weekly' && (
                                   <div className="min-w-36">{fields.weekday}</div>
+                                )}
+                                {row.schedule.frequency === 'monthly' && (
+                                  <div className="w-28">{fields.dayOfMonth}</div>
                                 )}
                                 <div
                                   className={row.schedule.frequency === 'custom' ? 'w-44' : 'w-32'}
