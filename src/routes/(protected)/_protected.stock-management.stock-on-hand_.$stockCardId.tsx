@@ -75,6 +75,7 @@ import { openReport } from '@/lib/open-report';
 import { hasProgramGrant } from '@/lib/permissions';
 import type { QuantityUnit } from '@/lib/quantity';
 import { reportCaughtError } from '@/lib/report-error';
+import { getSessionScope, SessionEndedError } from '@/lib/session-scope';
 import { withShownReversals } from '@/lib/stock-labels';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 import { readStockCardOnDevice } from '@/routes/-home-stock-read';
@@ -268,8 +269,12 @@ function StockCardHeaderWithThresholds({
   const { id, historyGeneration } = card;
   useEffect(() => {
     if (!stockPeriods || !historyGeneration) return;
+    const scope = getSessionScope();
     void mergeStockCardThresholds(id, userId, historyGeneration, stockPeriods).catch(
-      (error: unknown) => reportCaughtError(error, {}),
+      (error: unknown) => {
+        if (!(error instanceof SessionEndedError) && scope === getSessionScope())
+          reportCaughtError(error, {});
+      },
     );
   }, [id, userId, historyGeneration, stockPeriods]);
   return <StockCardHeader card={stockPeriods ? { ...card, stockPeriods } : card} unit={unit} />;
