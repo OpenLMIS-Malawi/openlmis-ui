@@ -1320,7 +1320,18 @@ it.each([true, false])(
         device: undefined,
       }),
     );
-    await add(user, 'No Batch Defined');
+    if (enabled) {
+      await add(user, 'No Batch Defined');
+    } else {
+      await user.click(await screen.findByRole('combobox', { name: 'Product' }));
+      await user.click(await screen.findByRole('option', { name: 'Aspirin' }));
+      const batch = screen.getByRole('combobox', { name: 'Batch Number' });
+      expect(batch).toBeDisabled();
+      expect(batch).toHaveTextContent('No Batch Defined');
+      const addProduct = screen.getByRole('button', { name: 'Add' });
+      expect(addProduct).toBeEnabled();
+      await user.click(addProduct);
+    }
     for (const name of ['Batch Number', 'Expiry Date', 'VVM Status']) {
       expect(!!screen.queryByRole('columnheader', { name })).toBe(enabled);
     }
@@ -1687,7 +1698,9 @@ it('retains draft lot and VVM columns when refreshed stock no longer offers them
       device: undefined,
     });
   });
-  await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Batch Number' })).toBeNull());
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'Batch Number' })).toBeDisabled(),
+  );
   for (const name of ['Batch Number', 'Expiry Date', 'VVM Status']) {
     expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
   }
