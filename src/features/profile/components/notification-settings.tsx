@@ -69,7 +69,7 @@ export function NotificationSettings({ userId, hasContactDetails }: Notification
   const configurations = useQuery({ ...digestConfigurationsOptions(), enabled: hasContactDetails });
   const subscriptions = useQuery({ ...subscriptionsOptions(userId), enabled: hasContactDetails });
 
-  if (configurations.data && subscriptions.data) {
+  if (hasContactDetails && configurations.data && subscriptions.data) {
     return (
       <DigestForm
         configurations={configurations.data}
@@ -119,13 +119,13 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
 
   const save = useSessionMutation({
     onError: reportApiError,
-    mutationFn: (rows: DigestRow[]) => saveSubscriptions(userId, toSubscriptions(rows)),
+    mutationFn: (subscriptions: DigestSubscription[]) => saveSubscriptions(userId, subscriptions),
     onSuccess: () => {
       toast.success(t('profile.notifications.saved-title'), {
         description: t('profile.notifications.saved'),
       });
     },
-    onSettled: async (_, error, rows) => {
+    onSettled: async (_, error, posted) => {
       const options = subscriptionsOptions(userId);
       const saved = await queryClient
         .fetchQuery({ ...options, staleTime: 0 })
@@ -133,7 +133,7 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
       if (!save.isCurrent()) return;
       if (error) return;
       // The form starts again from what the server now holds; if it cannot be read, from what it took.
-      const next = saved ?? toSubscriptions(rows);
+      const next = saved ?? posted;
       if (!saved) queryClient.setQueryData(options.queryKey, next);
       form.reset({ rows: toDigestRows(configurations, next) });
     },
@@ -143,7 +143,8 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
     defaultValues: { rows: savedRows },
     validationLogic: revalidateLogic({ mode: 'submit', modeAfterSubmission: 'change' }),
     validators: { onDynamic: digestFormSchema },
-    onSubmit: ({ value }) => save.mutateAsync(value.rows).catch(() => undefined),
+    onSubmit: ({ value }) =>
+      save.mutateAsync(toSubscriptions(value.rows, subscriptions)).catch(() => undefined),
     onSubmitInvalid: () =>
       requestAnimationFrame(() => {
         const target = document
@@ -156,10 +157,7 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
   const changes = countDigestChanges(savedRows, rows);
   const guard = useDiscardGuard(changes > 0);
 
-  const channels = (useDigest: boolean) => [
-    { value: 'EMAIL', label: t('profile.notifications.email') },
-    { value: 'SMS', label: t('profile.notifications.sms'), disabled: useDigest },
-  ];
+  const emailDigests = rows.filter((row) => row.channel === 'EMAIL' && row.useDigest);
   const frequencies = FREQUENCIES.map((value) => ({
     value,
     label: t(value === 'monthly' ? 'cron.monthly' : `profile.notifications.${value}`),
@@ -175,30 +173,18 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
 
   const rowFields = (row: DigestRow, index: number) => {
     const named = (control: string) => `${tagLabel(row.tag)} ${control}`;
+    const readOnly = row.channel === 'SMS';
     return {
       channel: (
-        <form.AppField name={`rows[${index}].channel`}>
-          {(field) => (
-            <field.SelectField
-              items={channels(row.useDigest)}
-              label={named(t('profile.notifications.channel'))}
-              layout="inline"
-            />
-          )}
-        </form.AppField>
+        <span className="text-sm">
+          {t(readOnly ? 'profile.notifications.sms' : 'profile.notifications.email')}
+        </span>
       ),
       digest: (
-        <form.AppField
-          listeners={{
-            onChange: ({ value }) => {
-              if (value && form.getFieldValue(`rows[${index}].channel`) !== 'EMAIL')
-                form.setFieldValue(`rows[${index}].channel`, 'EMAIL');
-            },
-          }}
-          name={`rows[${index}].useDigest`}
-        >
+        <form.AppField name={`rows[${index}].useDigest`}>
           {(field) => (
             <field.SwitchField
+              disabled={readOnly}
               label={named(t('profile.notifications.use-digest'))}
               layout="inline"
             />
@@ -217,6 +203,7 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
         >
           {(field) => (
             <field.SelectField
+              disabled={readOnly}
               items={frequencies}
               label={named(t('profile.notifications.frequency'))}
               layout="inline"
@@ -228,6 +215,7 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
         <form.AppField name={`rows[${index}].schedule.weekday`}>
           {(field) => (
             <field.SelectField
+              disabled={readOnly}
               items={weekdays}
               label={named(t('profile.notifications.weekday'))}
               layout="inline"
@@ -239,6 +227,7 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
         <form.AppField name={`rows[${index}].schedule.dayOfMonth`}>
           {(field) => (
             <field.NumberField
+              disabled={readOnly}
               label={cards ? named(t('cron.day-of-month')) : t('cron.day-of-month')}
               layout={cards ? 'inline' : 'stacked'}
               required
@@ -251,6 +240,7 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
           <form.AppField name={`rows[${index}].schedule.cron`}>
             {(field) => (
               <field.TextField
+                disabled={readOnly}
                 autoComplete="off"
                 description={t('profile.notifications.cron-description', {
                   example: CRON_EXAMPLE,
@@ -266,6 +256,7 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
           <form.AppField name={`rows[${index}].schedule.time`}>
             {(field) => (
               <field.TextField
+                disabled={readOnly}
                 dir="ltr"
                 label={named(t('profile.notifications.time'))}
                 layout="inline"
@@ -421,9 +412,9 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
               </DataTableCard>
             )}
           </div>
-          {rows.some((row) => row.useDigest) && (
+          {emailDigests.length > 0 && (
             <p className="text-muted-foreground text-sm">
-              {rows.some((row) => row.useDigest && row.schedule.frequency === 'custom')
+              {emailDigests.some((row) => row.schedule.frequency === 'custom')
                 ? t('profile.notifications.digest-hint', { example: CRON_EXAMPLE })
                 : t('profile.notifications.digest-email-only')}
             </p>

@@ -57,7 +57,7 @@ describe('toSubscriptions', () => {
     (cronExpression) => {
       const digest = { ...subscriptions[0], cronExpression };
       const rows = toDigestRows(configurations, [digest]);
-      expect(toSubscriptions(rows)).toEqual([
+      expect(toSubscriptions(rows, [digest])).toEqual([
         { digestConfiguration: { id: 'd1' }, preferredChannel: 'EMAIL', useDigest: false },
         digest,
       ]);
@@ -73,7 +73,7 @@ describe('countDigestChanges', () => {
     const [first, second] = rows;
     expect(
       countDigestChanges(rows, [
-        { ...first, channel: 'SMS' },
+        { ...first, useDigest: true },
         { ...second, schedule: { ...second.schedule, time: '10:00' } },
       ]),
     ).toBe(2);
@@ -99,14 +99,6 @@ describe('digestFormSchema', () => {
 
   it('accepts the saved settings', () => {
     expect(messages(rows)).toBeUndefined();
-  });
-
-  it('sends a digest by email only', () => {
-    const [first, second] = rows;
-    expect(messages([first, { ...second, channel: 'SMS' }])).toEqual([
-      ['rows.1.channel', 'profile.notifications.digest-email-only'],
-    ]);
-    expect(messages([{ ...first, channel: 'SMS' }, second])).toBeUndefined();
   });
 
   it('needs a time, or a valid custom expression, for a digest', () => {

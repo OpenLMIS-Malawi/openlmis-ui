@@ -5,7 +5,6 @@ import {
   type DigestSubscription,
   NOTIFICATION_CHANNELS,
 } from '@/features/profile/lib/types';
-
 import {
   type CronSchedule,
   cronScheduleSchema,
@@ -71,31 +70,48 @@ export function toDigestRows(
   });
 }
 
-export function toSubscriptions(rows: DigestRow[]): DigestSubscription[] {
-  return rows.map(({ configurationId, channel, useDigest, schedule }) => ({
+function emailSubscription({
+  configurationId,
+  useDigest,
+  schedule,
+}: DigestRow): DigestSubscription {
+  return {
     digestConfiguration: { id: configurationId },
-    preferredChannel: channel,
+    preferredChannel: 'EMAIL',
     useDigest,
     ...(useDigest && { cronExpression: toCron(schedule) }),
-  }));
+  };
 }
 
-/** How many notifications would save differently from how they were loaded. */
+export function toSubscriptions(
+  rows: DigestRow[],
+  saved: DigestSubscription[],
+): DigestSubscription[] {
+  const sms: DigestSubscription[] = [];
+  for (const { digestConfiguration, preferredChannel, useDigest, cronExpression } of saved) {
+    if (preferredChannel === 'SMS') {
+      sms.push({
+        digestConfiguration: { id: digestConfiguration.id },
+        preferredChannel,
+        useDigest,
+        ...(cronExpression !== undefined && { cronExpression }),
+      });
+    }
+  }
+  return [...sms, ...rows.filter((row) => row.channel === 'EMAIL').map(emailSubscription)];
+}
+
+/** How many editable notifications would save differently from how they were loaded. */
 export function countDigestChanges(saved: DigestRow[], rows: DigestRow[]): number {
-  const before = toSubscriptions(saved).map((item) => JSON.stringify(item));
-  return toSubscriptions(rows).filter((item, index) => JSON.stringify(item) !== before[index])
-    .length;
+  return rows.filter(
+    (row, index) =>
+      row.channel === 'EMAIL' &&
+      JSON.stringify(emailSubscription(row)) !== JSON.stringify(emailSubscription(saved[index])),
+  ).length;
 }
 
 const rowSchema = rowFields.superRefine(({ useDigest, channel, schedule }, context) => {
-  if (!useDigest) return;
-  if (channel !== 'EMAIL') {
-    context.addIssue({
-      code: 'custom',
-      path: ['channel'],
-      message: 'profile.notifications.digest-email-only',
-    });
-  }
+  if (!useDigest || channel === 'SMS') return;
   for (const field of invalidScheduleFields(schedule)) {
     context.addIssue({
       code: 'custom',
