@@ -3380,6 +3380,8 @@
   "requisitions.offline.all": "All LMIS Forms",
   "requisitions.offline.batch-blocked": "Batch quantities or an uncertain approval are still saved. Review the batch before removing this copy.",
   "requisitions.offline.choose-program": "Choose a program in Filters to view LMIS Forms saved on this device.",
+  "requisitions.offline.column-help": "Shows whether each LMIS Form has a copy on this device that you can open offline.",
+  "requisitions.offline.column-help-label": "About Offline Availability",
   "requisitions.offline.dirty-warning": "This will also discard unsynced changes to this LMIS Form on this device.",
   "requisitions.offline.empty-description": "Open an LMIS Form online to keep a complete copy on this device.",
   "requisitions.offline.empty-title": "No Saved LMIS Forms",

@@ -1,6 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { type ColumnVisibilityState, createColumnHelper, useTable } from '@tanstack/react-table';
-import { ClipboardListIcon, SearchXIcon } from 'lucide-react';
+import { ClipboardListIcon, InfoIcon, SearchXIcon } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,6 +13,7 @@ import {
 import { DataTablePagination } from '@/components/data-table/data-table-pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { requisitionSearchOptions } from '@/features/requisitions/api/queries';
 import { OfflineMarker } from '@/features/requisitions/components/offline-marker';
 import { RequisitionCopyNotice } from '@/features/requisitions/components/requisition-copy-notice';
@@ -73,6 +74,24 @@ type Props = {
   onSearchChange: SearchChange<RequisitionSearch>;
 };
 
+function OfflineColumnHeader() {
+  const { t } = useTranslation();
+  const label = t('requisitions.offline.column-help-label');
+  return (
+    <div className="flex items-center justify-between gap-1">
+      <DataTableHeaderLabel>{t('requisitions.offline.label')}</DataTableHeaderLabel>
+      <Popover>
+        <PopoverTrigger render={<Button variant="ghost" size="icon-xs" aria-label={label} />}>
+          <InfoIcon aria-hidden />
+        </PopoverTrigger>
+        <PopoverContent side="inline-end" aria-label={label}>
+          {t('requisitions.offline.column-help')}
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
 function useColumns(search: RequisitionSearch, stale: boolean, cards: boolean, timeZone: string) {
   const { t, i18n } = useTranslation();
   return useMemo(
@@ -92,6 +111,8 @@ function useColumns(search: RequisitionSearch, stale: boolean, cards: boolean, t
               header: ({ column }) =>
                 id === 'createdDate' ? (
                   <DataTableColumnHeader column={column} title={t(key)} />
+                ) : id === 'offline' && !cards ? (
+                  <OfflineColumnHeader />
                 ) : (
                   <DataTableHeaderLabel>{t(key)}</DataTableHeaderLabel>
                 ),
