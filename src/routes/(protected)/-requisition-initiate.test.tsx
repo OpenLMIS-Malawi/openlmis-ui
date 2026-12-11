@@ -14,12 +14,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fetchPermissionStrings } from '@/features/auth/api/api';
 import { ForbiddenError } from '@/features/auth/lib/access';
 import { useLoginData } from '@/features/auth/store/login-data';
+import { fetchFacility, fetchMinimalFacilities } from '@/features/reference-data/api/api';
 import { client } from '@/integrations/axios';
 import { Route } from '@/routes/(protected)/_protected.requisitions.initiate';
 import { httpError } from '@/test-utils/http-error';
 
 const f = '00000000-0000-4000-8000-000000000001';
 const p = '00000000-0000-4000-8000-000000000002';
+const supervised = '00000000-0000-4000-8000-000000000003';
 const path = `/requisitions/initiate?mode=my&facilityId=${f}&programId=${p}`;
 const period = { id: 'period', name: 'January', startDate: '2026-01-01', endDate: '2026-01-31' };
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
@@ -67,6 +69,18 @@ function renderRoute(entry = path) {
   );
   return { router, queryClient };
 }
+function facility(id: string, type: string): Awaited<ReturnType<typeof fetchFacility>> {
+  return {
+    id,
+    name: id,
+    code: id,
+    type: { id: type, name: type, code: type },
+    active: true,
+    enabled: true,
+    geographicZone: { id: 'zone', name: 'Zone', code: 'ZONE', level: { name: 'District' } },
+    supportedPrograms: [],
+  };
+}
 beforeEach(() => {
   vi.clearAllMocks();
   useLoginData.setState({ referenceDataUserId: 'u' });
@@ -74,6 +88,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
     width: 1200,
   } as DOMRect);
+  vi.mocked(fetchFacility).mockImplementation(async (id) => facility(id, 'DHO'));
   vi.spyOn(client, 'get').mockResolvedValue({ data: [period] });
   vi.spyOn(client, 'post').mockResolvedValue({ data: { id: 'new' } });
 });
@@ -83,9 +98,11 @@ afterEach(() => {
 });
 it('applies Emergency and the picker selection to the URL, sending only safe period parameters', async () => {
   const { router, queryClient } = renderRoute('/requisitions/initiate');
-  await userEvent.click(
-    await screen.findByRole('radio', { name: 'requisitions.requisition.emergency' }),
-  );
+  const emergency = await screen.findByRole('radio', {
+    name: 'requisitions.requisition.emergency',
+  });
+  await waitFor(() => expect(emergency).not.toHaveAttribute('aria-disabled', 'true'));
+  await userEvent.click(emergency);
   expect(client.get).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'facility-program.search' }));
   await screen.findByText('January');
@@ -305,5 +322,55 @@ it('opens the initiated requisition without waiting for a periods refetch', asyn
   await screen.findByText('Opened requisition');
   expect(router.state.location.pathname).toBe('/requisitions/view/new');
   expect(client.get).toHaveBeenCalledTimes(reads);
+  queryClient.clear();
+});
+
+it.each(['DHO', 'HC'])('uses home type %s even for a supervised selection', async (homeType) => {
+  vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
+  vi.mocked(fetchMinimalFacilities).mockResolvedValueOnce([
+    { id: f, name: 'Comfort', code: 'HOME', active: true },
+    { id: supervised, name: 'Supervised', code: 'OTHER', active: true },
+  ]);
+  vi.mocked(fetchFacility).mockImplementation(async (id) =>
+    facility(id, id === f ? homeType : homeType === 'DHO' ? 'HC' : 'DHO'),
+  );
+  const { queryClient } = renderRoute(
+    `/requisitions/initiate?mode=supervised&facilityId=${supervised}&programId=${p}&emergency=true`,
+  );
+  const emergency = await screen.findByRole('radio', {
+    name: 'requisitions.requisition.emergency',
+  });
+  if (homeType === 'DHO') {
+    await screen.findByText('January');
+    expect(emergency).toBeChecked();
+  } else {
+    await waitFor(() => expect(emergency).toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.getByRole('radio', { name: 'requisitions.requisition.regular' })).toBeChecked();
+    expect(client.get).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'facility-program.search' }));
+    await screen.findByText('January');
+    const requests = vi.mocked(client.get).mock.calls;
+    expect(requests.length).toBeGreaterThan(0);
+    for (const request of requests) {
+      expect(request).toEqual([
+        '/requisitions/periodsForInitiate',
+        { params: { facilityId: supervised, programId: p, emergency: false } },
+      ]);
+    }
+  }
+  queryClient.clear();
+});
+
+it('does not request periods for an inactive supervised facility deep link', async () => {
+  vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
+  vi.mocked(fetchMinimalFacilities).mockResolvedValueOnce([
+    { id: f, name: 'Comfort', code: 'HOME', active: true },
+    { id: supervised, name: 'Supervised', code: 'OTHER', active: false },
+  ]);
+  const { queryClient } = renderRoute(
+    `/requisitions/initiate?mode=supervised&facilityId=${supervised}&programId=${p}`,
+  );
+  await screen.findByText('requisitions.initiate.select-required');
+  expect(client.get).not.toHaveBeenCalled();
   queryClient.clear();
 });

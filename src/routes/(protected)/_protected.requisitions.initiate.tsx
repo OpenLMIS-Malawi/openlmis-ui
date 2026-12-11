@@ -1,4 +1,9 @@
-import { useQueryClient, useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  useSuspenseQueries,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ClipboardListIcon } from 'lucide-react';
@@ -31,7 +36,11 @@ import {
 import { permissionsOptions } from '@/features/auth/api/queries';
 import { requireRouteRights } from '@/features/auth/lib/access';
 import { useLoginData } from '@/features/auth/store/login-data';
-import { facilityOptions } from '@/features/reference-data/api/queries';
+import {
+  facilityOptions,
+  homeFacilityOptions,
+  userRecordOptions,
+} from '@/features/reference-data/api/queries';
 import {
   createRequisitionActionAttempt,
   initiateRequisition,
@@ -47,6 +56,7 @@ import {
   type InitiateSearch,
   initiateSearchSchema,
 } from '@/features/requisitions/lib/initiate-search';
+import { allowsEmergency } from '@/features/requisitions/lib/malawi-initiate';
 import { returnState } from '@/features/requisitions/lib/requisition-return';
 import type { InitiateQuery } from '@/features/requisitions/lib/types';
 import { useCardLayout } from '@/hooks/use-card-view';
@@ -65,7 +75,7 @@ import { hasProgramGrant, type Permissions } from '@/lib/permissions';
 import { randomId } from '@/lib/random-id';
 import { reportApiError } from '@/lib/report-error';
 import { RIGHTS } from '@/lib/rights';
-import { assertSessionScope } from '@/lib/session-scope';
+import { assertSessionScope, getSessionUserId } from '@/lib/session-scope';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 const ENTRY_RIGHTS = [
@@ -87,17 +97,11 @@ const toQuery = (selection: CompleteSelection, emergency?: boolean): InitiateQue
 export const Route = createFileRoute('/(protected)/_protected/requisitions/initiate')({
   staticData: { rights: ENTRY_RIGHTS },
   validateSearch: initiateSearchSchema,
-  loaderDeps: ({ search }) => ({ search }),
-  loader: async ({ route, context: { queryClient }, deps: { search } }) => {
+  loader: async ({ route, context: { queryClient } }) => {
     const userId = useLoginData.getState().referenceDataUserId;
-    const permissions = await requireRouteRights(queryClient, route);
+    await requireRouteRights(queryClient, route);
     if (!userId || useLoginData.getState().referenceDataUserId !== userId) return;
     prefetchFacilityProgramOptions(queryClient, userId);
-    const { emergency } = search;
-    if (isCompleteSelection(search) && canSearch(permissions, search)) {
-      queryClient.prefetchQuery(periodsForInitiateOptions(toQuery(search, emergency)));
-      queryClient.prefetchQuery(facilityOptions(search.facilityId));
-    }
   },
   pendingComponent: InitiatePending,
   component: InitiatePage,
@@ -174,26 +178,41 @@ function InitiateBody({ userId }: { userId: string }) {
     () => permissions.grants.filter((grant) => PICKER_RIGHTS.includes(grant.right)),
     [permissions],
   );
-  const options = useFacilityProgramOptions(userId, grants);
+  const options = useFacilityProgramOptions(userId, grants, true);
+  const { data: user } = useSuspenseQuery(userRecordOptions(userId));
+  const homeId = user.homeFacilityId;
+  const home = useQuery({ ...homeFacilityOptions(homeId ?? ''), enabled: !!homeId, retry: false });
+  const emergencyEligible = home.isSuccess && allowsEmergency(home.data.type?.code);
+  const checkEmergency = useCallback(() => {
+    if (getSessionUserId() !== userId) return false;
+    const currentHome = queryClient.getQueryData(
+      userRecordOptions(userId).queryKey,
+    )?.homeFacilityId;
+    if (!currentHome) return false;
+    const current = queryClient.getQueryState(homeFacilityOptions(currentHome).queryKey);
+    return current?.status === 'success' && allowsEmergency(current.data?.type?.code);
+  }, [queryClient, userId]);
   const applied = useMemo(
     () => ({ mode: search.mode, facilityId: search.facilityId, programId: search.programId }),
     [search.mode, search.facilityId, search.programId],
   );
   const valid = validSelection(applied, options);
   const [draft, setDraft] = useState<FacilityProgramSelection | null>(null);
-  const [emergency, setEmergency] = useState(search.emergency ?? false);
+  const [requestedEmergency, setEmergency] = useState(search.emergency ?? false);
   const [over, setOver] = useState(search);
   if (over !== search) {
     setOver(search);
     setEmergency(search.emergency ?? false);
     setDraft(null);
   }
+  const emergency = emergencyEligible && requestedEmergency;
   const { measure, cards } = useCardLayout<HTMLDivElement>();
   const changed =
     (draft !== null && valid !== null && !sameSelection(draft, valid)) ||
     emergency !== (search.emergency ?? false);
   const onSearch = useCallback(
     (selection: CompleteSelection) => {
+      const emergency = requestedEmergency && checkEmergency();
       if (sameSelection(selection, applied) && emergency === (search.emergency ?? false)) {
         void queryClient.invalidateQueries({
           queryKey: periodsForInitiateOptions(toQuery(selection, emergency)).queryKey,
@@ -201,7 +220,7 @@ function InitiateBody({ userId }: { userId: string }) {
       }
       void navigate({ search: { ...selection, emergency: emergency || undefined } });
     },
-    [applied, emergency, navigate, queryClient, search.emergency],
+    [applied, checkEmergency, navigate, queryClient, requestedEmergency, search.emergency],
   );
   const hasChoices = options.myPrograms.length > 0 || options.supervisedPrograms.length > 0;
   const typeField = useMemo(
@@ -220,13 +239,13 @@ function InitiateBody({ userId }: { userId: string }) {
           <RadioGroupItem variant="segmented" value="regular">
             {t('requisitions.requisition.regular')}
           </RadioGroupItem>
-          <RadioGroupItem variant="segmented" value="emergency">
+          <RadioGroupItem variant="segmented" value="emergency" disabled={!emergencyEligible}>
             {t('requisitions.requisition.emergency')}
           </RadioGroupItem>
         </RadioGroup>
       </Field>
     ),
-    [t, emergency, hasChoices],
+    [t, emergency, emergencyEligible, hasChoices],
   );
   return (
     <div className="flex flex-col gap-4 @4xl/main:gap-6" ref={measure}>
@@ -251,6 +270,7 @@ function InitiateBody({ userId }: { userId: string }) {
             query={toQuery(valid, search.emergency)}
             search={search}
             cards={cards}
+            checkEmergency={checkEmergency}
             canCreate={hasProgramGrant(
               permissions,
               RIGHTS.requisitionCreate,
@@ -294,11 +314,13 @@ function Periods({
   search,
   cards,
   canCreate,
+  checkEmergency,
 }: {
   query: InitiateQuery;
   search: InitiateSearch;
   cards: boolean;
   canCreate: boolean;
+  checkEmergency: () => boolean;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -386,7 +408,7 @@ function Periods({
     },
   });
   const onStart = (row: InitiateRow) => {
-    if (posting.current) return;
+    if (posting.current || (query.emergency && !checkEmergency())) return;
     try {
       requireOnline();
     } catch {
