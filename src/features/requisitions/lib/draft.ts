@@ -1,3 +1,4 @@
+import type { requisitionCapabilities } from '@/features/requisitions/lib/capabilities';
 import {
   defaultMalawiLine,
   type MalawiLineDefaults,
@@ -42,6 +43,32 @@ export function buildRequisitionDraft(record: RequisitionRecord): RequisitionDra
     datePhysicalStockCountCompleted: record.datePhysicalStockCountCompleted ?? null,
   };
 }
+export function draftForPermittedFields(
+  draft: RequisitionDraft,
+  policy: ReturnType<typeof requisitionCapabilities>,
+): RequisitionDraft {
+  const fields = new Set(policy.editableColumns);
+  fields.delete('skipped');
+  if (fields.has('totalLossesAndAdjustments')) fields.add('stockAdjustments');
+  if ((!policy.approver || fields.size > 0) && (policy.skipLines || policy.addFullSupplyProduct))
+    fields.add('skipped');
+  return {
+    ...draft,
+    lines: Object.fromEntries(
+      Object.entries(draft.lines).map(([id, changes]) => [
+        id,
+        Object.fromEntries(Object.entries(changes).filter(([field]) => fields.has(field))),
+      ]),
+    ),
+    patients: policy.patientsEditable ? draft.patients : null,
+    addedLines:
+      !policy.approver && (policy.addFullSupplyProduct || policy.addNonFullSupplyProduct)
+        ? draft.addedLines
+        : [],
+    removedLineIds: policy.editable && !policy.approver ? draft.removedLineIds : [],
+  };
+}
+
 function editableChanges(record: RequisitionRecord, changes: LineDraft) {
   return Object.fromEntries(
     Object.entries(changes).filter(

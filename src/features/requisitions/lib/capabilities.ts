@@ -1,3 +1,4 @@
+import { isMalawiTbProgram } from '@/features/requisitions/lib/malawi-line-defaults';
 import type {
   RequisitionProgram,
   RequisitionTemplate,
@@ -37,6 +38,8 @@ export function requisitionCapabilities(context: CapabilityContext) {
     (status === 'AUTHORIZED' || status === 'IN_APPROVAL') &&
     !!context.currentNodeId &&
     context.approvalNodes.includes(context.currentNodeId);
+  const editApprovalFields =
+    approver && (status === 'AUTHORIZED' || isMalawiTbProgram(program.code));
   const canEdit = creator || authorizer || approver;
   const legacyEditor =
     creator || authorizer || !!context.unskipWhenApproving || !!context.unskipSettingFailed;
@@ -69,12 +72,15 @@ export function requisitionCapabilities(context: CapabilityContext) {
     patientsEditable: !!template.patientsTabEnabled && (creator || authorizer),
     editableColumns: canEdit
       ? approver
-        ? approvalColumns
+        ? editApprovalFields
+          ? approvalColumns
+          : []
         : Object.values(template.columnsMap)
             .filter(
               (c) =>
                 c.isDisplayed &&
                 c.source === 'USER_INPUT' &&
+                c.name !== 'beginningBalance' &&
                 c.name !== 'approvedQuantity' &&
                 c.name !== approvalColumn &&
                 c.name !== 'remarks' &&

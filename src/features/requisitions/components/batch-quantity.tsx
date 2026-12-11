@@ -6,9 +6,9 @@ import { TableCell } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBatch, useBatchVersion } from '@/features/requisitions/components/batch-context';
 import {
-  batchApprovable,
   batchCost,
   batchLabel,
+  batchQuantityEditable,
   lineInvalid,
   validateBatchQuantity,
 } from '@/features/requisitions/lib/batch';
@@ -32,6 +32,7 @@ export const BatchQuantity = memo(function BatchQuantity({
   const [open, setOpen] = useState(false);
   if (line.skipped) return <span>{t('requisitions.batch.skipped')}</span>;
   const value = drafts.text(record.id, line);
+  if (record.status === 'IN_APPROVAL') return <span>{value}</span>;
   const error = validateBatchQuantity(value);
   const id = batchFieldId(record.id, line.id);
   return (
@@ -62,7 +63,7 @@ export const BatchQuantity = memo(function BatchQuantity({
             value={value}
             disabled={
               disabled ||
-              !batchApprovable(record) ||
+              !batchQuantityEditable(record) ||
               !drafts.ready() ||
               drafts.outdated(record.id) ||
               drafts.unresolved(record.id)

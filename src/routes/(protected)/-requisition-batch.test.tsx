@@ -1541,3 +1541,19 @@ it('retains membership verification when a record lacks timestamp protection', a
     expect(router.state.status).toBe('idle');
   });
 });
+
+it('shows In Approval quantities as text while keeping the batch approvable', async () => {
+  records = records.map((record) => ({ ...record, status: 'IN_APPROVAL' }));
+  vi.mocked(fetchBatchRequisitions).mockResolvedValue({
+    requisitionDtos: records,
+    requisitionErrors: [],
+  });
+  const { queryClient } = renderRoute();
+  const approve = await screen.findByRole('button', { name: 'requisitions.batch.approve' });
+  await waitFor(() => expect(approve).toBeEnabled());
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'requisitions.batch.revert' }),
+  ).not.toBeInTheDocument();
+  queryClient.clear();
+});

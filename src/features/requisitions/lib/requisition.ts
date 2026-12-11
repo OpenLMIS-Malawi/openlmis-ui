@@ -82,6 +82,7 @@ export type RequisitionLineItem = {
 
 export type RequisitionProgram = {
   id: string;
+  code?: string;
   name?: string;
   periodsSkippable?: boolean;
   showNonFullSupplyTab?: boolean;

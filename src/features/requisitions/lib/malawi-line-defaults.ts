@@ -7,6 +7,8 @@ import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 const CHAM_OPERATOR = 'CHAM';
 const TB_PROGRAM = 'tb';
 
+export const isMalawiTbProgram = (code: string | null | undefined) => code === TB_PROGRAM;
+
 export type MalawiLineDefaults = { zeroApprovedQuantity: boolean };
 
 export function malawiLineDefaults(
@@ -15,7 +17,7 @@ export function malawiLineDefaults(
 ): MalawiLineDefaults {
   return {
     zeroApprovedQuantity:
-      operatorCode === CHAM_OPERATOR && !!programCode && programCode !== TB_PROGRAM,
+      operatorCode === CHAM_OPERATOR && !!programCode && !isMalawiTbProgram(programCode),
   };
 }
 

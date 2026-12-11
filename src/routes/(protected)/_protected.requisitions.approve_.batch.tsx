@@ -61,6 +61,7 @@ import {
   batchApprovable,
   batchIds,
   batchLabel,
+  batchQuantityEditable,
   batchRows,
   batchSaveBody,
   lineInvalid,
@@ -239,9 +240,6 @@ function BatchPending() {
           {t('dialog.cancel')}
         </Button>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button size="lg" variant="outline" disabled>
-            {t('requisitions.batch.revert')}
-          </Button>
           <Button size="lg" variant="outline" disabled>
             {t('requisitions.batch.sync')}
           </Button>
@@ -570,11 +568,13 @@ function BatchPage() {
       if (checkingMembership) membershipRevision.current++;
       const failures = new Map<string, string>();
       const eligible = records.filter((r) => {
-        const invalidNumber = r.requisitionLineItems.some(
-          (l) =>
-            lineInvalid(l, drafts.text(r.id, l)) &&
-            (kind === 'approve' || drafts.text(r.id, l).trim() !== ''),
-        );
+        const invalidNumber =
+          batchQuantityEditable(r) &&
+          r.requisitionLineItems.some(
+            (l) =>
+              lineInvalid(l, drafts.text(r.id, l)) &&
+              (kind === 'approve' || drafts.text(r.id, l).trim() !== ''),
+          );
         const reason = !batchApprovable(r)
           ? r.approvalAvailable === false
             ? 'requisitions.batch.no-longer-awaiting'
@@ -898,11 +898,13 @@ function BatchPage() {
   ).failed;
   const approve = () => {
     if (!membershipVerified) return;
-    const first = records.flatMap((record) =>
-      record.requisitionLineItems
-        .filter((line) => lineInvalid(line, drafts.text(record.id, line)))
-        .map((line) => batchFieldId(record.id, line.id)),
-    )[0];
+    const first = records
+      .filter(batchQuantityEditable)
+      .flatMap((record) =>
+        record.requisitionLineItems
+          .filter((line) => lineInvalid(line, drafts.text(record.id, line)))
+          .map((line) => batchFieldId(record.id, line.id)),
+      )[0];
     if (first) {
       invalidTarget.current = first;
       setInvalid(first);
@@ -1052,14 +1054,16 @@ function BatchPage() {
               {t('offline.action-description')}
             </p>
           )}
-          <Button
-            size="lg"
-            variant="outline"
-            disabled={pending || !records.length}
-            onClick={() => setAction('revert')}
-          >
-            {t('requisitions.batch.revert')}
-          </Button>
+          {records.some((record) => record.status !== 'IN_APPROVAL') && (
+            <Button
+              size="lg"
+              variant="outline"
+              disabled={pending || !records.length}
+              onClick={() => setAction('revert')}
+            >
+              {t('requisitions.batch.revert')}
+            </Button>
+          )}
           <Button
             size="lg"
             variant="outline"

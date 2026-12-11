@@ -265,3 +265,33 @@ it('keeps calculated losses read-only for creators', () => {
     }).editableColumns,
   ).not.toContain('totalLossesAndAdjustments');
 });
+
+it('allows non-TB In Approval workflow actions while restricting its product edits', () => {
+  const approval = { status: 'IN_APPROVAL' as const, grants: ['REQUISITION_APPROVE'] };
+  expect(policy(approval)).toMatchObject({
+    approver: true,
+    editableColumns: [],
+    actions: ['sync', 'approve', 'reject', 'print'],
+  });
+  expect(policy({ ...approval, program: { id: 'program', code: 'tb' } }).editableColumns).toEqual([
+    'approvedQuantity',
+    'remarks',
+  ]);
+  expect(policy({ ...approval, program: { id: 'program', code: 'TB' } }).editableColumns).toEqual(
+    [],
+  );
+  expect(policy({ ...approval, currentNodeId: 'other' }).actions).toEqual(['print']);
+});
+
+it('keeps Beginning Balance read-only for a creator or authorizer', () => {
+  const template = {
+    columnsMap: {
+      requestedQuantity: column('requestedQuantity', 0, { source: 'USER_INPUT' }),
+      beginningBalance: column('beginningBalance', 1, { source: 'USER_INPUT' }),
+    },
+  };
+  expect(policy({ template }).editableColumns).toEqual(['requestedQuantity']);
+  expect(
+    policy({ template, status: 'SUBMITTED', grants: ['REQUISITION_AUTHORIZE'] }).editableColumns,
+  ).toEqual(['requestedQuantity']);
+});

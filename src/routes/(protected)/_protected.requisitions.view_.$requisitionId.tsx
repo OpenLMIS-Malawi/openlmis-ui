@@ -106,6 +106,7 @@ import { isApprovalKind, requisitionCapabilities } from '@/features/requisitions
 import {
   applyRequisitionDraft,
   buildRequisitionDraft,
+  draftForPermittedFields,
   type RequisitionDraft,
 } from '@/features/requisitions/lib/draft';
 import {
@@ -487,12 +488,8 @@ function RequisitionBody({
   const policy = useRequisitionPolicy(currentData);
   const [{ data: products }, { data: approved }, { data: period }, , { data: program }] =
     useSuspenseQueries({ queries: requisitionGridQueries(gridRecord) });
-  const currentLines = () =>
-    buildLines(
-      applyRequisitionDraft(record, editor.draft, undefined, lineDefaults),
-      products,
-      approved,
-    );
+  const currentLines = (draft = editor.draft) =>
+    buildLines(applyRequisitionDraft(record, draft, undefined, lineDefaults), products, approved);
   const timeZone = useDeploymentTimeZone();
   const today = toDateValue(new Date(), timeZone);
   const [action, setAction] = useState<
@@ -656,7 +653,11 @@ function RequisitionBody({
   };
   const savedRefresh = useRef<Promise<RequisitionRecord> | undefined>(undefined);
   const settleSavedRefresh = () => savedRefresh.current ?? refreshSaved();
-  const sync = async (refreshMode: 'wait' | 'background' | 'lifecycle' = 'wait') => {
+  const sync = async (
+    refreshMode: 'wait' | 'background' | 'lifecycle',
+    savePolicy: typeof policy,
+    policyRecord: RequisitionRecord,
+  ) => {
     const scope = getSessionScope();
     await editor.device.flush({ allowFailure: true });
     assertSessionScope(scope);
@@ -667,25 +668,29 @@ function RequisitionBody({
       assertSessionScope(scope);
       requireOnline();
     }
-    const sent = applyRequisitionDraft(
-      latest.current.record,
+    const current = latest.current.record;
+    if (
+      current.status !== policyRecord.status ||
+      current.supervisoryNode !== policyRecord.supervisoryNode ||
+      current.facility.id !== policyRecord.facility.id ||
+      current.program.id !== policyRecord.program.id
+    )
+      throw new RequisitionRetryConflict();
+    const draft = draftForPermittedFields(
       latest.current.editor.form.state.values.draft,
-      undefined,
-      lineDefaults,
+      savePolicy,
     );
-    const patients = applyPatientChanges(
-      parsePatients(latest.current.record.patientsData),
-      latest.current.editor.draft.patients,
-    );
+    const sent = applyRequisitionDraft(current, draft, undefined, lineDefaults);
+    const patients = applyPatientChanges(parsePatients(current.patientsData), draft.patients);
     const patientErrors =
-      policy.patientsEditable && !patients.unreadable ? validatePatients(patients) : {};
+      savePolicy.patientsEditable && !patients.unreadable ? validatePatients(patients) : {};
     if (Object.keys(patientErrors).length) {
       setValidation({ allSkipped: false, patient: Object.keys(patientErrors)[0] });
       throw new PatientsPayloadError();
     }
     const needsPatientModels =
       sent.template.patientsTabEnabled ||
-      (policy.patientsEditable &&
+      (savePolicy.patientsEditable &&
         sent.template.columnsMap.numberOfPatientsOnTreatmentNextMonth?.source === 'CALCULATED');
     const models = new Map(
       (needsPatientModels ? buildLines(sent, products, approved) : []).map((model) => [
@@ -694,7 +699,7 @@ function RequisitionBody({
       ]),
     );
     if (
-      policy.patientsEditable &&
+      savePolicy.patientsEditable &&
       !patients.unreadable &&
       sent.template.columnsMap.numberOfPatientsOnTreatmentNextMonth?.source === 'CALCULATED'
     ) {
@@ -709,7 +714,7 @@ function RequisitionBody({
     if (sent.template.patientsTabEnabled) {
       const invalid = sent.requisitionLineItems.find((line) =>
         patientCountError(
-          latest.current.editor.draft.lines[line.id]?.numberOfPatientsOnTreatmentNextMonth ??
+          draft.lines[line.id]?.numberOfPatientsOnTreatmentNextMonth ??
             line.numberOfPatientsOnTreatmentNextMonth,
         ),
       );
@@ -732,7 +737,7 @@ function RequisitionBody({
     try {
       response = await saveRequisition(
         sent,
-        latest.current.editor.draft.addedLines.map((line) => line.id),
+        draft.addedLines.map((line) => line.id),
       );
     } catch (error) {
       saveFailed.current = true;
@@ -886,7 +891,11 @@ function RequisitionBody({
       ) {
         saved = reuseSaved
           ? attemptedSave.current
-          : await sync(kind === 'sync' ? 'background' : kind === 'print' ? 'wait' : 'lifecycle');
+          : await sync(
+              kind === 'sync' ? 'background' : kind === 'print' ? 'wait' : 'lifecycle',
+              checkedPolicy ?? policy,
+              checkedPolicy ? latest.current.record : record,
+            );
         assertSessionScope(scope);
       }
       requireOnline();
@@ -1184,7 +1193,8 @@ function RequisitionBody({
           return;
         }
       }
-      const models = currentLines();
+      const draft = draftForPermittedFields(editor.draft, policy);
+      const models = currentLines(draft);
       const result = validateRequisition(
         record,
         models,
@@ -1192,7 +1202,7 @@ function RequisitionBody({
           monthsInPeriod: period.durationInMonths ?? 1,
           columns: policy.approver ? policy.editableColumns : undefined,
         },
-        editor.draft.lines,
+        draft.lines,
       );
       const first = models.find((model) => result.lines[model.line.id]);
       if (first || result.errors.length) {
@@ -1689,7 +1699,7 @@ function RequisitionPolicyTabs({
 } & Omit<ComponentProps<typeof RequisitionTabs>, 'record' | 'supplyingStock' | 'editing'>) {
   const { approver } = policy;
   const columnsKey = policy.editableColumns.join('|');
-  const editableColumns = useMemo(() => columnsKey.split('|'), [columnsKey]);
+  const editableColumns = useMemo(() => (columnsKey ? columnsKey.split('|') : []), [columnsKey]);
   const editor = props.editor;
   const editable = !!editor && policy.editable;
   const blocked = pending || !!editor?.locked;

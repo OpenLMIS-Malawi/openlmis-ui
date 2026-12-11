@@ -88,7 +88,9 @@ export function batchSaveBody(
     modifiedDate: record.modifiedDate,
     requisitionLineItems: record.requisitionLineItems.map((line) => ({
       id: line.id,
-      approvedQuantity: toWholeNumber(batchText(line, quantities[record.id])),
+      approvedQuantity: toWholeNumber(
+        batchText(line, batchQuantityEditable(record) ? quantities[record.id] : undefined),
+      ),
     })),
   }));
 }
@@ -159,3 +161,6 @@ export function matchesBaseline(
 
 export const batchApprovable = (record: BatchRequisition) =>
   record.approvalAvailable !== false && ['AUTHORIZED', 'IN_APPROVAL'].includes(record.status);
+
+export const batchQuantityEditable = (record: BatchRequisition) =>
+  batchApprovable(record) && record.status === 'AUTHORIZED';

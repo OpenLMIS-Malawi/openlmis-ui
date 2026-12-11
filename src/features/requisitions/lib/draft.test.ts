@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest';
+import { requisitionCapabilities } from '@/features/requisitions/lib/capabilities';
 import {
   applyRequisitionDraft,
   buildRequisitionDraft,
   canRemoveLine,
   canSkipLine,
+  draftForPermittedFields,
   rebaseRequisitionDraft,
 } from '@/features/requisitions/lib/draft';
 import { draftBaseValues, mergeRequisitionDraft } from '@/features/requisitions/lib/draft-merge';
@@ -516,4 +518,26 @@ it('keeps an explicit edit back to the raw CHAM quantity across a concurrent ref
   const working = applyRequisitionDraft(fresh, refreshed.draft, undefined, defaults);
   expect(working.eTag).toBe('refreshed');
   expect(transformRequisition(working).requisitionLineItems[0].approvedQuantity).toBe(7);
+});
+
+it('keeps comments and discards older product changes before saving a read-only approval', () => {
+  const draft = buildRequisitionDraft(base);
+  draft.draftStatusMessage = 'Review complete';
+  draft.lines.a = { approvedQuantity: '14', remarks: 'old', skipped: true, stockAdjustments: [] };
+  draft.addedLines = [recordLine({ id: 'added' })];
+  draft.removedLineIds = ['b'];
+  const policy = requisitionCapabilities({
+    ...base,
+    status: 'IN_APPROVAL',
+    currentNodeId: 'node',
+    approvalNodes: ['node'],
+    grants: [],
+  });
+  const forSave = draftForPermittedFields(draft, policy);
+  expect(forSave.lines.a).toEqual({});
+  expect(forSave.addedLines).toEqual([]);
+  expect(forSave.removedLineIds).toEqual([]);
+  expect(forSave.draftStatusMessage).toBe('Review complete');
+  expect(policy.actions).toContain('approve');
+  expect(draft.lines.a.approvedQuantity).toBe('14');
 });
