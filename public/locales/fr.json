@@ -1097,6 +1097,8 @@
   "nav.buq.prepare": "Préparer les BUQ",
   "nav.cce": "Gestion de la chaîne du froid",
   "nav.cce.inventory": "Inventaire des équipements de la chaîne du froid",
+  "nav.contact-support": "Contacter L’assistance",
+  "nav.contact-support.new-tab": "(s’ouvre dans un nouvel onglet)",
   "nav.menu": "Menu",
   "nav.notifications": "Notifications",
   "nav.offline-events": "Événements Hors Ligne",

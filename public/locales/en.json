@@ -1097,6 +1097,8 @@
   "nav.buq.prepare": "Prepare BUQ",
   "nav.cce": "CCE Management",
   "nav.cce.inventory": "CCE Inventory",
+  "nav.contact-support": "Contact Support",
+  "nav.contact-support.new-tab": "(opens in a new tab)",
   "nav.menu": "Menu",
   "nav.notifications": "Notifications",
   "nav.offline-events": "Offline Events",

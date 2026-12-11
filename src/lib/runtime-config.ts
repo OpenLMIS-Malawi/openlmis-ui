@@ -4,6 +4,7 @@ type RuntimeConfig = {
   reportingModules?: string[];
   supersetUrl?: string;
   legacySupersetUrl?: string;
+  contactSupportUrl?: string;
   defaultIssueReasonId?: string;
   defaultReceiveReasonId?: string;
   kitUnpackReasonId?: string;
@@ -14,12 +15,18 @@ type RuntimeConfig = {
   featureFlags: Record<string, unknown>;
 };
 
+const DEFAULT_CONTACT_SUPPORT_URL = 'https://openlmis.atlassian.net/servicedesk/customer/portal/2';
 const DEFAULT_DATA_IMPORT_MAX_BYTES = 1_024_000;
 
 const useRuntimeConfigStore = create<RuntimeConfig>(() => ({ featureFlags: {} }));
 
 function asString(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined;
+}
+
+function asHttpsUrl(value: unknown): string | undefined {
+  const url = asString(value)?.trim();
+  return url && /^https:\/\//i.test(url) && URL.canParse(url) ? url : undefined;
 }
 
 function asPositiveWholeNumber(value: unknown): number | undefined {
@@ -54,6 +61,7 @@ export async function loadRuntimeConfig(): Promise<void> {
       reportingModules,
       supersetUrl,
       legacySupersetUrl,
+      contactSupportUrl,
     } = parsed as Record<string, unknown>;
     useRuntimeConfigStore.setState({
       reportingModules: asString(reportingModules)
@@ -62,6 +70,7 @@ export async function loadRuntimeConfig(): Promise<void> {
         .filter((module) => /^[a-zA-Z][\w-]*$/.test(module)),
       supersetUrl: asString(supersetUrl),
       legacySupersetUrl: asString(legacySupersetUrl),
+      contactSupportUrl: asHttpsUrl(contactSupportUrl),
       defaultIssueReasonId: asString(defaultIssueReasonId),
       defaultReceiveReasonId: asString(defaultReceiveReasonId),
       kitUnpackReasonId: asString(kitUnpackReasonId),
@@ -101,6 +110,10 @@ export function getReportingModules(): string[] {
 export function getSupersetUrl(mode: 'embedded' | 'legacy'): string | undefined {
   const { supersetUrl, legacySupersetUrl } = useRuntimeConfigStore.getState();
   return mode === 'legacy' ? (legacySupersetUrl ?? supersetUrl) : supersetUrl;
+}
+
+export function useContactSupportUrl(): string {
+  return useRuntimeConfigStore((state) => state.contactSupportUrl ?? DEFAULT_CONTACT_SUPPORT_URL);
 }
 
 export function useDeploymentFlags(): Record<string, unknown> {

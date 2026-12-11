@@ -149,6 +149,25 @@ describe('AppSidebar account links', () => {
   });
 });
 
+it('offers a new-tab support link in the main menu without route rights or a connection', async () => {
+  onlineManager.setOnline(false);
+  renderSidebar([]);
+
+  const link = await screen.findByRole('link', {
+    name: 'nav.contact-support nav.contact-support.new-tab',
+  });
+  expect(link).toHaveAttribute(
+    'href',
+    'https://openlmis.atlassian.net/servicedesk/customer/portal/2',
+  );
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(link).not.toHaveAttribute('data-unavailable');
+  expect(link.closest('[data-sidebar="group"]')).toHaveTextContent('nav.menu');
+  const item = link.closest('li');
+  expect(item?.parentElement?.lastElementChild).toBe(item);
+});
+
 describe('AppSidebar sections', () => {
   const rights = ['STOCK_ADJUST', 'USERS_MANAGE'];
   const stock = 'nav.stock-management';
