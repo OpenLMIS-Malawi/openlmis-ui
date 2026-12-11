@@ -166,7 +166,7 @@ vi.mock('@/features/reference-data/api/api', () => ({
 const destinations = [
   {
     id: 'destination',
-    name: 'CHW',
+    name: 'Other',
     programId: 'program',
     facilityTypeId: 'type',
     node: { id: 'node', referenceId: 'org', refDataFacility: false },
@@ -179,7 +179,7 @@ const destinations = [
     programId: 'program',
     facilityTypeId: 'type',
     node: { id: 'hospital-node', referenceId: 'facility', refDataFacility: true },
-    isFreeTextAllowed: false,
+    isFreeTextAllowed: true,
     geoLevelAffinityId: null,
   },
 ];
@@ -1490,7 +1490,7 @@ describe('Issue editor', () => {
     await waitFor(() => expect(destination).toHaveFocus());
     expect(await screen.findByRole('tooltip')).toHaveTextContent('This field is required');
     await user.click(destination);
-    await user.click(await screen.findByRole('option', { name: 'CHW' }));
+    await user.click(await screen.findByRole('option', { name: 'Other' }));
     const comments = screen.getByRole('textbox', { name: /^Destination Comments, Aspirin OTHER/ });
     expect(comments).toHaveAttribute('maxlength', '255');
     await user.type(comments, 'Courier');
@@ -1498,12 +1498,12 @@ describe('Issue editor', () => {
     await user.click(await screen.findByRole('option', { name: 'Hospital' }));
     expect(comments).not.toBeInTheDocument();
     await user.click(destination);
-    await user.click(await screen.findByRole('option', { name: 'CHW' }));
+    await user.click(await screen.findByRole('option', { name: 'Other' }));
     expect(
       screen.getByRole('textbox', { name: /^Destination Comments, Aspirin OTHER/ }),
     ).toHaveValue('');
     expect(screen.getByRole('combobox', { name: /^Reason, Aspirin OTHER/ })).toBeDisabled();
-    expect(destination).toHaveTextContent('CHW');
+    expect(destination).toHaveTextContent('Other');
   });
 
   it('clears a chosen Issue To with its comments and requires it again on Submit', async () => {
@@ -1511,7 +1511,7 @@ describe('Issue editor', () => {
     await add(user, 'OTHER');
     const destination = screen.getByRole('combobox', { name: /^Issue To, Aspirin OTHER/ });
     await user.click(destination);
-    await user.click(await screen.findByRole('option', { name: 'CHW' }));
+    await user.click(await screen.findByRole('option', { name: 'Other' }));
     await user.type(
       screen.getByRole('textbox', { name: /^Destination Comments, Aspirin OTHER/ }),
       'Courier',
@@ -1531,7 +1531,7 @@ describe('Issue editor', () => {
     const { user, onSubmitted } = issueSetup();
     await add(user, 'OTHER');
     await user.click(screen.getByRole('combobox', { name: /^Issue To, Aspirin OTHER/ }));
-    await user.click(await screen.findByRole('option', { name: 'CHW' }));
+    await user.click(await screen.findByRole('option', { name: 'Other' }));
     await user.type(
       screen.getByRole('textbox', { name: /^Destination Comments, Aspirin OTHER/ }),
       'Courier',
@@ -1542,7 +1542,7 @@ describe('Issue editor', () => {
       screen.getAllByRole('textbox', { name: /^Destination Comments, Aspirin OTHER/ })[0],
     ).toHaveValue('Courier');
     await user.type(screen.getAllByRole('textbox', { name: /^Quantity, Aspirin OTHER/ })[0], '3');
-    await filter(user, 'CHW');
+    await filter(user, 'Other');
     expect(screen.getAllByRole('textbox', { name: /^Quantity, Aspirin OTHER/ })).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await user.click(await screen.findByRole('button', { name: 'Confirm' }));
@@ -1939,7 +1939,7 @@ describe('Receive editor', () => {
   it('shows VVM Status before adding when an offered product uses VVM and blank stock on hand', async () => {
     const { user } = receiveSetup();
     await screen.findByRole('columnheader', { name: 'Batch Number' });
-    expect(screen.getByRole('columnheader', { name: 'Remarks' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Remarks' })).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Expiry Date' })).toBeInTheDocument();
     expect(await screen.findByRole('columnheader', { name: 'VVM Status' })).toBeInTheDocument();
     await pick(user, 'Vaccine');
