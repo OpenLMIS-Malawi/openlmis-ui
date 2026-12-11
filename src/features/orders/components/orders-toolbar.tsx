@@ -7,7 +7,10 @@ import {
 } from '@/components/data-table/data-table-filters';
 import { DataTableFilters } from '@/components/data-table/data-table-filters-popover';
 import { DateFilter } from '@/components/pickers/date-filter';
-import type { ViewOrdersSearch } from '@/features/orders/lib/order-search';
+import {
+  effectiveOrderPeriodStart,
+  type ViewOrdersSearch,
+} from '@/features/orders/lib/order-search';
 import type { OrderKind } from '@/lib/order-status';
 import { FULFILL_STATUSES, ORDER_STATUS, VIEW_FILTER_STATUSES } from '@/lib/order-status';
 
@@ -117,7 +120,7 @@ export function OrdersToolbar({
                   label: t('orders.view.filters.period-end'),
                 })}
                 value={search.periodEnd ?? ''}
-                earliest={search.periodStart}
+                earliest={effectiveOrderPeriodStart(search.periodStart)}
                 onValueChange={(value) => change({ periodEnd: value || undefined })}
               />
             </>

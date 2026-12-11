@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ORDER_PERIOD_START_FLOOR } from '@/features/orders/lib/malawi-orders';
 import { ORDER_KINDS, type OrderKind } from '@/lib/order-status';
 import {
   dateFilterSchema,
@@ -35,8 +36,14 @@ export type FulfillOrdersSearch = z.infer<typeof fulfillOrdersSearchSchema>;
 
 export type { PodListSearch } from '@/features/orders/lib/pod-search';
 
+export function effectiveOrderPeriodStart(periodStart: ViewOrdersSearch['periodStart']) {
+  return periodStart && periodStart > ORDER_PERIOD_START_FLOOR
+    ? periodStart
+    : ORDER_PERIOD_START_FLOOR;
+}
+
 export const invalidDateRange = ({ periodStart, periodEnd }: ViewOrdersSearch) =>
-  Boolean(periodStart && periodEnd && periodStart > periodEnd);
+  Boolean(periodEnd && effectiveOrderPeriodStart(periodStart) > periodEnd);
 
 export function toOrderParams(search: ViewOrdersSearch, kind: OrderKind = 'view') {
   const { pageIndex, pageSize } = toPaginationState(search);
@@ -46,7 +53,8 @@ export function toOrderParams(search: ViewOrdersSearch, kind: OrderKind = 'view'
     requestingFacilityId: search.requestingFacilityId,
     programId: search.programId,
     status: search.status ? [search.status] : ORDER_KINDS[kind].defaultStatuses,
-    periodStartDate: search.periodStart,
+    periodStartDate:
+      kind === 'view' ? effectiveOrderPeriodStart(search.periodStart) : search.periodStart,
     periodEndDate: search.periodEnd,
     page: pageIndex,
     size: pageSize,

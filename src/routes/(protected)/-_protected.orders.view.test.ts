@@ -47,15 +47,16 @@ describe('View Orders loader', () => {
     );
   });
 
-  it('prefetches requester options but no orders for inverted dates', async () => {
-    const { load, orderCalls } = setup();
-    await load({
-      supplyingFacilityId: supplier,
-      periodStart: '2026-02-01',
-      periodEnd: '2026-01-01',
-    });
-    expect(orderCalls().map(([options]) => options.queryKey[1])).toEqual(['requesting-facilities']);
-  });
+  it.each([{ periodStart: '2026-02-01', periodEnd: '2026-01-01' }, { periodEnd: '2017-06-30' }])(
+    'prefetches requester options but no orders for inverted dates %o',
+    async (dates) => {
+      const { load, orderCalls } = setup();
+      await load({ supplyingFacilityId: supplier, ...dates });
+      expect(orderCalls().map(([options]) => options.queryKey[1])).toEqual([
+        'requesting-facilities',
+      ]);
+    },
+  );
 });
 
 it('starts Fulfill Orders without waiting for requester options', async () => {
