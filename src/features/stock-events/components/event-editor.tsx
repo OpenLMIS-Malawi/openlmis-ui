@@ -435,7 +435,8 @@ export function EventEditor({
     form.setFieldValue('lines', (current) =>
       current.map((line) => changeEventReason(line, lockedReasonId)),
     );
-    setReasonChanged(true);
+    if (lines.some((line) => line.reasonId && line.reasonId !== lockedReasonId))
+      setReasonChanged(true);
     setConfirmationOpen(false);
   }, [ready, pending, submitted, refusal, lockedReasonId, form, lines]);
   const locked = pending || submitted || !!refusal;

@@ -1413,6 +1413,31 @@ describe('Issue editor', () => {
       { kind: 'issue', onCaughtError },
     );
 
+  it.each([
+    { previous: '', showNotice: false },
+    { previous: 'old-reason', showNotice: true },
+  ])('restores a locked reason from $previous', async ({ previous, showNotice }) => {
+    const context = createStockEventContext({
+      kind: 'issue',
+      facilityId: 'facility',
+      programId: 'program',
+    });
+    const line = newEventLine(other, undefined, '2026-10-14', {
+      kind: 'issue',
+      productHasLots: true,
+    });
+    await saveStockEventDraft(context, undefined, [{ ...line, reasonId: previous }]);
+
+    issueSetup();
+
+    const control = await screen.findByRole('combobox', { name: /^Reason,/ });
+    await waitFor(() => expect(control).toHaveTextContent('Transfer Out'));
+    const notice = screen.queryByText(
+      'The default reason changed. Review the reason before submitting.',
+    );
+    expect(Boolean(notice)).toBe(showNotice);
+  });
+
   it('marks Issue To on lines added after a failed Submit', async () => {
     const { user } = issueSetup();
     await add(user, 'OTHER');
