@@ -228,8 +228,8 @@ function DigestForm({ userId, configurations, subscriptions }: DigestFormProps) 
           {(field) => (
             <field.NumberField
               disabled={readOnly}
-              label={cards ? named(t('cron.day-of-month')) : t('cron.day-of-month')}
-              layout={cards ? 'inline' : 'stacked'}
+              label={named(t('cron.day-of-month'))}
+              layout="inline"
               required
             />
           )}

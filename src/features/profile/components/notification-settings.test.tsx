@@ -143,7 +143,9 @@ describe('NotificationSettings', () => {
       };
       vi.mocked(fetchSubscriptions).mockResolvedValue([monthly]);
       const { user, queryClient } = await renderSettings();
-      const day = screen.getByRole('textbox', { name: /cron.day-of-month/ });
+      const day = screen.getByRole('textbox', {
+        name: 'Requisition - Action Required cron.day-of-month',
+      });
       const save = screen.getByRole('button', { name: 'profile.notifications.save' });
       expect(day).toHaveValue('1');
       expect(save).toBeDisabled();
