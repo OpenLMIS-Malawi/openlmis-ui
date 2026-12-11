@@ -4,9 +4,13 @@ import { fetchReport } from '@/lib/fetch-report';
 import { MALAWI_REPORTS } from '@/lib/malawi-reports';
 import type { Page } from '@/lib/types';
 
-export async function fetchStockCardSummaries(query: StockCardSummariesQuery) {
+export async function fetchStockCardSummaries(
+  query: StockCardSummariesQuery,
+  signal?: AbortSignal,
+) {
   const { data } = await client.get<Page<StockCardSummary>>('/v2/stockCardSummaries', {
     params: query,
+    signal,
   });
   return data;
 }

@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { Orderable } from '@/features/reference-data/lib/types';
 import { projectStockSummaries } from '@/features/stock-on-hand/lib/project-stock-summaries';
-import type { StockCardSummariesQuery, StockCardSummary } from '@/features/stock-on-hand/lib/types';
+import type { StockCardSummary, StockSummaryProjection } from '@/features/stock-on-hand/lib/types';
 
 const product = { id: 'o', productCode: 'ABC', fullProductName: 'Medicine', description: null };
 const bundle = {
@@ -58,7 +58,7 @@ beforeEach(() => {
 const setBundle = (value: Pick<typeof current, 'summaries' | 'products' | 'cards'>) => {
   current = { ...current, ...value };
 };
-const project = (query: StockCardSummariesQuery) =>
+const project = (query: StockSummaryProjection) =>
   projectStockSummaries(
     current.summaries ?? [],
     current.products ?? [],
@@ -74,6 +74,38 @@ it('filters and pages downloaded summaries with names, lots and inactive metadat
   expect(project({ ...query, lotCode: 'missing' }).totalElements).toBe(0);
   expect(project({ ...query, page: 1, size: 1 }).content).toEqual([]);
 });
+it('prunes inactive matching batches before totals and pagination', () => {
+  const match = bundle.summaries[0];
+  const inactive = match.canFulfillForMe[0];
+  const secondProduct = { ...product, id: 'second', productCode: 'ABCD' };
+  const batchlessProduct = { ...product, id: 'batchless' };
+  setBundle({
+    ...bundle,
+    products: [product, secondProduct, batchlessProduct],
+    summaries: [
+      {
+        ...match,
+        stockOnHand: 12,
+        canFulfillForMe: [inactive, { ...inactive, active: true, stockOnHand: null }],
+      },
+      { ...match, orderable: { id: 'second' }, canFulfillForMe: [inactive] },
+      {
+        ...match,
+        orderable: { id: 'batchless' },
+        canFulfillForMe: [{ ...inactive, lot: null, active: true }],
+      },
+    ],
+  });
+  const filter = { ...query, orderableName: 'mED', orderableCode: 'ab', lotCode: 'l1', size: 1 };
+  expect(project({ ...filter }).content[0].stockOnHand).toBe(7);
+  expect(project({ ...filter, page: 1 }).content[0].orderable.id).toBe('second');
+  const shown = project({ ...filter, includeInactive: false });
+  expect(shown.totalElements).toBe(1);
+  expect(shown.content[0].stockOnHand).toBeNull();
+  expect(project({ ...filter, lotCode: undefined }).content[0].stockOnHand).toBe(12);
+  expect(project({ ...filter, lotCode: undefined }).totalElements).toBe(3);
+});
+
 it('uses the newest product version for filtering and displayed stock metadata regardless of order', () => {
   const latest = {
     ...product,

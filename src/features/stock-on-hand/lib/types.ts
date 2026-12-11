@@ -1,6 +1,5 @@
 import type { LotSummary, Orderable } from '@/features/reference-data/lib/types';
 import type { DeviceSnapshot } from '@/lib/local-data';
-import type { Page } from '@/lib/types';
 
 /** One stock card that can fill the product: the product itself, a lot of it, or a substitute. */
 export type StockCardSummaryEntry = {
@@ -18,15 +17,21 @@ export type StockCardSummary = {
   canFulfillForMe: StockCardSummaryEntry[];
 };
 
-export type StockCardSummariesQuery = {
-  facilityId: string;
-  programId: string;
-  nonEmptyOnly: true;
+export type StockSummaryScope = { facilityId: string; programId: string };
+
+export type StockSummaryProjection = {
+  includeInactive?: boolean;
   page: number;
   size: number;
   orderableCode?: string;
   orderableName?: string;
   lotCode?: string;
+};
+
+export type StockCardSummariesQuery = StockSummaryScope & {
+  nonEmptyOnly: true;
+  page: number;
+  size: number;
 };
 
 /** A card's product or lot is `undefined` while unnamed, when its lookup did not list it. */
@@ -46,10 +51,11 @@ export type StockProductGroup = {
   cards: StockCardRow[];
 };
 
-export type StockOnHandPage = Page<StockCardSummary> & {
-  device?: DeviceSnapshot & {
-    products: Orderable[];
-    lots: LotSummary[];
-  };
+export type StockOnHandSource = {
+  content: StockCardSummary[];
+  products: Orderable[];
+  lots: LotSummary[];
+  device?: DeviceSnapshot;
 };
-export type DeviceStockOnHandReader = (query: StockCardSummariesQuery) => Promise<StockOnHandPage>;
+
+export type DeviceStockOnHandReader = (scope: StockSummaryScope) => Promise<StockOnHandSource>;

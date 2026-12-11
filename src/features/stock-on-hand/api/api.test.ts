@@ -19,11 +19,11 @@ describe('fetchStockCardSummaries', () => {
       nonEmptyOnly: true,
       page: 0,
       size: 10,
-      orderableCode: 'C1',
     } as const;
 
-    await expect(fetchStockCardSummaries(query)).resolves.toEqual(page);
-    expect(get).toHaveBeenCalledWith('/v2/stockCardSummaries', { params: query });
+    const signal = new AbortController().signal;
+    await expect(fetchStockCardSummaries(query, signal)).resolves.toEqual(page);
+    expect(get).toHaveBeenCalledWith('/v2/stockCardSummaries', { params: query, signal });
   });
 });
 

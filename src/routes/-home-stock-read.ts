@@ -5,8 +5,7 @@ import {
   type HomeStockBundle,
   readHomeStockBundle,
 } from '@/features/stock-events/lib/home-stock-bundle';
-import { projectStockSummaries } from '@/features/stock-on-hand/lib/project-stock-summaries';
-import type { StockCardSummariesQuery, StockOnHandPage } from '@/features/stock-on-hand/lib/types';
+import type { StockOnHandSource, StockSummaryScope } from '@/features/stock-on-hand/lib/types';
 import { LocalDataUnavailableError } from '@/lib/local-data';
 import { readOfflineAccess } from '@/lib/offline-access';
 import { homeStockScopes, isHomeStockScope } from '@/lib/stock-programs';
@@ -25,20 +24,17 @@ async function downloadedScope(facilityId: string, programId: string) {
   return { bundle, access };
 }
 
-export async function readStockOnHandOnDevice(
-  query: StockCardSummariesQuery,
-): Promise<StockOnHandPage> {
-  const { bundle } = await downloadedScope(query.facilityId, query.programId);
+export async function readStockOnHandOnDevice({
+  facilityId,
+  programId,
+}: StockSummaryScope): Promise<StockOnHandSource> {
+  const { bundle } = await downloadedScope(facilityId, programId);
   if (!bundle.summaries || !bundle.products) throw new LocalDataUnavailableError();
-  const { products, lots, ...page } = projectStockSummaries(
-    bundle.summaries,
-    bundle.products,
-    bundle.cards.flatMap((card) => (card.lot ? [card.lot] : [])),
-    query,
-  );
   return {
-    ...page,
-    device: { products, lots, fetchedAt: bundle.fetchedAt, generation: bundle.generation },
+    content: bundle.summaries,
+    products: bundle.products,
+    lots: bundle.cards.flatMap((card) => (card.lot ? [card.lot] : [])),
+    device: { fetchedAt: bundle.fetchedAt, generation: bundle.generation },
   };
 }
 

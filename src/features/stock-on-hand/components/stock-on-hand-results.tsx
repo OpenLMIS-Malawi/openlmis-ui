@@ -1,4 +1,4 @@
-import { useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type ColumnVisibilityState, useTable } from '@tanstack/react-table';
 import { ChevronDownIcon, EyeIcon, PackageSearchIcon, SearchXIcon } from 'lucide-react';
@@ -45,17 +45,15 @@ import {
 } from '@/components/ui/table';
 import { productName } from '@/features/reference-data/lib/product-name';
 import type { Orderable } from '@/features/reference-data/lib/types';
-import {
-  stockCardSummariesOptions,
-  stockSummaryLookups,
-} from '@/features/stock-on-hand/api/queries';
+import { stockCardSummariesOptions } from '@/features/stock-on-hand/api/queries';
+import { projectStockSummaries } from '@/features/stock-on-hand/lib/project-stock-summaries';
 import {
   CLEARED_STOCK_FILTERS,
   type StockOnHandSearch,
   showsInactive,
-  toSummariesQuery,
+  stockSummaryProjection,
 } from '@/features/stock-on-hand/lib/search';
-import { summaryIds, toStockGroups } from '@/features/stock-on-hand/lib/stock-groups';
+import { toStockGroups } from '@/features/stock-on-hand/lib/stock-groups';
 import type {
   DeviceStockOnHandReader,
   StockCardRow,
@@ -99,28 +97,29 @@ export function StockOnHandResults({
 }: StockOnHandResultsProps) {
   const { t } = useTranslation();
   const deferredSearch = useDeferredValue(search);
-  const query = toSummariesQuery(deferredSearch, { facilityId, programId });
   const online = useOnline();
   const {
-    data: page,
+    data: source,
     isFetching,
     dataUpdatedAt,
     errorUpdatedAt,
-  } = useSuspenseQuery(stockCardSummariesOptions(query, readOnDevice, online));
+  } = useSuspenseQuery(stockCardSummariesOptions({ facilityId, programId }, readOnDevice, online));
   const snapshotOnline = useSnapshotNotice(
-    !!page.device,
+    !!source.device,
     isFetching,
     Math.max(dataUpdatedAt, errorUpdatedAt),
   );
-  const ids = useMemo(() => summaryIds(page.content), [page]);
-  const [orderables, lots] = useSuspenseQueries({
-    queries: stockSummaryLookups(ids, page.device),
-  });
-  const includeInactive = showsInactive(deferredSearch);
-  const groups = useMemo(
-    () => toStockGroups(page.content, orderables.data, lots.data, includeInactive),
-    [page, orderables.data, lots.data, includeInactive],
+  const page = useMemo(
+    () =>
+      projectStockSummaries(
+        source.content,
+        source.products,
+        source.lots,
+        stockSummaryProjection(deferredSearch),
+      ),
+    [source, deferredSearch],
   );
+  const groups = useMemo(() => toStockGroups(page.content, page.products, page.lots, true), [page]);
   const [collapsed, setCollapsed] = useStoredState(collapsedKey, collapsedSchema, []);
   const toggle = (id: string, open: boolean) =>
     setCollapsed(open ? collapsed.filter((item) => item !== id) : [...collapsed, id]);
@@ -154,41 +153,42 @@ export function StockOnHandResults({
   const hasTextFilters = Boolean(
     deferredSearch.productCode || deferredSearch.productName || deferredSearch.lotCode,
   );
-  const empty =
-    page.totalElements === 0 ? (
-      hasTextFilters ? (
-        <DataTableEmpty
-          action={
-            <Button onClick={() => onSearchChange(CLEARED_STOCK_FILTERS)} variant="destructive">
-              {t('stock-on-hand.clear-filters')}
-            </Button>
-          }
-          description={t('stock-on-hand.no-matches-description')}
-          icon={<SearchXIcon />}
-          title={t('stock-on-hand.no-matches-title')}
-        />
-      ) : (
-        <DataTableEmpty
-          description={t('stock-on-hand.no-products-description')}
-          icon={<PackageSearchIcon />}
-          title={t('stock-on-hand.no-products')}
-        />
-      )
-    ) : (
+  const onlyInactive =
+    !hasTextFilters && !showsInactive(deferredSearch) && source.content.length > 0;
+  const empty = !onlyInactive ? (
+    hasTextFilters ? (
       <DataTableEmpty
         action={
-          <Button
-            onClick={() => onSearchChange({ includeInactive: undefined }, true)}
-            variant="outline"
-          >
-            {t('stock-on-hand.include-inactive')}
+          <Button onClick={() => onSearchChange(CLEARED_STOCK_FILTERS)} variant="destructive">
+            {t('stock-on-hand.clear-filters')}
           </Button>
         }
-        description={t('stock-on-hand.page-inactive-only')}
-        icon={<PackageSearchIcon />}
-        title={t('stock-on-hand.inactive-only-title')}
+        description={t('stock-on-hand.no-matches-description')}
+        icon={<SearchXIcon />}
+        title={t('stock-on-hand.no-matches-title')}
       />
-    );
+    ) : (
+      <DataTableEmpty
+        description={t('stock-on-hand.no-products-description')}
+        icon={<PackageSearchIcon />}
+        title={t('stock-on-hand.no-products')}
+      />
+    )
+  ) : (
+    <DataTableEmpty
+      action={
+        <Button
+          onClick={() => onSearchChange({ includeInactive: undefined }, true)}
+          variant="outline"
+        >
+          {t('stock-on-hand.include-inactive')}
+        </Button>
+      }
+      description={t('stock-on-hand.page-inactive-only')}
+      icon={<PackageSearchIcon />}
+      title={t('stock-on-hand.inactive-only-title')}
+    />
+  );
   const footer = page.totalElements > 0 && <DataTablePagination table={table} />;
   const isStale = search !== deferredSearch;
   const view = {
@@ -204,9 +204,9 @@ export function StockOnHandResults({
 
   return (
     <>
-      {page.device && snapshotOnline !== undefined ? (
+      {source.device && snapshotOnline !== undefined ? (
         <SnapshotAlert
-          snapshot={page.device}
+          snapshot={source.device}
           online={snapshotOnline}
           message="stock-on-hand.offline-snapshot"
           pending={pendingEvents}
