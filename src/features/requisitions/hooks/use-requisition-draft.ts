@@ -6,6 +6,7 @@ import {
   rebaseRequisitionDraft,
 } from '@/features/requisitions/lib/draft';
 import { type DraftBaseValues, draftBaseValues } from '@/features/requisitions/lib/draft-merge';
+import type { MalawiLineDefaults } from '@/features/requisitions/lib/malawi-line-defaults';
 import {
   assertCopyLease,
   beginCopy,
@@ -41,9 +42,12 @@ export function useRequisitionDraft(
   record: RequisitionRecord,
   onLoad?: (draft: RequisitionDraft) => void,
   loaderRecord = record,
+  defaults?: MalawiLineDefaults,
 ) {
   const scope = useSessionScope();
   const draftId = record.id;
+  const latestDefaults = useRef(defaults);
+  latestDefaults.current = defaults;
   const initial = useRef(record);
   initial.current = record;
   const leaseSource = useRef(copyLeaseFor(loaderRecord));
@@ -127,15 +131,19 @@ export function useRequisitionDraft(
           db &&
           table &&
           (!hasUnsyncedRequisitionDraft(stored) ||
-            JSON.stringify(rebaseRequisitionDraft(baseline, stored.draft)) ===
-              JSON.stringify(buildRequisitionDraft(baseline)))
+            JSON.stringify(
+              rebaseRequisitionDraft(baseline, stored.draft, undefined, latestDefaults.current),
+            ) === JSON.stringify(buildRequisitionDraft(baseline)))
         ) {
           await removeStored();
           expected = undefined;
           stored = undefined;
         }
         outdated = !!stored && stored.modifiedDate !== baseline.modifiedDate;
-        if (active && stored) adopt.current?.(rebaseRequisitionDraft(baseline, stored.draft));
+        if (active && stored)
+          adopt.current?.(
+            rebaseRequisitionDraft(baseline, stored.draft, undefined, latestDefaults.current),
+          );
         initialized = true;
         status = { status: 'saved' };
         publish();
@@ -160,7 +168,12 @@ export function useRequisitionDraft(
           },
           next: (stored) => {
             const currentBase = base ?? baseline;
-            const rebased = rebaseRequisitionDraft(currentBase, draft);
+            const rebased = rebaseRequisitionDraft(
+              currentBase,
+              draft,
+              undefined,
+              latestDefaults.current,
+            );
             const headers = buildRequisitionDraft(currentBase);
             if (JSON.stringify(rebased) === JSON.stringify(headers)) return undefined;
             return {
@@ -315,7 +328,7 @@ export function useRequisitionDraft(
           outdated = !!stored && stored.modifiedDate !== baseline.modifiedDate;
           adopt.current?.(
             stored
-              ? rebaseRequisitionDraft(baseline, stored.draft)
+              ? rebaseRequisitionDraft(baseline, stored.draft, undefined, latestDefaults.current)
               : buildRequisitionDraft(baseline),
           );
           writer.reset();

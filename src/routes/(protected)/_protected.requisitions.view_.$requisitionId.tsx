@@ -107,7 +107,6 @@ import {
   applyRequisitionDraft,
   buildRequisitionDraft,
   type RequisitionDraft,
-  rebaseRequisitionDraft,
 } from '@/features/requisitions/lib/draft';
 import {
   type DraftFieldConflict,
@@ -121,6 +120,10 @@ import {
   toRequisitionFailure,
 } from '@/features/requisitions/lib/failure';
 import { buildLines, filterLines, skippedLineIds } from '@/features/requisitions/lib/lines';
+import {
+  malawiLineDefaults,
+  withMalawiLineDefaults,
+} from '@/features/requisitions/lib/malawi-line-defaults';
 import {
   prepareRequisitionAccess,
   requisitionNodesOptions,
@@ -452,14 +455,27 @@ function RequisitionBody({
   }
   const accessEpoch = useRef(data.accessEpoch);
   const currentData = { ...data, record };
-  const editor = useRequisitionForm(record, data.record);
+  const [{ data: facility }, { data: requisitionProgram }] = useSuspenseQueries({
+    queries: [facilityOptions(record.facility.id), programLookupOptions(record.program.id)],
+  });
+  const operatorCode = facility.operator?.code;
+  const programCode = requisitionProgram.code;
+  const lineDefaults = useMemo(
+    () => malawiLineDefaults(operatorCode, programCode),
+    [operatorCode, programCode],
+  );
+  const editor = useRequisitionForm(record, data.record, lineDefaults);
   const addedLines = useStore(editor.form.store, (state) => state.values.draft.addedLines);
   const gridRecord = useMemo(
-    () => ({
-      ...record,
-      requisitionLineItems: [...record.requisitionLineItems, ...addedLines],
-    }),
-    [record, addedLines],
+    () =>
+      withMalawiLineDefaults(
+        {
+          ...record,
+          requisitionLineItems: [...record.requisitionLineItems, ...addedLines],
+        },
+        lineDefaults,
+      ),
+    [record, addedLines, lineDefaults],
   );
 
   const search = Route.useSearch();
@@ -472,7 +488,11 @@ function RequisitionBody({
   const [{ data: products }, { data: approved }, { data: period }, , { data: program }] =
     useSuspenseQueries({ queries: requisitionGridQueries(gridRecord) });
   const currentLines = () =>
-    buildLines(applyRequisitionDraft(record, editor.draft), products, approved);
+    buildLines(
+      applyRequisitionDraft(record, editor.draft, undefined, lineDefaults),
+      products,
+      approved,
+    );
   const timeZone = useDeploymentTimeZone();
   const today = toDateValue(new Date(), timeZone);
   const [action, setAction] = useState<
@@ -553,7 +573,17 @@ function RequisitionBody({
     const saved = await fetchRequisition(record.id);
     assertSessionScope(scope);
     if (finished.current) return saved;
-    const next = rebaseRequisitionDraft(saved, latest.current.editor.form.state.values.draft);
+    const { record: previous, editor: currentEditor } = latest.current;
+    const draft = currentEditor.form.state.values.draft;
+    const next = mergeRequisitionDraft(
+      saved,
+      draft,
+      draftBaseValues(previous, draft),
+      previous,
+      {},
+      attemptedSave.current,
+      lineDefaults,
+    ).draft;
     editor.form.setFieldValue('draft', next);
     editor.device.write(next, saved);
     setRecord(saved);
@@ -608,7 +638,15 @@ function RequisitionBody({
       ...(editor.device.outdated ? {} : draftBaseValues(original, draft)),
       ...editor.device.baseValues(),
     };
-    const result = mergeRequisitionDraft(fresh, draft, base, original, {}, attemptedSave.current);
+    const result = mergeRequisitionDraft(
+      fresh,
+      draft,
+      base,
+      original,
+      {},
+      attemptedSave.current,
+      lineDefaults,
+    );
     if (result.conflicts.length) {
       setMerge({ fresh, draft, base, original, conflicts: result.conflicts });
     } else {
@@ -632,6 +670,8 @@ function RequisitionBody({
     const sent = applyRequisitionDraft(
       latest.current.record,
       latest.current.editor.form.state.values.draft,
+      undefined,
+      lineDefaults,
     );
     const patients = applyPatientChanges(
       parsePatients(latest.current.record.patientsData),
@@ -1448,6 +1488,7 @@ function RequisitionBody({
               merge.original,
               choices,
               attemptedSave.current,
+              lineDefaults,
             );
             await adoptMerge(result.draft, merge.fresh, scope);
             setMerge(null);
