@@ -70,7 +70,11 @@ export function newEventLine(
   today: string,
   { kind, assignments = [], reasons = [], defaultReasonId, productHasLots }: NewEventLineOptions,
 ): EventLine {
-  const hasCounterparty = EVENT_KINDS[kind].counterparty !== 'none';
+  const config = EVENT_KINDS[kind];
+  const hasCounterparty = config.counterparty !== 'none';
+  const reasonId = config.lockedDefaultReason
+    ? (lockedEventReasonId(kind, reasons, defaultReasonId) ?? '')
+    : previousLine?.reasonId || listedDefaultReasonId(reasons, defaultReasonId);
   return {
     key: randomId(),
     orderable: card.orderable,
@@ -85,8 +89,8 @@ export function newEventLine(
       assignments.find((item) => item.id === previousLine?.counterparty)?.isFreeTextAllowed
         ? (previousLine?.counterpartyComments ?? '')
         : '',
-    reasonId: previousLine?.reasonId || listedDefaultReasonId(reasons, defaultReasonId),
-    reasonFreeText: previousLine?.reasonFreeText ?? '',
+    reasonId,
+    reasonFreeText: previousLine?.reasonId === reasonId ? previousLine.reasonFreeText : '',
     quantity: quantityValue('', card.orderable.netContent),
     occurredDate:
       previousLine && parseEditableDate(previousLine.occurredDate)
@@ -102,6 +106,15 @@ export function changeEventReason(line: EventLine, reasonId: string): EventLine 
 
 function listedDefaultReasonId(reasons: readonly Reason[], defaultReasonId?: string): string {
   return reasons.find((reason) => reason.id === defaultReasonId)?.id ?? '';
+}
+
+export function lockedEventReasonId(
+  kind: ConfiguredEventKind,
+  reasons: readonly Reason[],
+  defaultReasonId?: string,
+): string | undefined {
+  if (EVENT_KINDS[kind].lockedDefaultReason)
+    return listedDefaultReasonId(reasons, defaultReasonId) || reasons[0]?.id;
 }
 
 export function eventReasonRequired(
@@ -121,6 +134,7 @@ export function eventLinesSchema({
 }: EventSchemaOptions) {
   const byId = new Map(reasons.map((reason) => [reason.id, reason]));
   const config = EVENT_KINDS[kind];
+  const lockedReasonId = lockedEventReasonId(kind, reasons, defaultReasonId);
   const quantitySchema = wholeNumberText(
     {
       required: 'stock-events.required',
@@ -134,7 +148,11 @@ export function eventLinesSchema({
       context.addIssue({ code: 'custom', path, message });
     const reason = byId.get(line.reasonId);
     if (line.stockProblem) issue(['quantity', 'doses'], 'stock-events.draft-stock-invalid');
-    if (!reason && (eventReasonRequired(kind, reasons, defaultReasonId) || line.reasonId))
+    if (config.lockedDefaultReason && !lockedReasonId)
+      issue(['reasonId'], 'stock-events.default-reason-unavailable');
+    else if (config.lockedDefaultReason && line.reasonId !== lockedReasonId)
+      issue(['reasonId'], 'stock-events.default-reason-changed');
+    else if (!reason && (eventReasonRequired(kind, reasons, defaultReasonId) || line.reasonId))
       issue(['reasonId'], 'stock-events.required');
     if (config.counterparty !== 'none') {
       const counterparty = assignments.find((item) => item.id === line.counterparty);

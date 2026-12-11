@@ -134,6 +134,7 @@ export type EventKindConfig = {
   print: EventPrintCopy | null;
   counterparty: 'none' | CounterpartySide;
   reasonRequired: boolean;
+  lockedDefaultReason: boolean;
   reasons: ((assignments: readonly ValidReasonAssignment[]) => Reason[]) | null;
   stockOnHandCap: 'debit-reason' | 'always' | 'never';
   newLots: 'none' | 'manual-and-scan';
@@ -183,6 +184,7 @@ export const EVENT_KINDS = {
     print: null,
     counterparty: 'none',
     reasonRequired: true,
+    lockedDefaultReason: false,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
       reasonsOf(assignments, 'ADJUSTMENT'),
     stockOnHandCap: 'debit-reason',
@@ -238,7 +240,8 @@ export const EVENT_KINDS = {
       refused: 'stock-issue.print-refused',
     },
     counterparty: 'destination',
-    reasonRequired: false,
+    reasonRequired: true,
+    lockedDefaultReason: true,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
       reasonsOf(assignments, 'TRANSFER', 'DEBIT'),
     stockOnHandCap: 'always',
@@ -294,7 +297,8 @@ export const EVENT_KINDS = {
       refused: 'stock-receive.print-refused',
     },
     counterparty: 'source',
-    reasonRequired: false,
+    reasonRequired: true,
+    lockedDefaultReason: true,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
       reasonsOf(assignments, 'TRANSFER', 'CREDIT'),
     stockOnHandCap: 'never',
@@ -359,6 +363,7 @@ export const EVENT_KINDS = {
     newLots: 'none',
     counterparty: 'none',
     reasonRequired: false,
+    lockedDefaultReason: false,
     reasons: null,
     stockOnHandCap: 'always',
     copy: {

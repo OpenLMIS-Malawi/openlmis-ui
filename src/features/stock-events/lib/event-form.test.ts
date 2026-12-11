@@ -317,8 +317,8 @@ const assignments = [
 describe('issue form', () => {
   const options = { kind: 'issue' as const, reasons, today, assignments };
   const issueLine = (patch: Partial<EventLine> = {}) =>
-    line({ counterparty: 'assignment', reasonId: '', ...patch });
-  it('requires a listed destination but permits no reason', () => {
+    line({ counterparty: 'assignment', reasonId: 'damage', ...patch });
+  it('requires a listed destination', () => {
     expect(eventLinesSchema(options).safeParse({ lines: [issueLine()] }).success).toBe(true);
     for (const counterparty of ['', 'missing']) {
       expect(
@@ -360,7 +360,7 @@ describe('issue form', () => {
       );
     }
   });
-  it('sends the destination node id and omits empty reason and comments', () => {
+  it('sends the destination node id and locked reason and omits empty comments', () => {
     const payload = eventPayload({
       ...options,
       programId: 'program',
@@ -375,6 +375,7 @@ describe('issue form', () => {
       quantity: 1,
       occurredDate: today,
       destinationId: 'node',
+      reasonId: 'damage',
       extraData: {},
     });
     expect(
@@ -397,7 +398,7 @@ describe('default event reason', () => {
     assignments,
     productHasLots: true,
   };
-  it('uses only a listed default and makes the reason required', () => {
+  it('uses a listed default ahead of previous lines and the fallback', () => {
     const previous = line({ reasonId: '', occurredDate: '' });
     expect(newEventLine(card, previous, today, options)).toMatchObject({
       reasonId: 'lost',
@@ -405,20 +406,21 @@ describe('default event reason', () => {
     });
     expect(
       newEventLine(card, previous, today, { ...options, defaultReasonId: 'missing' }).reasonId,
-    ).toBe('');
-    expect(newEventLine(card, line({ reasonId: 'damage' }), today, options).reasonId).toBe(
-      'damage',
-    );
+    ).toBe('damage');
+    expect(newEventLine(card, line({ reasonId: 'damage' }), today, options).reasonId).toBe('lost');
     expect(
       eventLinesSchema({ ...options, today }).safeParse({
         lines: [line({ counterparty: 'assignment', reasonId: '' })],
       }).error?.issues,
     ).toContainEqual(
-      expect.objectContaining({ path: ['lines', 0, 'reasonId'], message: 'stock-events.required' }),
+      expect.objectContaining({
+        path: ['lines', 0, 'reasonId'],
+        message: 'stock-events.default-reason-changed',
+      }),
     );
     expect(
       eventLinesSchema({ ...options, defaultReasonId: 'missing', today }).safeParse({
-        lines: [line({ counterparty: 'assignment', reasonId: '' })],
+        lines: [line({ counterparty: 'assignment', reasonId: 'damage' })],
       }).success,
     ).toBe(true);
   });
@@ -428,7 +430,7 @@ describe('receive form', () => {
   const receiveReasons = [reason('transfer-in', 'CREDIT', true)];
   const options = { kind: 'receive' as const, reasons: receiveReasons, today, assignments };
   const receiveLine = (patch: Partial<EventLine> = {}) =>
-    line({ counterparty: 'assignment', reasonId: '', ...patch });
+    line({ counterparty: 'assignment', reasonId: 'transfer-in', ...patch });
   const parse = (lines: EventLine[], patch: { defaultReasonId?: string } = {}) =>
     eventLinesSchema({ ...options, ...patch }).safeParse({ lines });
   const newLot = { lotCode: 'NEW-1', expirationDate: '2027-01-31', tradeItemId: 'trade-1' };
@@ -460,16 +462,33 @@ describe('receive form', () => {
       }),
     ]);
   });
-  it('keeps the reason optional unless the default is listed, then preselects and requires it', () => {
+  it('locks the configured reason when listed, otherwise preserving the response order', () => {
+    const eligible = [reason('first', 'CREDIT'), ...receiveReasons];
     const fresh = (defaultReasonId?: string) =>
-      newEventLine(card, undefined, today, { ...options, defaultReasonId, productHasLots: true });
-    expect(fresh().reasonId).toBe('');
-    expect(fresh('missing').reasonId).toBe('');
+      newEventLine(card, receiveLine({ reasonId: 'old' }), today, {
+        ...options,
+        reasons: eligible,
+        defaultReasonId,
+        productHasLots: true,
+      });
+    expect(fresh().reasonId).toBe('first');
+    expect(fresh('missing').reasonId).toBe('first');
     expect(fresh('transfer-in').reasonId).toBe('transfer-in');
-    expect(parse([receiveLine()], { defaultReasonId: 'missing' }).success).toBe(true);
-    expect(parse([receiveLine()], { defaultReasonId: 'transfer-in' }).error?.issues).toEqual([
-      expect.objectContaining({ path: ['lines', 0, 'reasonId'], message: 'stock-events.required' }),
-    ]);
+    expect(parse([receiveLine({ reasonId: 'transfer-in' })]).success).toBe(true);
+    expect(parse([receiveLine({ reasonId: '' })]).error?.issues).toContainEqual(
+      expect.objectContaining({ path: ['lines', 0, 'reasonId'] }),
+    );
+  });
+  it('blocks submission when no scoped transfer reason exists', () => {
+    expect(
+      eventLinesSchema({ ...options, reasons: [] }).safeParse({ lines: [receiveLine()] }).error
+        ?.issues,
+    ).toContainEqual(
+      expect.objectContaining({
+        path: ['lines', 0, 'reasonId'],
+        message: 'stock-events.default-reason-unavailable',
+      }),
+    );
   });
   it('copies the source, its allowed comments, reason and date from the previous line', () => {
     const previous = receiveLine({
@@ -525,6 +544,7 @@ describe('receive form', () => {
         quantity: 1,
         occurredDate: today,
         sourceId: 'node',
+        reasonId: 'transfer-in',
         extraData: {},
       },
       {
@@ -533,6 +553,7 @@ describe('receive form', () => {
         quantity: 1,
         occurredDate: today,
         sourceId: 'node',
+        reasonId: 'transfer-in',
         extraData: {},
       },
       {
@@ -541,6 +562,7 @@ describe('receive form', () => {
         quantity: 1,
         occurredDate: today,
         sourceId: 'node',
+        reasonId: 'transfer-in',
         extraData: {},
       },
     ]);

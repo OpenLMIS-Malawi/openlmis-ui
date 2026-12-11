@@ -429,7 +429,7 @@ const LineCell = memo(function LineCell({
             >
               {(field) => (
                 <field.SelectField
-                  disabled={disabled}
+                  disabled={disabled || EVENT_KINDS[kind].lockedDefaultReason}
                   items={[
                     ...(!reasonRequired
                       ? [{ value: '', label: t('stock-events.select-option') }]

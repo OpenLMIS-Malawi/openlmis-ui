@@ -3910,6 +3910,8 @@
   "stock-events.date": "Date",
   "stock-events.date-future": "The date cannot be in the future",
   "stock-events.date-invalid": "This text is not a valid date",
+  "stock-events.default-reason-changed": "The default reason changed. Review the reason before submitting.",
+  "stock-events.default-reason-unavailable": "No valid reason is available for this program and facility type.",
   "stock-events.destination-comments": "Destination Comments",
   "stock-events.destinations-error-description": "Try again to load the destinations for this program.",
   "stock-events.destinations-error-title": "Could Not Load Destinations",

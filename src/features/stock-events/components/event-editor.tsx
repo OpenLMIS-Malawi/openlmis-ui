@@ -92,12 +92,14 @@ import { useEventForm } from '@/features/stock-events/hooks/use-event-form';
 import { applyScanCount } from '@/features/stock-events/lib/apply-scan';
 import {
   changeEventLot,
+  changeEventReason,
   type EventLine,
   type EventLineCandidate,
   eventLinesSchema,
   eventPayload,
   eventReasonRequired,
   isNewLot,
+  lockedEventReasonId,
   newEventLine,
 } from '@/features/stock-events/lib/event-form';
 import {
@@ -287,6 +289,10 @@ export function EventEditor({
     () => filterCards(cardsQuery.data?.cards ?? []),
     [cardsQuery.data, filterCards],
   );
+  const lockedReasonId = lockedEventReasonId(kind, reasons, defaultReasonId);
+  const reasonUnavailable =
+    !!config.lockedDefaultReason && reasonsQuery.data !== undefined && !lockedReasonId;
+  const [reasonChanged, setReasonChanged] = useState(false);
   const reasonRequired = eventReasonRequired(kind, reasons, defaultReasonId);
   const quantityUnit = useQuantityUnit();
   const scanning = useFlag('GS1_SCANNING') && config.scanning;
@@ -423,6 +429,15 @@ export function EventEditor({
     onCleared: () => setUnknownOutcome(false),
   });
   const { pending, ready } = drafts;
+  useEffect(() => {
+    if (!ready || pending || submitted || refusal || !lockedReasonId) return;
+    if (!lines.some((line) => line.reasonId !== lockedReasonId)) return;
+    form.setFieldValue('lines', (current) =>
+      current.map((line) => changeEventReason(line, lockedReasonId)),
+    );
+    setReasonChanged(true);
+    setConfirmationOpen(false);
+  }, [ready, pending, submitted, refusal, lockedReasonId, form, lines]);
   const locked = pending || submitted || !!refusal;
   const hasLots =
     !fromCards ||
@@ -859,6 +874,16 @@ export function EventEditor({
                 )}
               </Suspense>
             )}
+            {reasonUnavailable && (
+              <Alert variant="destructive" role="note">
+                <AlertDescription>{t('stock-events.default-reason-unavailable')}</AlertDescription>
+              </Alert>
+            )}
+            {reasonChanged && !reasonUnavailable && (
+              <Alert variant="info" role="note">
+                <AlertDescription>{t('stock-events.default-reason-changed')}</AlertDescription>
+              </Alert>
+            )}
             {refusal && (
               <Alert variant="destructive" role="note">
                 <AlertTitle>{t(config.copy.submitErrorTitle)}</AlertTitle>
@@ -880,7 +905,15 @@ export function EventEditor({
               noValidate
               onSubmit={async (event) => {
                 event.preventDefault();
-                if (lines.length && ready && !submitted && !refusal && !pending) void submit();
+                if (
+                  lines.length &&
+                  ready &&
+                  !reasonUnavailable &&
+                  !submitted &&
+                  !refusal &&
+                  !pending
+                )
+                  void submit();
               }}
             >
               {canViewStock && (
@@ -1068,7 +1101,7 @@ export function EventEditor({
         </Button>
         <Button
           data-tour={!lines.length || locked || !ready ? undefined : TOUR_ANCHORS.stockEventSubmit}
-          disabled={!lines.length || locked || !ready}
+          disabled={!lines.length || locked || !ready || reasonUnavailable}
           ref={submitButton}
           form={config.formId}
           size="lg"
