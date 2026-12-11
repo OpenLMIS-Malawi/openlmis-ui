@@ -23,8 +23,9 @@ const reasons = [
   },
   { id: 'debit', name: 'Lost', reasonType: 'DEBIT' as const },
   { id: 'hidden', reasonType: 'CREDIT' as const, hidden: true },
+  { id: 'transfer', name: 'Transfer In', reasonType: 'CREDIT' as const },
 ];
-it('excludes hidden and already used reasons without discarding their totals', () => {
+it('excludes Malawi, hidden and already used reasons without discarding their totals', () => {
   const adjustments = [
     { reasonId: 'credit', quantity: 12 },
     { reasonId: 'debit', quantity: 5 },
@@ -32,7 +33,7 @@ it('excludes hidden and already used reasons without discarding their totals', (
   expect(availableAdjustmentReasons(reasons, adjustments)).toEqual([]);
   expect(adjustmentTotal([...adjustments, { reasonId: 'hidden', quantity: 3 }], reasons)).toBe(10);
   expect(adjustmentTotal(adjustments, reasons)).toBe(7);
-  expect(availableAdjustmentReasons(reasons, [])).toEqual(reasons.slice(0, 2));
+  expect(availableAdjustmentReasons(reasons, [])).toEqual([reasons[1]]);
 });
 it('requires positive whole quantities within the server integer limit', () => {
   for (const value of ['', '0', '-1', '1.5', '2147483648']) {
@@ -131,6 +132,7 @@ it.each([1000, 390])(
       />,
     );
     await user.click(await screen.findByRole('combobox'));
+    expect(screen.queryByRole('option', { name: 'Transfer In' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('option', { name: 'Lost' }));
     await user.type(screen.getByRole('textbox', { name: 'Quantity' }), '2');
     await user.click(screen.getByRole('button', { name: 'Add' }));

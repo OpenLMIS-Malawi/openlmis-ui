@@ -29,6 +29,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { adjustmentQuantitySchema, adjustmentTotal } from '@/features/requisitions/lib/adjustments';
 import type { RequisitionLine } from '@/features/requisitions/lib/lines';
+import { MALAWI_EXCLUDED_ADJUSTMENT_REASONS } from '@/features/requisitions/lib/malawi-adjustment-reasons';
 import type {
   RequisitionLineItem,
   RequisitionReason,
@@ -43,7 +44,10 @@ export const availableAdjustmentReasons = (
   adjustments: readonly Adjustment[],
 ) =>
   reasons.filter(
-    (reason) => !reason.hidden && !adjustments.some((item) => item.reasonId === reason.id),
+    (reason) =>
+      !reason.hidden &&
+      !MALAWI_EXCLUDED_ADJUSTMENT_REASONS.has(reason.name ?? '') &&
+      !adjustments.some((item) => item.reasonId === reason.id),
   );
 type AdjustmentsEditorDialogProps = {
   model: RequisitionLine;
