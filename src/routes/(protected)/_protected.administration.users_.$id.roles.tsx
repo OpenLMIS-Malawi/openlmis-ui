@@ -226,6 +226,10 @@ function RolesEditor({ details }: { details: UserDetails }) {
                 homeFacilityId={user.homeFacilityId}
                 onAdd={() => openDialog({ dialog: 'add' })}
                 onRemove={removeRole}
+                onRemoveSelected={(keys) => {
+                  draft.removeSelected(keys);
+                  rolesRegion.current?.focus();
+                }}
                 onSearchChange={updateSearch}
                 saved={user.roleAssignments}
                 search={search}

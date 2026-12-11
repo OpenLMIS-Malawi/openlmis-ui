@@ -17,10 +17,13 @@ export function useRoleDraft(saved: RoleAssignment[]) {
       setDraft((current) => mergeAssignments(current, [assignment]).assignments),
     [],
   );
-  const remove = useCallback((assignment: RoleAssignment) => {
-    const key = assignmentKey(assignment);
-    setDraft((current) => current.filter((item) => assignmentKey(item) !== key));
+  const removeSelected = useCallback((keys: ReadonlySet<string>) => {
+    setDraft((current) => current.filter((item) => !keys.has(assignmentKey(item))));
   }, []);
+  const remove = useCallback(
+    (assignment: RoleAssignment) => removeSelected(new Set([assignmentKey(assignment)])),
+    [removeSelected],
+  );
   /** Adds another user's roles; returns how many were new and how many were already held. */
   const merge = useCallback(
     (incoming: RoleAssignment[]) => {
@@ -38,7 +41,7 @@ export function useRoleDraft(saved: RoleAssignment[]) {
   );
 
   return useMemo(
-    () => ({ draft, changes, add, remove, merge, commit }),
-    [draft, changes, add, remove, merge, commit],
+    () => ({ draft, changes, add, remove, removeSelected, merge, commit }),
+    [draft, changes, add, remove, removeSelected, merge, commit],
   );
 }

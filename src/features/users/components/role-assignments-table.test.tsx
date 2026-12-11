@@ -9,9 +9,14 @@ import {
   RoleAssignmentsTable,
   RoleAssignmentsTableSkeleton,
 } from '@/features/users/components/role-assignments-table';
-import { ROLE_TABS, type RoleRow, type RoleTab } from '@/features/users/lib/role-assignments';
+import {
+  assignmentKey,
+  ROLE_TABS,
+  type RoleRow,
+  type RoleTab,
+} from '@/features/users/lib/role-assignments';
 
-const [supervision, , reports] = ROLE_TABS;
+const [supervision, fulfillment, reports] = ROLE_TABS;
 
 beforeAll(async () => {
   await i18n.use(initReactI18next).init({ lng: 'cimode', keySeparator: false, nsSeparator: false });
@@ -87,23 +92,60 @@ describe('RoleAssignmentsTable', () => {
     expect(screen.queryByRole('button', { name: /users.roles.remove-role/ })).toBeNull();
   });
 
-  it('heads each card with the role, its rights and Unsaved, and removes it at once', async () => {
-    const unsaved = {
-      ...row,
-      program: 'Family Planning',
-      node: 'FP approval point',
-      isUnsaved: true,
-    };
-    const { onRemove } = renderTable([unsaved], true, supervision, false, true);
+  it('heads a Reports card with the role, its rights and Unsaved, and removes it at once', async () => {
+    const unsaved = { ...row, isUnsaved: true };
+    const { onRemove } = renderTable([unsaved], true, reports, false, true);
     const card = screen.getByRole('listitem');
 
-    expect(card.textContent).toMatch(
-      /^Report Viewerusers\.roles\.unsaved.*users\.roles\.column\.programFamily Planning/,
-    );
+    expect(card.textContent).toMatch(/^Report Viewerusers\.roles\.unsaved/);
     expect(within(card).getByRole('button', { name: 'role-rights.title' })).toBeVisible();
 
     await userEvent.click(within(card).getByRole('button', { name: /users.roles.remove-role/ }));
     expect(onRemove).toHaveBeenCalledWith(unsaved);
+  });
+
+  it('stages only the checked warehouse assignment while a role filter is active', async () => {
+    const warehouses = [
+      { roleId: 'r1', warehouseId: 'north' },
+      { roleId: 'r1', warehouseId: 'south' },
+      { roleId: 'r2', warehouseId: 'same-name' },
+    ];
+    const rows = warehouses.map((assignment) => ({
+      ...row,
+      id: assignmentKey(assignment),
+      assignment,
+      facility: assignment.warehouseId,
+    }));
+    const onRemoveSelected = vi.fn();
+    const search = { roleId: 'r1' };
+    const actions = { onRemoveSelected };
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(rolesOptions().queryKey, []);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RoleAssignmentsTable
+          cards={false}
+          onSearchChange={vi.fn()}
+          rows={rows}
+          search={search}
+          status={{ nodes: 'ready', facilities: 'ready' }}
+          tab={fulfillment}
+          {...actions}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.queryByText('same-name')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: /south/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'users.roles.delete-selected' }));
+    expect(onRemoveSelected).not.toHaveBeenCalled();
+    const confirmation = await screen.findByRole('alertdialog');
+    await userEvent.click(
+      within(confirmation).getByRole('button', { name: 'users.roles.delete-selected' }),
+    );
+    expect(onRemoveSelected).toHaveBeenCalledExactlyOnceWith(
+      new Set([assignmentKey(warehouses[1])]),
+    );
   });
 
   it('lists the program and the node before the role', () => {
