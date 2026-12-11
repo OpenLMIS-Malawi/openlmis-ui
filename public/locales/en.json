@@ -2890,6 +2890,7 @@
   "reports.generate.success-title": "Report Generated",
   "reports.generate.too-large": "Enter a number no larger than 2147483647.",
   "reports.generate.true": "True",
+  "reports.generate.unavailable-dependency": "The selected option is missing information required to load this field.",
   "reports.generate.unexpected-file": "The server returned an unexpected file. Try again or choose another format.",
   "reports.generate.unsupported-description": "This report's settings ask for choices this screen cannot load safely. Ask an administrator to check the report template.",
   "reports.generate.unsupported-title": "These Choices Cannot Be Loaded",

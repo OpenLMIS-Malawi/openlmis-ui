@@ -9,6 +9,7 @@ export type ReportLookup = {
   body?: Record<string, string>;
   valueProperty: string;
   labelProperty: string | null;
+  nestedProperties?: boolean;
 };
 
 /** Where the shared client sends requests: its base URL, resolved against the page's origin. */
@@ -92,20 +93,30 @@ const choiceText = (value: unknown) =>
     ? String(value)
     : '';
 
+export function reportPropertyText(item: unknown, path: string, nested = false): string {
+  let value = item;
+  for (const key of nested ? path.split('.') : [path]) {
+    if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) return '';
+    value = (value as Record<string, unknown>)[key];
+  }
+  return choiceText(value);
+}
+
 /** Value and label of each record, in the order returned, without empty or repeated values. */
 export function projectOptions(
   items: readonly unknown[],
   valueProperty: string,
   labelProperty: string | null,
-  useLabelAsValue = false,
+  { useLabelAsValue = false, nestedProperties = false } = {},
 ): ReportChoice[] {
   const seen = new Set<string>();
   const choices: ReportChoice[] = [];
   for (const item of items) {
     if (!item || typeof item !== 'object') continue;
-    const record = item as Record<string, unknown>;
-    const projectedValue = choiceText(record[valueProperty]);
-    const label = (labelProperty && choiceText(record[labelProperty])) || projectedValue;
+    const projectedValue = reportPropertyText(item, valueProperty, nestedProperties);
+    const label =
+      (labelProperty && reportPropertyText(item, labelProperty, nestedProperties)) ||
+      projectedValue;
     const value = useLabelAsValue ? label : projectedValue;
     if (!value || seen.has(value)) continue;
     seen.add(value);

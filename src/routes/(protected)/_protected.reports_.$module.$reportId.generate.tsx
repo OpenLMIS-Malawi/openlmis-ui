@@ -54,7 +54,10 @@ export const Route = createFileRoute('/(protected)/_protected/reports_/$module/$
         reportTemplateOptions(userId, module, reportId),
       );
       assertSessionScope(scope);
-      for (const field of classifyParameters(template.templateParameters, apiBase())) {
+      for (const field of classifyParameters(template.templateParameters, apiBase(), {
+        module,
+        name: template.name,
+      })) {
         if (
           isReportChoice(field) &&
           field.source.type === 'lookup' &&

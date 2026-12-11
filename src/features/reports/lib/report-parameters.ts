@@ -36,7 +36,7 @@ export function resolveReportFormats(
   return module === MALAWI_REPORT_MODULE ? MALAWI_FALLBACK_FORMATS : REPORT_FORMATS;
 }
 
-export type ReportDependency = { parentKey: string; placeholder: string };
+export type ReportDependency = { parentKey: string; placeholder: string; property?: string };
 
 export type ReportChoiceSource =
   | { type: 'static'; options: ReportChoice[] }
@@ -85,16 +85,23 @@ function choiceSource(
   parameter: ReportTemplateParameter,
   keys: ReadonlyMap<string, string>,
   api: ApiBase,
+  malawi: boolean,
 ): ReportChoiceSource {
   const dependencies = parameter.dependencies ?? [];
   if (dependencies.length > 0 || parameter.selectExpression) {
     const lookup = toLookup(parameter, api);
-    const parents = dependencies.map(({ dependency, placeholder }) => {
+    const parents = dependencies.map(({ dependency, placeholder, property }) => {
       const parentKey = dependency && dependency !== parameter.name && keys.get(dependency);
-      return parentKey && placeholder ? { parentKey, placeholder } : undefined;
+      return parentKey && placeholder
+        ? { parentKey, placeholder, ...(malawi && property && { property }) }
+        : undefined;
     });
     if (!lookup || parents.some((parent) => !parent)) return { type: 'unsupported' };
-    return { type: 'lookup', lookup, dependencies: parents as ReportDependency[] };
+    return {
+      type: 'lookup',
+      lookup: malawi ? { ...lookup, nestedProperties: true } : lookup,
+      dependencies: parents as ReportDependency[],
+    };
   }
   return { type: 'static', options: staticChoices(parameter.options ?? []) };
 }
@@ -106,6 +113,7 @@ export function classifyParameters(
   report?: { module: string; name: string },
 ): ReportField[] {
   const list = parameters ?? [];
+  const malawi = report?.module === MALAWI_REPORT_MODULE;
   const keys = new Map<string, string>();
   list.forEach((parameter, index) => {
     if (parameter.description !== 'multipleselect' && !keys.has(parameter.name))
@@ -113,7 +121,7 @@ export function classifyParameters(
   });
   return list.map((parameter, index) => {
     const requiredForPdf =
-      report?.module === MALAWI_REPORT_MODULE &&
+      malawi &&
       (report.name === 'Distribution List' || report.name === 'LMIS Summary by facility') &&
       parameter.name === 'district';
     const base: FieldBase = {
@@ -130,13 +138,13 @@ export function classifyParameters(
         ...base,
         required: false,
         kind: 'multi-choice',
-        source: choiceSource(parameter, keys, api),
+        source: choiceSource(parameter, keys, api, malawi),
       };
     if (parameter.description === 'datepickers') return { ...base, kind: 'date' };
     if (parameter.description === 'booleanSelect' && !hasOptions)
       return { ...base, kind: 'boolean' };
     if ((parameter.dependencies?.length ?? 0) > 0 || parameter.selectExpression || hasOptions)
-      return { ...base, kind: 'choice', source: choiceSource(parameter, keys, api) };
+      return { ...base, kind: 'choice', source: choiceSource(parameter, keys, api, malawi) };
     if (parameter.dataType === 'java.lang.Integer') return { ...base, kind: 'whole-number' };
     return { ...base, kind: 'text' };
   });

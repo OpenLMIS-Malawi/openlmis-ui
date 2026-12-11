@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PageVisibility } from '@/components/shared/page-visibility';
 import { useLoginData } from '@/features/auth/store/login-data';
 import { fetchParameterOptions, generateReport } from '@/features/reports/api/api';
+import { reportParameterOptionsOptions } from '@/features/reports/api/queries';
 import { ReportParametersForm } from '@/features/reports/components/report-parameters-form';
 import { downloadFile } from '@/lib/download-file';
 import { reportCaughtError } from '@/lib/report-error';
@@ -195,6 +196,111 @@ it('requires a district for PDF and lets a different format submit without it', 
   );
   await user.click(screen.getByRole('radio', { name: 'PDF' }));
   expect(district).toHaveAttribute('aria-required', 'true');
+});
+
+it('loads named properties from cached parent records and clears the whole dependent chain', async () => {
+  const user = userEvent.setup();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const template = {
+    ...TIMELINESS,
+    templateParameters: [
+      reportParameter({
+        name: 'program',
+        displayName: 'Program',
+        selectExpression: '/api/programs',
+        selectProperty: 'identity.id',
+        displayProperty: 'name',
+      }),
+      reportParameter({ name: 'group', displayName: 'Group', options: ['Public'] }),
+      reportParameter({
+        name: 'district',
+        displayName: 'District',
+        selectExpression: '/api/reports/districts',
+        selectProperty: 'id',
+        displayProperty: 'name',
+        dependencies: [
+          { dependency: 'program', placeholder: 'programName', property: 'metadata.name' },
+          { dependency: 'group', placeholder: 'group' },
+        ],
+      }),
+      reportParameter({
+        name: 'clinic',
+        displayName: 'Clinic',
+        selectExpression: '/api/facilities',
+        selectProperty: 'id',
+        displayProperty: 'name',
+        dependencies: [{ dependency: 'district', placeholder: 'districtName', property: 'name' }],
+      }),
+    ],
+  };
+  const program = { identity: { id: 'p1' }, name: 'Family Planning' };
+  const otherProgram = {
+    identity: { id: 'p2' },
+    name: 'Essential Meds',
+    metadata: { name: 'essential' },
+  };
+  vi.mocked(fetchParameterOptions).mockImplementation(async ({ path }) => {
+    if (path === '/programs') return [program, otherProgram];
+    if (path === '/reports/districts') return [{ id: 'd1', name: 'Central' }];
+    return [{ id: 'c1', name: 'Main Clinic' }];
+  });
+  vi.mocked(generateReport).mockResolvedValue(pdf());
+  renderPage(<ReportParametersForm template={template} module="malawi" userId={USER} />, {
+    queryClient,
+  });
+  const district = await screen.findByRole('combobox', { name: 'District' });
+  expect(district).toBeDisabled();
+  await choose(user, 'Program', 'Family Planning');
+  await choose(user, 'Group', 'Public');
+  expect(district).toBeDisabled();
+  expect(district).toHaveAccessibleDescription('reports.generate.unavailable-dependency');
+  expect(fetchParameterOptions).not.toHaveBeenCalledWith(
+    expect.objectContaining({ path: '/reports/districts' }),
+    expect.anything(),
+    expect.anything(),
+  );
+  act(() => {
+    queryClient.setQueryData(
+      reportParameterOptionsOptions(USER, { method: 'GET', path: '/programs' }, {}).queryKey,
+      [{ ...program, metadata: { name: 'family-planning' } }, otherProgram],
+    );
+  });
+  await choose(user, 'District', 'Central');
+  await choose(user, 'Clinic', 'Main Clinic');
+  expect(fetchParameterOptions).toHaveBeenCalledWith(
+    expect.objectContaining({ path: '/reports/districts' }),
+    { programName: 'family-planning', group: 'Public' },
+    expect.any(AbortSignal),
+  );
+  expect(fetchParameterOptions).toHaveBeenCalledWith(
+    expect.objectContaining({ path: '/facilities' }),
+    { districtName: 'Central' },
+    expect.any(AbortSignal),
+  );
+  await user.click(screen.getByRole('button', { name: 'reports.generate.submit' }));
+  await waitFor(() =>
+    expect(generateReport).toHaveBeenCalledWith(
+      'malawi',
+      'timeliness',
+      'pdf',
+      {
+        program: 'p1',
+        group: 'Public',
+        district: 'd1',
+        clinic: 'c1',
+        lang: 'en',
+      },
+      expect.any(AbortSignal),
+    ),
+  );
+  await user.click(
+    screen.getAllByRole('button', { name: 'reports.generate.clear-choice' })[0] as HTMLElement,
+  );
+  await choose(user, 'Program', 'Essential Meds');
+  expect(district).toHaveValue('');
+  const clinic = screen.getByRole('combobox', { name: 'Clinic' });
+  expect(clinic).toHaveValue('');
+  expect(clinic).toBeDisabled();
 });
 
 it('sends one exact request on a double Generate and keeps every value when it fails', async () => {

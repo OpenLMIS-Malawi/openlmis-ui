@@ -28,6 +28,7 @@ import {
   serializeReportParams,
 } from '@/features/reports/lib/report-parameters';
 import type { ReportFormat, ReportTemplate } from '@/features/reports/lib/types';
+import { MALAWI_REPORT_MODULE } from '@/lib/malawi-reports';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 type Props = { template: ReportTemplate; module: string; userId: string };
@@ -103,7 +104,13 @@ export function ReportParametersForm({ template, module, userId }: Props) {
                   data-tour={index === 0 ? TOUR_ANCHORS.reportFirstOption : undefined}
                   key={field.key}
                 >
-                  <ReportParameterField form={form} field={field} fields={fields} userId={userId} />
+                  <ReportParameterField
+                    form={form}
+                    field={field}
+                    fields={fields}
+                    userId={userId}
+                    clearDescendants={module === MALAWI_REPORT_MODULE}
+                  />
                 </div>
               ))}
             </div>
