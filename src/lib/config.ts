@@ -178,6 +178,10 @@ export const NAV_GROUPS: NavGroup[] = [
           },
           { titleKey: 'nav.administration.users', to: '/administration/users' },
           {
+            titleKey: 'nav.administration.dhis2-integration',
+            to: '/administration/dhis2-integration',
+          },
+          {
             titleKey: 'nav.administration.valid-destinations',
             to: '/administration/valid-destinations',
           },

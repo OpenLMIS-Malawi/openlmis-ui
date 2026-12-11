@@ -363,7 +363,7 @@ type TextFieldProps = FieldProps &
   Pick<FieldFrameProps, 'badge'> & {
     errorDescriptionId?: string;
     controlSize?: 'sm' | 'default' | 'lg';
-    type?: 'text' | 'email' | 'tel' | 'time';
+    type?: 'text' | 'email' | 'tel' | 'time' | 'url';
     autoComplete?: string;
     placeholder?: string;
     maxLength?: number;

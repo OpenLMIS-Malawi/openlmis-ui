@@ -22,6 +22,7 @@ import { Route as protectedProtectedSettingsRouteImport } from './routes/(protec
 import { Route as protectedProtectedAdministrationUsersRouteImport } from './routes/(protected)/_protected.administration._users'
 import { Route as protectedProtectedAdministrationDataExportRouteImport } from './routes/(protected)/_protected.administration.data-export'
 import { Route as protectedProtectedAdministrationDataImportRouteImport } from './routes/(protected)/_protected.administration.data-import'
+import { Route as protectedProtectedAdministrationDhis2IntegrationRouteImport } from './routes/(protected)/_protected.administration.dhis2-integration'
 import { Route as protectedProtectedAdministrationFacilitiesRouteImport } from './routes/(protected)/_protected.administration.facilities'
 import { Route as protectedProtectedAdministrationFacilityTypesRouteImport } from './routes/(protected)/_protected.administration.facility-types'
 import { Route as protectedProtectedAdministrationGeographicZonesRouteImport } from './routes/(protected)/_protected.administration.geographic-zones'
@@ -178,6 +179,12 @@ const protectedProtectedAdministrationDataImportRoute =
   protectedProtectedAdministrationDataImportRouteImport.update({
     id: '/administration/data-import',
     path: '/administration/data-import',
+    getParentRoute: () => protectedProtectedRoute,
+  } as any)
+const protectedProtectedAdministrationDhis2IntegrationRoute =
+  protectedProtectedAdministrationDhis2IntegrationRouteImport.update({
+    id: '/administration/dhis2-integration',
+    path: '/administration/dhis2-integration',
     getParentRoute: () => protectedProtectedRoute,
   } as any)
 const protectedProtectedAdministrationFacilitiesRoute =
@@ -716,6 +723,7 @@ export interface FileRoutesByFullPath {
   '/administration': typeof protectedProtectedAdministrationUsersRouteWithChildren
   '/administration/data-export': typeof protectedProtectedAdministrationDataExportRoute
   '/administration/data-import': typeof protectedProtectedAdministrationDataImportRoute
+  '/administration/dhis2-integration': typeof protectedProtectedAdministrationDhis2IntegrationRoute
   '/administration/facilities': typeof protectedProtectedAdministrationFacilitiesRoute
   '/administration/facility-types': typeof protectedProtectedAdministrationFacilityTypesRoute
   '/administration/geographic-zones': typeof protectedProtectedAdministrationGeographicZonesRoute
@@ -814,6 +822,7 @@ export interface FileRoutesByTo {
   '/administration': typeof protectedProtectedAdministrationUsersRouteWithChildren
   '/administration/data-export': typeof protectedProtectedAdministrationDataExportRoute
   '/administration/data-import': typeof protectedProtectedAdministrationDataImportRoute
+  '/administration/dhis2-integration': typeof protectedProtectedAdministrationDhis2IntegrationRoute
   '/administration/facilities': typeof protectedProtectedAdministrationFacilitiesRoute
   '/administration/facility-types': typeof protectedProtectedAdministrationFacilityTypesRoute
   '/administration/geographic-zones': typeof protectedProtectedAdministrationGeographicZonesRoute
@@ -915,6 +924,7 @@ export interface FileRoutesById {
   '/(protected)/_protected/administration/_users': typeof protectedProtectedAdministrationUsersRouteWithChildren
   '/(protected)/_protected/administration/data-export': typeof protectedProtectedAdministrationDataExportRoute
   '/(protected)/_protected/administration/data-import': typeof protectedProtectedAdministrationDataImportRoute
+  '/(protected)/_protected/administration/dhis2-integration': typeof protectedProtectedAdministrationDhis2IntegrationRoute
   '/(protected)/_protected/administration/facilities': typeof protectedProtectedAdministrationFacilitiesRoute
   '/(protected)/_protected/administration/facility-types': typeof protectedProtectedAdministrationFacilityTypesRoute
   '/(protected)/_protected/administration/geographic-zones': typeof protectedProtectedAdministrationGeographicZonesRoute
@@ -1017,6 +1027,7 @@ export interface FileRouteTypes {
     | '/administration'
     | '/administration/data-export'
     | '/administration/data-import'
+    | '/administration/dhis2-integration'
     | '/administration/facilities'
     | '/administration/facility-types'
     | '/administration/geographic-zones'
@@ -1115,6 +1126,7 @@ export interface FileRouteTypes {
     | '/administration'
     | '/administration/data-export'
     | '/administration/data-import'
+    | '/administration/dhis2-integration'
     | '/administration/facilities'
     | '/administration/facility-types'
     | '/administration/geographic-zones'
@@ -1215,6 +1227,7 @@ export interface FileRouteTypes {
     | '/(protected)/_protected/administration/_users'
     | '/(protected)/_protected/administration/data-export'
     | '/(protected)/_protected/administration/data-import'
+    | '/(protected)/_protected/administration/dhis2-integration'
     | '/(protected)/_protected/administration/facilities'
     | '/(protected)/_protected/administration/facility-types'
     | '/(protected)/_protected/administration/geographic-zones'
@@ -1402,6 +1415,13 @@ declare module '@tanstack/react-router' {
       path: '/administration/data-import'
       fullPath: '/administration/data-import'
       preLoaderRoute: typeof protectedProtectedAdministrationDataImportRouteImport
+      parentRoute: typeof protectedProtectedRoute
+    }
+    '/(protected)/_protected/administration/dhis2-integration': {
+      id: '/(protected)/_protected/administration/dhis2-integration'
+      path: '/administration/dhis2-integration'
+      fullPath: '/administration/dhis2-integration'
+      preLoaderRoute: typeof protectedProtectedAdministrationDhis2IntegrationRouteImport
       parentRoute: typeof protectedProtectedRoute
     }
     '/(protected)/_protected/administration/facilities': {
@@ -2098,6 +2118,7 @@ interface protectedProtectedRouteChildren {
   protectedProtectedAdministrationUsersRoute: typeof protectedProtectedAdministrationUsersRouteWithChildren
   protectedProtectedAdministrationDataExportRoute: typeof protectedProtectedAdministrationDataExportRoute
   protectedProtectedAdministrationDataImportRoute: typeof protectedProtectedAdministrationDataImportRoute
+  protectedProtectedAdministrationDhis2IntegrationRoute: typeof protectedProtectedAdministrationDhis2IntegrationRoute
   protectedProtectedAdministrationFacilitiesRoute: typeof protectedProtectedAdministrationFacilitiesRoute
   protectedProtectedAdministrationFacilityTypesRoute: typeof protectedProtectedAdministrationFacilityTypesRoute
   protectedProtectedAdministrationGeographicZonesRoute: typeof protectedProtectedAdministrationGeographicZonesRoute
@@ -2186,6 +2207,8 @@ const protectedProtectedRouteChildren: protectedProtectedRouteChildren = {
     protectedProtectedAdministrationDataExportRoute,
   protectedProtectedAdministrationDataImportRoute:
     protectedProtectedAdministrationDataImportRoute,
+  protectedProtectedAdministrationDhis2IntegrationRoute:
+    protectedProtectedAdministrationDhis2IntegrationRoute,
   protectedProtectedAdministrationFacilitiesRoute:
     protectedProtectedAdministrationFacilitiesRoute,
   protectedProtectedAdministrationFacilityTypesRoute:

@@ -1,0 +1,116 @@
+import { z } from 'zod';
+import type { ConfigurationDetail, Schedule } from '@/features/dhis2-integration/lib/types';
+import {
+  cronScheduleSchema,
+  invalidScheduleFields,
+  parseSchedule,
+  toCron,
+} from '@/lib/cron-schedule';
+
+export const AUTH_TYPES = ['NONE', 'BASIC', 'BEARER'] as const;
+
+export const configurationSchema = z
+  .object({
+    name: z.string().trim().min(1, 'dhis2.validation.name'),
+    targetUrl: z
+      .string()
+      .trim()
+      .refine((value) => {
+        try {
+          if (!/^https?:\/\//i.test(value)) return false;
+          const url = new URL(value);
+          return (
+            (url.protocol === 'https:' || url.protocol === 'http:') &&
+            !url.username &&
+            !url.password
+          );
+        } catch {
+          return false;
+        }
+      }, 'dhis2.validation.url'),
+    auth: z.enum(AUTH_TYPES),
+    username: z.string(),
+    password: z.string(),
+    token: z.string(),
+  })
+  .superRefine(({ auth, username, password, token }, ctx) => {
+    if (auth === 'BASIC' && !username.trim())
+      ctx.addIssue({ code: 'custom', path: ['username'], message: 'dhis2.validation.username' });
+    if (auth === 'BASIC' && !password.trim())
+      ctx.addIssue({ code: 'custom', path: ['password'], message: 'dhis2.validation.password' });
+    if (auth === 'BEARER' && !token.trim())
+      ctx.addIssue({ code: 'custom', path: ['token'], message: 'dhis2.validation.token' });
+  });
+
+export type ConfigurationValues = z.infer<typeof configurationSchema>;
+
+export const EMPTY_CONFIGURATION: ConfigurationValues = {
+  name: '',
+  targetUrl: '',
+  auth: 'NONE',
+  username: '',
+  password: '',
+  token: '',
+};
+
+export function configurationValues(detail: ConfigurationDetail): ConfigurationValues {
+  const { name, targetUrl, authenticationDetails: auth } = detail;
+  return {
+    name,
+    targetUrl,
+    auth: auth?.type ?? 'NONE',
+    username: auth?.type === 'BASIC' ? (auth.username ?? '') : '',
+    password: auth?.type === 'BASIC' ? (auth.password ?? '') : '',
+    token: auth?.type === 'BEARER' ? (auth.token ?? '') : '',
+  };
+}
+
+export function configurationBody(values: ConfigurationValues, creating: boolean) {
+  const { name, targetUrl, auth, username, password, token } = values;
+  const body = { name: name.trim(), targetUrl: targetUrl.trim() };
+  if (auth === 'BASIC')
+    return {
+      ...body,
+      authenticationDetails: { type: auth, username: username.trim(), password },
+    };
+  if (auth === 'BEARER') return { ...body, authenticationDetails: { type: auth, token } };
+  return creating ? { ...body, authenticationDetails: {} } : body;
+}
+
+const SCHEDULE_ERRORS = {
+  time: 'profile.notifications.time-required',
+  dayOfMonth: 'cron.invalid-day-of-month',
+  cron: 'profile.notifications.cron-invalid',
+} as const;
+
+export const scheduleSchema = z.object({
+  programId: z.string().nullable(),
+  configurationId: z.string().min(1, 'dhis2.validation.configuration'),
+  description: z.string(),
+  schedule: cronScheduleSchema.superRefine((schedule, ctx) => {
+    for (const field of invalidScheduleFields(schedule))
+      ctx.addIssue({ code: 'custom', path: [field], message: SCHEDULE_ERRORS[field] });
+  }),
+});
+
+export type ScheduleValues = z.infer<typeof scheduleSchema>;
+
+export function scheduleValues(record?: Schedule): ScheduleValues {
+  return {
+    programId: record?.programId ?? null,
+    configurationId: record?.configuration.id ?? '',
+    description: record?.description ?? '',
+    schedule: record
+      ? parseSchedule(record.cronExpression)
+      : { ...parseSchedule('0 0 0 * * *'), time: '', cron: '' },
+  };
+}
+
+export function scheduleBody(values: ScheduleValues) {
+  return {
+    configuration: { id: values.configurationId },
+    programId: values.programId || null,
+    description: values.description.trim() || null,
+    cronExpression: toCron(values.schedule),
+  };
+}
