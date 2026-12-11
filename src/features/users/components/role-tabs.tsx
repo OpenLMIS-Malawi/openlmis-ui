@@ -91,10 +91,11 @@ export function RoleTabs({ tab, draft, search, onSearchChange, ...props }: RoleT
         .filter((assignment) => assignmentType(assignment, rolesById) === tab.type)
         .map(({ roleId }) => roleId),
     );
+    if (search.roleId) ids.add(search.roleId);
     return [...ids]
       .map((value) => ({ value, label: rolesById.get(value)?.name ?? value }))
       .sort((a, b) => a.label.localeCompare(b.label));
-  }, [draft, filterable, rolesById, tab.type]);
+  }, [draft, filterable, rolesById, search.roleId, tab.type]);
   const programOptions = useMemo(
     () =>
       (programs ?? [])
