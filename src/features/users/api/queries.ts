@@ -1,10 +1,12 @@
 import { queryOptions } from '@tanstack/react-query';
 import {
   fetchAllUsers,
+  fetchLockedUsers,
   fetchUserDetails,
   fetchUsers,
   findMatchingUserIds,
 } from '@/features/users/api/api';
+import type { LockoutsQuery } from '@/features/users/lib/lockouts-search';
 import type { UsersQuery } from '@/features/users/lib/types';
 import { queryKeys } from '@/lib/key-factory';
 
@@ -33,4 +35,10 @@ export const allUsersOptions = () =>
     queryKey: queryKeys.users.every,
     queryFn: fetchAllUsers,
     staleTime: 5 * 60 * 1000,
+  });
+
+export const lockoutsOptions = (query: LockoutsQuery) =>
+  queryOptions({
+    queryKey: [...queryKeys.users.lockouts, query] as const,
+    queryFn: ({ signal }) => fetchLockedUsers(query, signal),
   });

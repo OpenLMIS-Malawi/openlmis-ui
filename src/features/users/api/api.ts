@@ -1,3 +1,4 @@
+import type { LockoutsQuery } from '@/features/users/lib/lockouts-search';
 import { toSavedAssignment } from '@/features/users/lib/role-assignments';
 import type { AuthUser, UserDetails, UserListItem, UsersQuery } from '@/features/users/lib/types';
 import {
@@ -19,14 +20,17 @@ const repeatArrays = { indexes: null };
 const MATCH_LIMIT = 10_000;
 const MATCHED_USER_FIELDS = ['username', 'firstName', 'lastName'] as const;
 
-function emptyPage<T>({ page, size }: UsersQuery): Page<T> {
+function emptyPage<T>({ page, size }: Pick<UsersQuery, 'page' | 'size'>): Page<T> {
   return { content: [], totalElements: 0, totalPages: 0, number: page, size };
 }
 
-async function fetchContactDetails(params: { id?: string[]; email?: string }) {
+type ContactFilter = { id?: string[]; email?: string; size?: number };
+
+async function fetchContactDetails(params: ContactFilter, signal?: AbortSignal) {
   const { data } = await client.get<Page<UserContactDetails>>('/userContactDetails', {
     params,
     paramsSerializer: repeatArrays,
+    ...(signal && { signal }),
   });
   return data.content;
 }
@@ -65,9 +69,16 @@ export async function fetchUsers(query: UsersQuery, ids?: string[]): Promise<Pag
     { params: { page, size, sort } },
   );
 
+  return withUserEmails(users);
+}
+
+async function withUserEmails<T extends User>(
+  users: Page<T>,
+  fetchContacts = fetchContactDetails,
+): Promise<Page<T & { email: string | null }>> {
   if (users.content.length === 0) return { ...users, content: [] };
 
-  const contacts = await fetchContactDetails({ id: users.content.map((user) => user.id) });
+  const contacts = await fetchContacts({ id: users.content.map((user) => user.id) });
   const emails = new Map(
     contacts.map((contact) => [contact.referenceDataUserId, contact.emailDetails?.email ?? null]),
   );
@@ -76,6 +87,70 @@ export async function fetchUsers(query: UsersQuery, ids?: string[]): Promise<Pag
     ...users,
     content: users.content.map((user) => ({ ...user, email: emails.get(user.id) ?? null })),
   };
+}
+
+type LockedUserRecord = User & {
+  lockedOut: boolean;
+  lastUnsuccessfulAuthenticationAttemptDate?: string | null;
+};
+
+export type LockedUser = LockedUserRecord & { email: string | null };
+
+const LOCKOUT_PAGE_SIZE = 100;
+
+export async function fetchLockedUsers(query: LockoutsQuery, signal?: AbortSignal) {
+  const { email, page, size, ...filters } = query;
+  const read = async (page: number, size: number, id?: string[]) => {
+    const { data } = await client.get<Page<LockedUserRecord>>('/users', {
+      params: { ...filters, lockedOut: true, page, size, id },
+      paramsSerializer: repeatArrays,
+      ...(signal && { signal }),
+    });
+    return data;
+  };
+
+  const fetchPageEmails = (users: Page<LockedUserRecord>) =>
+    withUserEmails(users, (params) => fetchContactDetails({ ...params, size }, signal));
+
+  if (!email) return fetchPageEmails(await read(page, size));
+
+  const ids = new Set<string>();
+  for (let contactPage = 0; ; contactPage += 1) {
+    const { data } = await client.get<Page<UserContactDetails>>('/userContactDetails', {
+      params: { email, page: contactPage, size: LOCKOUT_PAGE_SIZE },
+      ...(signal && { signal }),
+    });
+    for (const contact of data.content) ids.add(contact.referenceDataUserId);
+    if (contactPage + 1 >= (data.totalPages ?? 1)) break;
+  }
+  if (ids.size === 0) return emptyPage<LockedUser>(query);
+  if (ids.size <= LOCKOUT_PAGE_SIZE) return fetchPageEmails(await read(page, size, [...ids]));
+
+  // Large email searches can exceed the gateway's request URL limit.
+  const matches: LockedUserRecord[] = [];
+  for (let lockedPage = 0; ; lockedPage += 1) {
+    const data = await read(lockedPage, LOCKOUT_PAGE_SIZE);
+    matches.push(...data.content.filter(({ id }) => ids.has(id)));
+    if (lockedPage + 1 >= (data.totalPages ?? 1)) break;
+  }
+  return fetchPageEmails({
+    content: matches.slice(page * size, (page + 1) * size),
+    totalElements: matches.length,
+    totalPages: Math.ceil(matches.length / size),
+    number: page,
+    size,
+  });
+}
+
+export type UnlockResults = {
+  unlocked: string[];
+  notFound: string[];
+  failed: string[];
+};
+
+export async function unlockUsers(ids: string[]) {
+  const { data } = await client.post<UnlockResults>('/users/auth/unlock', ids);
+  return data;
 }
 
 export async function fetchUserDetails(id: string): Promise<UserDetails> {

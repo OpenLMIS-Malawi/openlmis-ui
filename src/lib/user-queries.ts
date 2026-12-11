@@ -15,10 +15,11 @@ export function invalidateUsersAdminQueries(
   userId: string,
 ): Promise<unknown> {
   void queryClient.invalidateQueries({ queryKey: queryKeys.systemNotifications.all });
-  const { matches, lists, detail, every } = queryKeys.users;
+  const { matches, lists, detail, every, lockouts } = queryKeys.users;
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: matches }),
     queryClient.invalidateQueries({ queryKey: lists }),
+    queryClient.invalidateQueries({ queryKey: lockouts }),
     queryClient.invalidateQueries({ queryKey: detail(userId), exact: true }),
     queryClient.invalidateQueries({ queryKey: every, exact: true }),
   ]);

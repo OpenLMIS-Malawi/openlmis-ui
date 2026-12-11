@@ -62,6 +62,7 @@ export const queryKeys = {
   users: {
     ...createQueryKeys('users'),
     lists: ['users', 'list'] as const,
+    lockouts: ['users', 'lockouts'] as const,
     matches: ['users', 'matches'] as const,
     every: ['users', 'every'] as const,
   },
