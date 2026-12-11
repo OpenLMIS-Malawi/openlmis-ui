@@ -29,6 +29,7 @@ export function summaryStockCard(
     stockOnHand: card.stockOnHand,
     active: card.active,
     lineItems: [],
+    stockPeriods: history?.stockPeriods,
     summaryOnly: true,
     device,
   };

@@ -1,4 +1,4 @@
-import { useIsFetching } from '@tanstack/react-query';
+import { useIsFetching, useQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
   type ErrorComponentProps,
@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ClipboardListIcon, HistoryIcon, PrinterIcon, SearchXIcon } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorFallback } from '@/components/app-shell/error-fallback';
 import { SnapshotAlert, useSnapshotNotice } from '@/components/app-shell/offline-alert';
@@ -43,7 +43,10 @@ import {
 import { ForbiddenError, requireRouteRights } from '@/features/auth/lib/access';
 import { RIGHTS } from '@/features/auth/lib/rights';
 import { useLoginData } from '@/features/auth/store/login-data';
-import { deploymentTimeZoneOptions } from '@/features/reference-data/api/queries';
+import {
+  deploymentTimeZoneOptions,
+  facilityTypeStockThresholdsOptions,
+} from '@/features/reference-data/api/queries';
 import { fetchStockCardReport } from '@/features/stock-card/api/api';
 import { stockCardOptions } from '@/features/stock-card/api/queries';
 import {
@@ -55,6 +58,7 @@ import {
   StockCardLines,
   StockCardLinesSkeleton,
 } from '@/features/stock-card/components/stock-card-lines';
+import { mergeStockCardThresholds } from '@/features/stock-card/lib/history-cache';
 import { cardPagingSchema } from '@/features/stock-card/lib/search';
 import type { StockCard, StockCardLine } from '@/features/stock-card/lib/types';
 import { stockOnHandSearchSchema } from '@/features/stock-on-hand/lib/search';
@@ -66,10 +70,11 @@ import { useReloadOnConnectivityChange } from '@/hooks/use-reload-on-connectivit
 import { useSearchNavigation } from '@/hooks/use-search-navigation';
 import { isNotFound } from '@/lib/http';
 import { queryKeys } from '@/lib/key-factory';
-import { isOnline } from '@/lib/online';
+import { isOnline, useOnline } from '@/lib/online';
 import { openReport } from '@/lib/open-report';
 import { hasProgramGrant } from '@/lib/permissions';
 import type { QuantityUnit } from '@/lib/quantity';
+import { reportCaughtError } from '@/lib/report-error';
 import { withShownReversals } from '@/lib/stock-labels';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 import { readStockCardOnDevice } from '@/routes/-home-stock-read';
@@ -139,6 +144,7 @@ export const Route = createFileRoute(
 
 function StockCardPage() {
   const { t } = useTranslation();
+  const online = useOnline();
   const data = Route.useLoaderData();
   const isReloading = Route.useMatch({ select: (match) => match.isFetching });
   const loadedAt = Route.useMatch({ select: (match) => match.updatedAt });
@@ -160,6 +166,7 @@ function StockCardPage() {
   const { measure, columnView, cards, layout } = useCardLayout(data?.card.lineItems);
   const userId = useReloadForUser(data?.userId, queryKeys.stockCards.detail(stockCardId));
   if (!data || data.userId !== userId) return null;
+  const facilityType = data.card.facility.type?.code;
   return (
     <Workspace>
       <WorkspaceHeader>
@@ -180,7 +187,16 @@ function StockCardPage() {
       </WorkspaceHeader>
       <WorkspaceContent>
         <div className="flex flex-col gap-4" ref={measure}>
-          <StockCardHeader card={data.card} unit={unit} />
+          {online && !data.card.device && facilityType && data.card.program.code ? (
+            <StockCardHeaderWithThresholds
+              card={data.card}
+              facilityType={facilityType}
+              userId={data.userId}
+              unit={unit}
+            />
+          ) : (
+            <StockCardHeader card={data.card} unit={unit} />
+          )}
           {data.card.device !== undefined && snapshotOnline !== undefined && (
             <SnapshotAlert
               snapshot={data.card.device}
@@ -225,6 +241,34 @@ function StockCardPage() {
       </WorkspaceContent>
     </Workspace>
   );
+}
+
+function StockCardHeaderWithThresholds({
+  card,
+  facilityType,
+  userId,
+  unit,
+}: {
+  card: StockCard;
+  facilityType: string;
+  userId: string;
+  unit: QuantityUnit;
+}) {
+  const { data: stockPeriods } = useQuery(
+    facilityTypeStockThresholdsOptions({
+      orderableId: card.orderable.id,
+      facilityType,
+      program: card.program.code,
+    }),
+  );
+  const { id, historyGeneration } = card;
+  useEffect(() => {
+    if (!stockPeriods || !historyGeneration) return;
+    void mergeStockCardThresholds(id, userId, historyGeneration, stockPeriods).catch(
+      (error: unknown) => reportCaughtError(error, {}),
+    );
+  }, [id, userId, historyGeneration, stockPeriods]);
+  return <StockCardHeader card={stockPeriods ? { ...card, stockPeriods } : card} unit={unit} />;
 }
 
 function StockCardColumns({

@@ -3797,6 +3797,8 @@
   "stock-card.facility": "Facility Name",
   "stock-card.issue-to": "Issue To",
   "stock-card.lot-number": "Batch Number",
+  "stock-card.max-periods-of-stock": "Max Periods Of Stock",
+  "stock-card.min-periods-of-stock": "Min Periods Of Stock",
   "stock-card.no-number": "No Number",
   "stock-card.no-transactions": "No Transactions",
   "stock-card.no-transactions-description": "This stock card has no transactions yet.",

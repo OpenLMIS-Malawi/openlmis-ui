@@ -61,6 +61,8 @@ export function getLocalDb(): Dexie {
       requisitionCopies: 'id, *batch.requestedIds',
       requisitionDrafts: 'draftId',
     });
+    // Viewed stock thresholds and inventory category order are additive stored fields.
+    database.version(18).stores({});
   }
   return database;
 }

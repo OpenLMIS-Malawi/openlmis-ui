@@ -4,6 +4,7 @@ import {
   type ApprovedProductsFilter,
   type FacilityProgramFilter,
   type FacilityTypeApprovedOrderablesFilter,
+  type FacilityTypeStockThresholdsFilter,
   fetchAllReportCategories,
   fetchApprovedProducts,
   fetchApprovedProductsByIdentities,
@@ -14,6 +15,7 @@ import {
   fetchFacilityOrderableFulfills,
   fetchFacilitySupervisoryNodes,
   fetchFacilityTypeApprovedOrderables,
+  fetchFacilityTypeStockThresholds,
   fetchFacilityTypes,
   fetchGeographicLevels,
   fetchGeographicZones,
@@ -232,6 +234,13 @@ export const facilityTypeApprovedOrderablesOptions = (
     staleTime: LOOKUP_STALE_TIME,
   });
 };
+
+export const facilityTypeStockThresholdsOptions = (filter: FacilityTypeStockThresholdsFilter) =>
+  queryOptions({
+    queryKey: [...queryKeys.facilityTypeApprovedProducts.all, 'stock-thresholds', filter] as const,
+    queryFn: ({ signal }) => fetchFacilityTypeStockThresholds(filter, signal),
+    staleTime: LOOKUP_STALE_TIME,
+  });
 
 export const facilityTypesOptions = (filter: { active?: boolean } = {}) =>
   queryOptions({
