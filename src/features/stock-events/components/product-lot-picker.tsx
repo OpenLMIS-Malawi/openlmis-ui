@@ -188,8 +188,8 @@ function StockCardLotPicker({
   cardFilter,
   bundleScope,
 }: BaseProps & { cardFilter: EventCardFilter }) {
-  const { t } = useTranslation();
-  const copy = EVENT_KINDS[kind].copy;
+  const { t, i18n } = useTranslation();
+  const { copy, stockCardPickerExpiry } = EVENT_KINDS[kind];
   const id = useId();
   const {
     data: { cards },
@@ -204,10 +204,14 @@ function StockCardLotPicker({
     setLotId(null);
   }
   const lots = eventLotOptions(product?.cards ?? []);
-  const lotItems = lots.map((item) => ({
-    value: item.value,
-    label: 'label' in item && item.label !== undefined ? item.label : t(item.labelKey),
-  }));
+  const lotItems = lots.map((item) => {
+    if (item.label === undefined) return { value: item.value, label: t(item.labelKey) };
+    const expiry =
+      stockCardPickerExpiry && item.lot?.expirationDate
+        ? formatDateValue(item.lot.expirationDate, i18n.language)
+        : '';
+    return { value: item.value, label: expiry ? `${item.label} ${expiry}` : item.label };
+  });
   const selectedLotId = lots.length === 1 ? lots[0].value : lotId;
   if (lots.length === 1 && selectedLotId !== lotId) setLotId(selectedLotId);
   const pickedLot = lots.find((item) => item.value === selectedLotId);

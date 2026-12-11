@@ -6,6 +6,7 @@ import ICU from 'i18next-icu';
 import { I18nextProvider } from 'react-i18next';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/../public/locales/en.json';
+import { formatDateValue } from '@/components/form/date-value';
 import { FormMessagesProvider } from '@/components/form/form-messages';
 import { useLoginData } from '@/features/auth/store/login-data';
 import {
@@ -103,6 +104,46 @@ describe('ProductLotPicker', () => {
       expect.objectContaining({
         lot: expect.objectContaining({ id: `lot-${count - 1}` }),
       }),
+      true,
+    );
+  });
+
+  it('shows Issue expiry beside duplicate batch codes and selects the corresponding lot ID', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    queryClient.setQueryData(
+      eventStockCardsOptions({ facilityId: 'facility', programId: 'program' }).queryKey,
+      {
+        cards: [
+          { ...card, lot: { id: 'later', lotCode: 'SAME', expirationDate: '2031-02-12' } },
+          { ...card, lot: { id: 'earlier', lotCode: 'SAME', expirationDate: '2030-01-03' } },
+          { ...card, lot: { id: 'undated', lotCode: 'UNDATED', expirationDate: null } },
+        ],
+      },
+    );
+    const onAdd = vi.fn();
+    const user = userEvent.setup();
+    renderPage(
+      <I18nextProvider i18n={i18n}>
+        <ProductLotPicker
+          kind="issue"
+          facilityId="facility"
+          programId="program"
+          disabled={false}
+          cardFilter={allEventCards}
+          onAdd={onAdd}
+        />
+      </I18nextProvider>,
+      { queryClient },
+    );
+    await user.click(await screen.findByRole('combobox', { name: 'Batch Number' }));
+    expect(await screen.findByRole('option', { name: 'UNDATED' })).toBeVisible();
+    const earlier = await screen.findByRole('option', {
+      name: `SAME ${formatDateValue('2030-01-03', 'en')}`,
+    });
+    await user.click(earlier);
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ lot: expect.objectContaining({ id: 'earlier' }) }),
       true,
     );
   });
