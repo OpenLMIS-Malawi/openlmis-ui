@@ -58,9 +58,13 @@ describe('order list requests from shared links', () => {
     expect(invalidDateRange(search)).toBe(false);
   });
 
-  it('rejects an end before the effective start without adding a date to Fulfillment', () => {
-    expect(invalidDateRange({ periodEnd: '2017-06-30' })).toBe(true);
-    expect(invalidDateRange({ periodStart: '2017-06-01', periodEnd: '2017-06-30' })).toBe(true);
+  it('validates only the chosen dates and applies the floor only to View requests', () => {
+    expect(toOrderParams({ periodEnd: '2017-06-30' })).toMatchObject({
+      periodStartDate: '2017-07-01',
+      periodEndDate: '2017-06-30',
+    });
+    expect(invalidDateRange({ periodEnd: '2017-06-30' })).toBe(false);
+    expect(invalidDateRange({ periodStart: '2017-06-01', periodEnd: '2017-06-30' })).toBe(false);
     expect(
       toOrderParams(fulfillOrdersSearchSchema.parse({}), 'fulfill').periodStartDate,
     ).toBeUndefined();
