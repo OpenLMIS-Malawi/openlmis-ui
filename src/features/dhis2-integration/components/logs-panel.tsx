@@ -195,6 +195,10 @@ function Queue({ canReadActors, cards }: { canReadActors: boolean; cards: boolea
   return <QueueTable rows={data} cards={cards} canReadActors={canReadActors} timeZone={timeZone} />;
 }
 
+function logText(value?: string | null) {
+  return value ? <CellText overflow="wrap">{value}</CellText> : null;
+}
+
 const EMPTY_QUEUE: QueueEntry[] = [];
 
 function QueueTable({
@@ -223,7 +227,7 @@ function QueueTable({
     queueColumn.accessor('processingPeriodId', {
       header: () => <DataTableHeaderLabel>{period}</DataTableHeaderLabel>,
       meta: { label: period },
-      cell: ({ getValue }) => <CellText overflow="wrap">{references.period(getValue())}</CellText>,
+      cell: ({ getValue }) => logText(references.period(getValue())),
     }),
     queueColumn.accessor('userId', {
       header: () => <DataTableHeaderLabel>{actor}</DataTableHeaderLabel>,
@@ -233,7 +237,7 @@ function QueueTable({
     queueColumn.accessor('description', {
       header: () => <DataTableHeaderLabel>{description}</DataTableHeaderLabel>,
       meta: { label: description },
-      cell: ({ getValue }) => <CellText overflow="wrap">{getValue()}</CellText>,
+      cell: ({ getValue }) => logText(getValue()),
     }),
   ]);
   const table = useTable({
@@ -304,10 +308,8 @@ function HistoryTable({
     })),
     canReadActors,
   );
-  const date = (value?: string | null) => {
-    const text = formatTimestamp(value, i18n.language, { time: true, timeZone });
-    return text ? <CellText overflow="wrap">{text}</CellText> : null;
-  };
+  const date = (value?: string | null) =>
+    logText(formatTimestamp(value, i18n.language, { time: true, timeZone }));
   const start = t('dhis2.logs.start');
   const end = t('dhis2.logs.end');
   const period = t('dhis2.period');
@@ -328,26 +330,32 @@ function HistoryTable({
     }),
     executionColumn.accessor('processingPeriodId', {
       header: () => <DataTableHeaderLabel>{period}</DataTableHeaderLabel>,
-      meta: { label: period, className: 'w-36' },
+      meta: { label: period, className: 'w-28' },
       enableSorting: false,
-      cell: ({ getValue }) => <CellText overflow="wrap">{references.period(getValue())}</CellText>,
+      cell: ({ getValue }) => logText(references.period(getValue())),
     }),
     executionColumn.accessor('userId', {
       header: () => <DataTableHeaderLabel>{actor}</DataTableHeaderLabel>,
-      meta: { label: actor, className: 'w-36' },
+      meta: { label: actor, className: 'w-44' },
       enableSorting: false,
       cell: ({ row }) =>
-        actorLabel(t, !row.original.manualExecution, references.user(historyActorId(row.original))),
+        logText(
+          actorLabel(
+            t,
+            !row.original.manualExecution,
+            references.user(historyActorId(row.original)),
+          ),
+        ),
     }),
     executionColumn.accessor('description', {
       header: () => <DataTableHeaderLabel>{description}</DataTableHeaderLabel>,
-      meta: { label: description, className: 'w-48' },
+      meta: { label: description, className: 'w-36' },
       enableSorting: false,
-      cell: ({ getValue }) => <CellText overflow="wrap">{getValue()}</CellText>,
+      cell: ({ getValue }) => logText(getValue()),
     }),
     executionColumn.accessor('status', {
       header: () => <DataTableHeaderLabel>{result}</DataTableHeaderLabel>,
-      meta: { label: result, className: 'w-36' },
+      meta: { label: result, className: 'w-32' },
       enableSorting: false,
       cell: ({ getValue }) => {
         const status = getValue();
@@ -365,7 +373,7 @@ function HistoryTable({
     executionColumn.display({
       id: 'actions',
       header: () => <DataTableHeaderLabel>{actions}</DataTableHeaderLabel>,
-      meta: { label: actions, className: 'w-24' },
+      meta: { label: actions, className: 'w-28' },
       cell: ({ row }) => <LogActions row={row.original} onOpen={onOpen} unavailable={stale} />,
     }),
   ]);

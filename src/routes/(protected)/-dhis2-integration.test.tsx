@@ -204,16 +204,17 @@ async function renderDhis2(search = '', rights: string[] = [RIGHTS.dhis2Manageme
   return { router, queryClient, prefetch };
 }
 
-it('shows queued executions as cards on narrow screens', async () => {
+it('shows empty values on queued execution cards', async () => {
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(480);
-  queue = [{ executionTime: '2026-09-10T09:00:00Z', description: 'Queued import' }];
+  queue = [{ executionTime: '2026-09-10T09:00:00Z', description: '' }];
   const { prefetch } = await renderDhis2();
   expect(prefetch).toHaveBeenCalledWith(
     expect.objectContaining({ queryKey: deploymentTimeZoneOptions().queryKey }),
   );
-  const item = await screen.findByText('Queued import');
-  expect(item.closest('table')).toBeNull();
-  expect(item.closest('li')).not.toBeNull();
+  const section = await screen.findByRole('region', { name: 'Execution Queue' });
+  await within(section).findByText('System');
+  const item = await within(section).findByRole('listitem');
+  expect(within(item).getAllByText('-')).toHaveLength(2);
 });
 
 it('denies a direct link before making a DHIS2 read when the user lacks the right', async () => {
