@@ -116,7 +116,7 @@ beforeEach(() => {
     { id: 'd1', tag: 'requisition-actionRequired' },
   ]);
   vi.mocked(fetchSubscriptions).mockResolvedValue([
-    { digestConfiguration: { id: 'd1' }, preferredChannel: 'SMS', useDigest: false },
+    { digestConfiguration: { id: 'd1' }, preferredChannel: 'EMAIL', useDigest: false },
   ]);
 });
 it('skips navigation prefetch for 30 seconds after a failed first notification read', async () => {
