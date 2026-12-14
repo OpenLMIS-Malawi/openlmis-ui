@@ -221,6 +221,20 @@ it('closes a refused delete and shows the configuration-in-use toast', async () 
   expect(get.mock.calls.map(([url]) => url)).not.toContain(QUEUE);
 });
 
+it('flags a stored URL login on opening and blocks saving until it is removed', async () => {
+  const targetUrl = 'https://operator:secret@example.invalid';
+  configuration = { ...config, targetUrl };
+  await renderDhis2(`?tab=configuration&edit=${CONFIG_ID}`);
+  const input = await screen.findByDisplayValue(targetUrl);
+  expect(
+    screen.getByText('Remove the login from the URL and use the authentication fields instead.'),
+  ).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(input).toHaveValue(targetUrl);
+  expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(client.put).not.toHaveBeenCalled();
+});
+
 it('leaves the password empty and uses the latest password only when saving', async () => {
   const { queryClient } = await renderDhis2(`?tab=configuration&edit=${CONFIG_ID}`);
   const password = await screen.findByLabelText('Password', { exact: false, selector: 'input' });

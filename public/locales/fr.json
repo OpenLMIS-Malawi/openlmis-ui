@@ -773,6 +773,7 @@
   "dhis2.validation.token": "Saisissez un jeton d’authentification.",
   "dhis2.validation.url": "Saisissez une URL HTTP ou HTTPS sans identifiants intégrés.",
   "dhis2.validation.url-duplicate": "Une configuration utilise déjà cette URL de destination.",
+  "dhis2.validation.url-login": "Retirez les identifiants de l’URL et utilisez les champs d’authentification.",
   "dhis2.validation.username": "Saisissez un nom d’utilisateur.",
   "dialog.cancel": "Annuler",
   "dialog.close": "Fermer",

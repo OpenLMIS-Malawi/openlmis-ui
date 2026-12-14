@@ -773,6 +773,7 @@
   "dhis2.validation.token": "Enter a token.",
   "dhis2.validation.url": "Enter an HTTP or HTTPS URL without embedded credentials.",
   "dhis2.validation.url-duplicate": "A configuration with this target URL already exists.",
+  "dhis2.validation.url-login": "Remove the login from the URL and use the authentication fields instead.",
   "dhis2.validation.username": "Enter a username.",
   "dialog.cancel": "Cancel",
   "dialog.close": "Close",

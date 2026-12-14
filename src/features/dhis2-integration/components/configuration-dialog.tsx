@@ -24,6 +24,7 @@ import {
   configurationValues,
   credentialsForUpdate,
   EMPTY_CONFIGURATION,
+  targetUrlError,
 } from '@/features/dhis2-integration/lib/forms';
 import { useOpening } from '@/hooks/use-opening';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
@@ -185,6 +186,7 @@ function ConfigurationForm({
       </form.AppField>
       <form.AppField
         name="targetUrl"
+        validators={{ onMount: ({ value }) => (value ? targetUrlError(value) : undefined) }}
         listeners={{
           onChange: () =>
             form.setFieldMeta('targetUrl', (meta) => ({

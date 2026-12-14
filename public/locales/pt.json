@@ -773,6 +773,7 @@
   "dhis2.validation.token": "Introduza um token de autenticação.",
   "dhis2.validation.url": "Introduza um URL HTTP ou HTTPS sem credenciais incorporadas.",
   "dhis2.validation.url-duplicate": "Já existe uma configuração com este URL de destino.",
+  "dhis2.validation.url-login": "Retire os dados de acesso do URL e utilize os campos de autenticação.",
   "dhis2.validation.username": "Introduza um nome de utilizador.",
   "dialog.cancel": "Cancelar",
   "dialog.close": "Fechar",

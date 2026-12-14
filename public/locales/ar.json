@@ -773,6 +773,7 @@
   "dhis2.validation.token": "أدخل رمز مصادقة.",
   "dhis2.validation.url": "أدخل عنوان URL يستخدم HTTP أو HTTPS دون بيانات اعتماد مضمّنة.",
   "dhis2.validation.url-duplicate": "يوجد إعداد بعنوان الوجهة هذا بالفعل.",
+  "dhis2.validation.url-login": "أزِل بيانات تسجيل الدخول من عنوان URL واستخدم حقول المصادقة بدلاً من ذلك.",
   "dhis2.validation.username": "أدخل اسم مستخدم.",
   "dialog.cancel": "إلغاء",
   "dialog.close": "إغلاق",

@@ -9,6 +9,16 @@ import {
 
 export const AUTH_TYPES = ['NONE', 'BASIC', 'BEARER'] as const;
 
+export function targetUrlError(value: string) {
+  if (!/^https?:\/\//i.test(value.trim())) return 'dhis2.validation.url';
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) return 'dhis2.validation.url-login';
+  } catch {
+    return 'dhis2.validation.url';
+  }
+}
+
 export const configurationSchema = (initialAuth?: (typeof AUTH_TYPES)[number]) =>
   z
     .object({
@@ -16,19 +26,10 @@ export const configurationSchema = (initialAuth?: (typeof AUTH_TYPES)[number]) =
       targetUrl: z
         .string()
         .trim()
-        .refine((value) => {
-          try {
-            if (!/^https?:\/\//i.test(value)) return false;
-            const url = new URL(value);
-            return (
-              (url.protocol === 'https:' || url.protocol === 'http:') &&
-              !url.username &&
-              !url.password
-            );
-          } catch {
-            return false;
-          }
-        }, 'dhis2.validation.url'),
+        .superRefine((value, ctx) => {
+          const message = targetUrlError(value);
+          if (message) ctx.addIssue({ code: 'custom', message });
+        }),
       auth: z.enum(AUTH_TYPES),
       username: z.string(),
       password: z.string(),
