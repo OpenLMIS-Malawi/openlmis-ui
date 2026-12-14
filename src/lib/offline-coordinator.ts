@@ -39,10 +39,7 @@ async function prepareDeploymentTimeZone(
   onFallback?: () => void,
 ): Promise<string> {
   try {
-    const [{ currencySettingsOptions }, { queryClient }] = await Promise.all([
-      import('@/features/reference-data/api/queries'),
-      import('@/integrations/tanstack-query'),
-    ]);
+    const { currencySettingsOptions } = await import('@/features/reference-data/api/queries');
     return readDeploymentTimeZone(await queryClient.fetchQuery(currencySettingsOptions(config)));
   } catch (error) {
     if (config?.signal?.aborted) throw error;
