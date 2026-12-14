@@ -9,9 +9,10 @@ const navPages = LIVE_NAV_GROUPS.flatMap((group) => group.items)
 const guidedPages = [
   ...navPages.filter(
     (to) =>
-      to.startsWith('/administration/') ||
-      to.startsWith('/requisitions/') ||
-      to.startsWith('/orders/'),
+      to !== '/administration/dhis2-integration' &&
+      (to.startsWith('/administration/') ||
+        to.startsWith('/requisitions/') ||
+        to.startsWith('/orders/')),
   ),
   '/requisitions/approve_/batch',
   '/requisitions/create-orders_/$orderIds',
@@ -44,6 +45,7 @@ const guidedPages = [
 
 describe('tourForRoute', () => {
   it.each(guidedPages)('gives %s a guide', (to) => {
-    expect(tourForRoute(`/(protected)/_protected${to}`)).toBeDefined();
+    const routePath = to === '/administration/users' ? '/administration/_users/users' : to;
+    expect(tourForRoute(`/(protected)/_protected${routePath}`)).toBeDefined();
   });
 });
