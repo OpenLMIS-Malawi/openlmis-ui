@@ -102,7 +102,7 @@ const NO_SORT = { id: 'product', desc: false };
 
 const helper = createColumnHelper<DataTableFeatures, InventoryProductGroup>();
 
-export const columns = helper.columns([helper.display({ id: 'product' })]);
+const columns = helper.columns([helper.display({ id: 'product' })]);
 
 export function InventoryDraftRows({
   progressSlot,
