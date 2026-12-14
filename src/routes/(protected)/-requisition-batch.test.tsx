@@ -1090,9 +1090,8 @@ it('blocks a requisition moved to another node while still in approval', async (
     totalPages: 1,
   } as never);
   renderRoute(batch.map((r) => r.id).join(','));
-  const inputs = await screen.findAllByRole('textbox');
-  await waitFor(() => expect(inputs[0]).toBeEnabled());
-  expect(inputs[1]).toBeDisabled();
+  const authorizedQuantity = await screen.findByRole('textbox');
+  await waitFor(() => expect(authorizedQuantity).toBeEnabled());
   expect(screen.getByText('requisitions.batch.no-longer-awaiting')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'requisitions.batch.sync' }));
   expect(
