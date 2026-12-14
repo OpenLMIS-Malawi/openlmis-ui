@@ -18,7 +18,9 @@ import { fetchFacility, fetchMinimalFacilities } from '@/features/reference-data
 import {
   facilityOptions,
   homeFacilityOptions,
+  minimalFacilitiesOptions,
   processingPeriodOptions,
+  userProgramsOptions,
   userRecordOptions,
 } from '@/features/reference-data/api/queries';
 import { periodsForInitiateOptions, requisitionOptions } from '@/features/requisitions/api/queries';
@@ -268,6 +270,45 @@ it.each([
       await waitFor(() =>
         expect(queryClient.getQueryData(facilityOptions(supervised).queryKey)?.id).toBe(supervised),
       );
+    } else {
+      expect(client.get).not.toHaveBeenCalled();
+      expect(fetchFacility).not.toHaveBeenCalled();
+    }
+    queryClient.clear();
+  },
+);
+
+it.each([true, false])(
+  'uses cached picker options for a supervised facility with active=%s',
+  async (active) => {
+    vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(userRecordOptions('u').queryKey, {
+      id: 'u',
+      homeFacilityId: f,
+      username: 'u',
+      firstName: 'First',
+      lastName: 'Last',
+      roleAssignments: [],
+      active: true,
+    });
+    queryClient.setQueryData(userProgramsOptions('u').queryKey, [
+      { id: p, code: 'FP', name: 'Family Planning', active: true },
+    ]);
+    queryClient.setQueryData(minimalFacilitiesOptions().queryKey, [
+      { id: f, name: 'Comfort', code: 'HOME', active: true },
+      { id: supervised, name: 'Supervised', code: 'OTHER', active },
+    ]);
+    await (Route.options.loader as CallableFunction)({
+      route: Route,
+      context: { queryClient },
+      deps: { search: { mode: 'supervised', facilityId: supervised, programId: p } },
+    });
+    if (active) {
+      expect(client.get).toHaveBeenCalledWith('/requisitions/periodsForInitiate', {
+        params: { facilityId: supervised, programId: p, emergency: false },
+      });
+      expect(fetchFacility).toHaveBeenCalledWith(supervised);
     } else {
       expect(client.get).not.toHaveBeenCalled();
       expect(fetchFacility).not.toHaveBeenCalled();

@@ -26,6 +26,24 @@ export function useFacilityProgramOptions(userId: string, grants: readonly Progr
   );
 }
 
+export function getCachedFacilityProgramOptions(
+  queryClient: QueryClient,
+  userId: string,
+  grants: readonly ProgramGrant[],
+) {
+  const [userQuery, programsQuery, facilitiesQuery] = sourceQueries(userId);
+  const user = queryClient.getQueryData(userQuery.queryKey);
+  const programs = queryClient.getQueryData(programsQuery.queryKey);
+  const facilities = queryClient.getQueryData(facilitiesQuery.queryKey);
+  if (!user || !programs || !facilities) return undefined;
+  return facilityProgramOptions({
+    homeFacilityId: user.homeFacilityId,
+    programs,
+    facilities,
+    grants,
+  });
+}
+
 /** Starts the picker's reads without waiting; a failed one shows in the picker with a retry. */
 export function prefetchFacilityProgramOptions(queryClient: QueryClient, userId: string) {
   const [user, programs, facilities] = sourceQueries(userId);

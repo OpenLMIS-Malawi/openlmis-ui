@@ -22,6 +22,7 @@ import {
   SelectorSkeletonField,
 } from '@/components/pickers/facility-program-selector/facility-program-selector';
 import {
+  getCachedFacilityProgramOptions,
   prefetchFacilityProgramOptions,
   useFacilityProgramOptions,
 } from '@/components/pickers/facility-program-selector/use-facility-program-options';
@@ -127,11 +128,14 @@ export const Route = createFileRoute('/(protected)/_protected/requisitions/initi
     const permissions = await requireRouteRights(queryClient, route);
     if (!userId || scope !== getSessionScope()) return;
     prefetchFacilityProgramOptions(queryClient, userId);
-    const { emergency } = search;
     if (!isCompleteSelection(search) || !canSearch(permissions, search)) return;
+    const options = getCachedFacilityProgramOptions(queryClient, userId, pickerGrants(permissions));
+    const selection = options ? validSelection(search, options) : search;
+    if (!selection) return;
+    const { emergency } = search;
     const prefetch = () => {
-      queryClient.prefetchQuery(periodsForInitiateOptions(toQuery(search, emergency)));
-      queryClient.prefetchQuery(facilityOptions(search.facilityId));
+      queryClient.prefetchQuery(periodsForInitiateOptions(toQuery(selection, emergency)));
+      queryClient.prefetchQuery(facilityOptions(selection.facilityId));
     };
     if (!emergency || cachedEmergencyEligibility(queryClient, userId)) {
       prefetch();
