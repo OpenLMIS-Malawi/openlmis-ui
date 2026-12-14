@@ -19,6 +19,7 @@ import {
   fetchRequisition,
   releaseRequisitions,
 } from '@/features/requisitions/api/api';
+import { savedDepotChoices } from '@/features/requisitions/lib/malawi-convert-depots';
 import { getLocalDb, LOCAL_TABLES } from '@/integrations/local-db';
 import { queryKeys } from '@/lib/key-factory';
 import { LocalDataUnavailableError, requireOnline } from '@/lib/local-data';
@@ -724,6 +725,7 @@ it('restores a changed depot when the route reloads and clears it after Convert'
   const label = 'requisitions.convert.depot-label';
   await userEvent.click(await screen.findByRole('combobox', { name: label }));
   await userEvent.click(await screen.findByRole('option', { name: 'Depot B' }));
+  expect(savedDepotChoices('u', [])).toHaveProperty('March', 'b');
   cleanup();
   first.queryClient.clear();
 
@@ -743,5 +745,6 @@ it('restores a changed depot when the route reloads and clears it after Convert'
   await waitFor(() =>
     expect(screen.getByRole('combobox', { name: label })).not.toHaveTextContent('Depot B'),
   );
+  expect(savedDepotChoices('u', [])).not.toHaveProperty('March');
   reopened.queryClient.clear();
 });

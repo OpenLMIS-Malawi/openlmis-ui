@@ -1546,6 +1546,8 @@ it('retains membership verification when a record lacks timestamp protection', a
 
 it('shows In Approval quantities as text while keeping the batch approvable', async () => {
   records = records.map((record) => ({ ...record, status: 'IN_APPROVAL' }));
+  records[0].requisitionLineItems[0].approvedQuantity = 137;
+  records[1].requisitionLineItems[0].approvedQuantity = 8;
   vi.mocked(fetchBatchRequisitions).mockResolvedValue({
     requisitionDtos: records,
     requisitionErrors: [],
@@ -1554,6 +1556,7 @@ it('shows In Approval quantities as text while keeping the batch approvable', as
   const approve = await screen.findByRole('button', { name: 'requisitions.batch.approve' });
   await waitFor(() => expect(approve).toBeEnabled());
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(screen.getByText('137')).toBeVisible();
   expect(
     screen.queryByRole('button', { name: 'requisitions.batch.revert' }),
   ).not.toBeInTheDocument();

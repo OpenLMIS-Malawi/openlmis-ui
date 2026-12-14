@@ -140,9 +140,11 @@ it('keeps approval available and omits the staged edit when its record advances 
   const record = { ...fp.requisitionDtos[0], status: 'AUTHORIZED' };
   const line = record.requisitionLineItems[0];
   const draft = { [record.id]: { [line.id]: '29' } };
-  const current = { ...record, status: 'IN_APPROVAL' };
+  const current = {
+    ...record,
+    status: 'IN_APPROVAL',
+    requisitionLineItems: [{ ...line, approvedQuantity: 7 }],
+  };
   expect(batchSaveBody([record], draft)[0].requisitionLineItems[0].approvedQuantity).toBe(29);
-  expect(batchSaveBody([current], draft)[0].requisitionLineItems[0].approvedQuantity).toBe(
-    line.approvedQuantity ?? 0,
-  );
+  expect(batchSaveBody([current], draft)[0].requisitionLineItems[0].approvedQuantity).toBe(7);
 });
