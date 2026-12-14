@@ -68,15 +68,29 @@ export function configurationValues(detail: ConfigurationDetail): ConfigurationV
   };
 }
 
+export class CredentialError extends Error {
+  constructor(
+    readonly key:
+      | 'dhis2.configuration.auth-changed'
+      | 'dhis2.configuration.password-unavailable'
+      | 'dhis2.configuration.token-unavailable',
+  ) {
+    super(key);
+  }
+}
+
 export function credentialsForUpdate(values: ConfigurationValues, detail: ConfigurationDetail) {
   const saved = detail.authenticationDetails;
-  if (values.auth === 'NONE' && saved?.type) throw new Error('Authentication changed');
+  if (values.auth === 'NONE' && saved?.type)
+    throw new CredentialError('dhis2.configuration.auth-changed');
   if (values.auth === 'BASIC' && !values.password.trim()) {
-    if (saved?.type !== 'BASIC' || !saved.password) throw new Error('Saved password unavailable');
+    if (saved?.type !== 'BASIC' || !saved.password)
+      throw new CredentialError('dhis2.configuration.password-unavailable');
     return { ...values, password: saved.password };
   }
   if (values.auth === 'BEARER' && !values.token.trim()) {
-    if (saved?.type !== 'BEARER' || !saved.token) throw new Error('Saved token unavailable');
+    if (saved?.type !== 'BEARER' || !saved.token)
+      throw new CredentialError('dhis2.configuration.token-unavailable');
     return { ...values, token: saved.token };
   }
   return values;

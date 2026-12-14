@@ -20,6 +20,7 @@ import {
 import {
   AUTH_TYPES,
   type ConfigurationValues,
+  CredentialError,
   configurationSchema,
   configurationValues,
   credentialsForUpdate,
@@ -166,7 +167,11 @@ function ConfigurationForm({
           title={t('dhis2.save-error')}
           description={apiErrorText(
             save.error,
-            isNotFound(save.error) ? 'dhis2.not-found' : 'error.description',
+            save.error instanceof CredentialError
+              ? save.error.key
+              : isNotFound(save.error)
+                ? 'dhis2.not-found'
+                : 'error.description',
             t,
             { write: true, allowServerMessage: false },
           )}

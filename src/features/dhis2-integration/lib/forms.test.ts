@@ -19,9 +19,11 @@ it('fills blank credentials from the latest read only for the same authenticatio
   const values = configurationValues(basic);
   expect(credentialsForUpdate(values, basic).password).toBe('fresh-password');
   expect(credentialsForUpdate(configurationValues(bearer), bearer).token).toBe('fresh-token');
-  expect(() => credentialsForUpdate(values, bearer)).toThrow('Saved password unavailable');
+  expect(() => credentialsForUpdate(values, bearer)).toThrow(
+    'dhis2.configuration.password-unavailable',
+  );
   expect(() => credentialsForUpdate(configurationValues(configuration), basic)).toThrow(
-    'Authentication changed',
+    'dhis2.configuration.auth-changed',
   );
 });
 
@@ -41,5 +43,9 @@ it.each([basic, bearer])('refuses to save when the stored credential is unavaila
       ...configuration,
       authenticationDetails: { type: detail.authenticationDetails.type },
     }),
-  ).toThrow(/Saved (password|token) unavailable/);
+  ).toThrow(
+    detail === basic
+      ? 'dhis2.configuration.password-unavailable'
+      : 'dhis2.configuration.token-unavailable',
+  );
 });

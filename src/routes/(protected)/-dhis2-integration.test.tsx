@@ -248,6 +248,20 @@ it('flags a stored URL login on opening and blocks saving until it is removed', 
   );
 });
 
+it('explains how to recover when the saved password is missing and skips the write', async () => {
+  await renderDhis2(`?tab=configuration&edit=${CONFIG_ID}`);
+  await screen.findByLabelText('Password', { exact: false, selector: 'input' });
+  configuration = {
+    ...config,
+    authenticationDetails: { ...config.authenticationDetails, password: '' },
+  };
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(
+    await screen.findByText('Enter the password again because the saved password is unavailable.'),
+  ).toBeVisible();
+  expect(client.put).not.toHaveBeenCalled();
+});
+
 it('leaves the password empty and uses the latest password only when saving', async () => {
   const { queryClient } = await renderDhis2(`?tab=configuration&edit=${CONFIG_ID}`);
   const password = await screen.findByLabelText('Password', { exact: false, selector: 'input' });
