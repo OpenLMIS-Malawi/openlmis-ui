@@ -13,7 +13,11 @@ import { CustomTrigger } from '@/components/app-shell/custom-trigger';
 import { useDeviceWork } from '@/components/app-shell/device-work';
 import { LanguageSwitcher } from '@/components/app-shell/language-switcher';
 import { Logo } from '@/components/app-shell/logo';
-import { useAccountLinks, useNavGroups } from '@/components/app-shell/nav-access';
+import {
+  useAccountLinks,
+  useContactSupportLink,
+  useNavGroups,
+} from '@/components/app-shell/nav-access';
 import { useOfflineNavigation } from '@/components/app-shell/offline-navigation';
 import { SidebarNotices } from '@/components/app-shell/sidebar-notices';
 import { ThemeSwitcher } from '@/components/app-shell/theme-switcher';
@@ -179,6 +183,10 @@ function SidebarNavigation({
         : [item],
     ),
   }));
+  if (!sidebarGroups.some((group) => group.labelKey === 'nav.menu')) {
+    sidebarGroups.push({ labelKey: 'nav.menu', items: [] });
+  }
+
   return (
     <SidebarContent data-tour={TOUR_ANCHORS.shellNavigation}>
       {sidebarGroups.map((group) => {
@@ -240,12 +248,33 @@ function SidebarNavigation({
                     pathname={pathname}
                   />
                 ))}
+                {group.labelKey === 'nav.menu' && <SupportMenuItem onNavigate={onNavigate} />}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
         );
       })}
     </SidebarContent>
+  );
+}
+
+function SupportMenuItem({ onNavigate }: { onNavigate: () => void }) {
+  const { t } = useTranslation();
+  const link = useContactSupportLink();
+  const label = t(link.titleKey);
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        aria-label={`${label} ${t('nav.contact-support.new-tab')}`}
+        render={
+          <a href={link.href} onClick={onNavigate} rel="noopener noreferrer" target="_blank" />
+        }
+        tooltip={label}
+      >
+        <link.icon />
+        <span>{label}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 }
 

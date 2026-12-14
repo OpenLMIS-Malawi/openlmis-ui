@@ -5,6 +5,7 @@ import {
   toThemeValues,
 } from '@/features/system-settings/lib/theme';
 import type { AppConfigurationDto } from '@/features/system-settings/lib/types';
+import { DEFAULT_THEME_PRESET } from '@/lib/theme-presets';
 
 const saved: AppConfigurationDto = {
   version: 3,
@@ -23,21 +24,26 @@ describe('toThemeValues', () => {
     expect(toThemeValues(saved)).toEqual({ preset: 'teal', defaultAppearance: 'dark' });
   });
 
-  it('shows blue following the system when nothing is saved', () => {
-    expect(toThemeValues(unset)).toEqual({ preset: 'blue', defaultAppearance: 'system' });
+  it('shows the default preset following the system when nothing is saved', () => {
+    expect(toThemeValues(unset)).toEqual({
+      preset: DEFAULT_THEME_PRESET,
+      defaultAppearance: 'system',
+    });
   });
 
-  it('shows blue for a preset this version does not know', () => {
+  it('shows the default preset for a preset this version does not know', () => {
     expect(
       toThemeValues({ ...saved, theme: { preset: 'ocean', defaultAppearance: null } }).preset,
-    ).toBe('blue');
+    ).toBe(DEFAULT_THEME_PRESET);
   });
 });
 
 describe('isThemeChanged', () => {
   it('is false for what is already in effect, saved or not', () => {
     expect(isThemeChanged(toThemeValues(saved), saved)).toBe(false);
-    expect(isThemeChanged({ preset: 'blue', defaultAppearance: 'system' }, unset)).toBe(false);
+    expect(
+      isThemeChanged({ preset: DEFAULT_THEME_PRESET, defaultAppearance: 'system' }, unset),
+    ).toBe(false);
   });
 
   it('is true for another preset or appearance', () => {
@@ -50,11 +56,17 @@ describe('isThemeDefault', () => {
   it('is true when the theme in use is the default, saved or not', () => {
     expect(isThemeDefault(unset)).toBe(true);
     expect(
-      isThemeDefault({ ...saved, theme: { preset: 'blue', defaultAppearance: 'system' } }),
+      isThemeDefault({
+        ...saved,
+        theme: { preset: DEFAULT_THEME_PRESET, defaultAppearance: 'system' },
+      }),
     ).toBe(true);
     expect(isThemeDefault(saved)).toBe(false);
-    expect(isThemeDefault({ ...saved, theme: { preset: 'blue', defaultAppearance: 'dark' } })).toBe(
-      false,
-    );
+    expect(
+      isThemeDefault({
+        ...saved,
+        theme: { preset: DEFAULT_THEME_PRESET, defaultAppearance: 'dark' },
+      }),
+    ).toBe(false);
   });
 });

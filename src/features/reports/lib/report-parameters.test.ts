@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   classifyParameters,
+  emptyReportValues,
   type ReportField,
   reportParametersSchema,
+  resolveReportFormats,
   serializeReportParams,
 } from '@/features/reports/lib/report-parameters';
 import {
@@ -23,6 +25,32 @@ const summary = (fields: ReportField[]) =>
     field.required,
     field.kind === 'choice' ? `choice:${field.source.type}` : field.kind,
   ]);
+
+describe('report formats', () => {
+  it('defaults to the first recognized template format and rejects excluded formats', () => {
+    const formats = resolveReportFormats(['csv', 'unknown', 'xlsx', 'csv'], 'malawi');
+    const defaults = emptyReportValues([], formats);
+    expect(formats).toEqual(['csv', 'xlsx']);
+    expect(defaults.format).toBe('csv');
+    const schema = reportParametersSchema([], formats);
+    expect(schema.safeParse(defaults).success).toBe(true);
+    expect(schema.safeParse({ format: 'pdf' }).success).toBe(false);
+  });
+
+  it.each([{ metadata: undefined }, { metadata: [] }, { metadata: ['CSV', 'xml'] }])(
+    'uses the Malawi fallback for $metadata',
+    ({ metadata }) => {
+      expect(resolveReportFormats(metadata, 'malawi')).toEqual(['pdf', 'csv', 'xls', 'html']);
+      expect(resolveReportFormats(metadata, 'common')).toEqual([
+        'pdf',
+        'csv',
+        'xls',
+        'xlsx',
+        'html',
+      ]);
+    },
+  );
+});
 
 describe('classifyParameters', () => {
   it('builds the six live forms in returned order with their labels and required marks', () => {
@@ -161,6 +189,24 @@ describe('reportParametersSchema and serializeReportParams', () => {
     expect(errors(rate, values({ Program: 'p1', Period: 'q1' }))).toEqual({});
   });
 
+  it.each([
+    { module: 'malawi', name: 'Distribution List', requiresCsv: false },
+    { module: 'malawi', name: 'LMIS Summary by facility', requiresCsv: false },
+    { module: 'malawi', name: 'LMIS Summary By Facility', requiresCsv: true },
+    { module: 'common', name: 'Distribution List', requiresCsv: true },
+  ])('applies the district rule for $module / $name', ({ module, name, requiresCsv }) => {
+    const fields = classifyParameters(
+      [reportParameter({ name: 'district', options: ['Central'], required: true })],
+      API,
+      { module, name },
+    );
+    const formats = resolveReportFormats(['csv', 'pdf'], module);
+    const defaults = emptyReportValues(fields, formats);
+    const schema = reportParametersSchema(fields, formats);
+    expect(schema.safeParse(defaults).success).toBe(!requiresCsv);
+    expect(schema.safeParse({ ...defaults, format: 'pdf' }).success).toBe(false);
+  });
+
   it.each(['-1', '1.5', 'abc', '2147483648'])('refuses %s due days', (dueDays) => {
     expect(errors(rate, values({ Program: 'p1', Period: 'q1', DueDays: dueDays }))).toHaveProperty(
       keys.DueDays as string,
@@ -174,6 +220,22 @@ describe('reportParametersSchema and serializeReportParams', () => {
     expect(
       serializeReportParams(rate, values({ Program: 'p1', Period: 'q1', DueDays: '' }), 'en'),
     ).toEqual({ Program: 'p1', Period: 'q1', lang: 'en' });
+  });
+
+  it('sends one encoded entry for a multi-select and keeps an empty selection optional', () => {
+    const fields = classifyParameters(
+      [reportParameter({ name: 'batches', description: 'multipleselect', required: true })],
+      API,
+    );
+    const key = fields[0]?.key ?? '';
+    const defaults = emptyReportValues(fields, ['pdf']);
+    expect(defaults[key]).toEqual([]);
+    expect(reportParametersSchema(fields).safeParse(defaults).success).toBe(true);
+    expect(serializeReportParams(fields, defaults, 'en')).toEqual({ batches: '', lang: 'en' });
+    expect(serializeReportParams(fields, { ...defaults, [key]: [' A,B,C ', 'D'] }, 'en')).toEqual({
+      batches: ' A;;B;;C ;D',
+      lang: 'en',
+    });
   });
 
   it('keeps false and zero, sends dates unchanged and lets a template lang win', () => {

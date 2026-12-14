@@ -9,18 +9,23 @@ const columns = [
 ];
 
 describe('DataTableViewOptions', () => {
-  it('hides a column', async () => {
+  it('hides a column without offering sort controls in table layout', async () => {
     const onVisibilityChange = vi.fn();
     render(
       <DataTableViewOptions
         columns={columns}
         onVisibilityChange={onVisibilityChange}
+        layout="table"
+        sort={{ columns, value: { id: 'name', desc: true }, onValueChange: vi.fn() }}
         visibility={{}}
       />,
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'View' }));
-    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Email' }));
+    const email = await screen.findByRole('menuitemcheckbox', { name: 'Email' });
+    expect(screen.queryByRole('group', { name: 'Sort By' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Sort Order' })).toBeNull();
+    await userEvent.click(email);
 
     expect(onVisibilityChange).toHaveBeenCalledWith({ email: false });
   });

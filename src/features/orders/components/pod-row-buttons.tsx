@@ -78,7 +78,7 @@ export function PodRowButtons({
       printPodId.current = pod.id;
       return true;
     },
-    request: (language) => fetchProofOfDeliveryPdf(printPodId.current, language),
+    request: () => fetchProofOfDeliveryPdf(printPodId.current),
     onReport: () => openReport(`${order.orderCode ?? order.id}.pdf`, t('orders.print')),
     successTitle: t('orders.print-success-title'),
     successDescription: t('orders.print-success-description'),

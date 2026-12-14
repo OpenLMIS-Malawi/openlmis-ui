@@ -1,66 +1,64 @@
-import type { QueryClient } from '@tanstack/react-query';
-import { lotsByIdsOptions, orderablesByIdsOptions } from '@/features/reference-data/api/queries';
+import { fetchLotsByIds, fetchOrderablesByIds } from '@/features/reference-data/api/api';
 import { fetchStockCardSummaries } from '@/features/stock-on-hand/api/api';
 import { summaryIds } from '@/features/stock-on-hand/lib/stock-groups';
 import type {
   DeviceStockOnHandReader,
-  StockCardSummariesQuery,
-  StockOnHandPage,
+  StockCardSummary,
+  StockOnHandSource,
+  StockSummaryScope,
 } from '@/features/stock-on-hand/lib/types';
 import { deviceQuery } from '@/lib/device-query';
-import { homeStockBundleKeys, queryKeys } from '@/lib/key-factory';
+import { queryKeys } from '@/lib/key-factory';
+import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
+
+const STOCK_SUMMARY_PAGE_SIZE = 100;
+
+async function fetchCompleteStockOnHand(
+  scope: StockSummaryScope,
+  signal: AbortSignal,
+): Promise<StockOnHandSource> {
+  const session = getSessionScope();
+  const content: StockCardSummary[] = [];
+  const checkCurrent = () => {
+    signal.throwIfAborted();
+    assertSessionScope(session);
+  };
+  for (let page = 0; ; page += 1) {
+    checkCurrent();
+    const result = await fetchStockCardSummaries(
+      { ...scope, nonEmptyOnly: true, page, size: STOCK_SUMMARY_PAGE_SIZE },
+      signal,
+    );
+    checkCurrent();
+    if (result.number !== page || !Number.isInteger(result.totalPages) || result.totalPages < 0)
+      throw new Error('Invalid stock summary page');
+    content.push(...result.content);
+    if (page + 1 >= result.totalPages) {
+      if (content.length !== result.totalElements) throw new Error('Incomplete stock summaries');
+      break;
+    }
+    if (!result.content.length) throw new Error('Incomplete stock summaries');
+  }
+  const { orderableIds, lotIds } = summaryIds(content);
+  const [products, lots] = await Promise.all([
+    fetchOrderablesByIds(orderableIds, { signal }),
+    fetchLotsByIds(lotIds, { signal }),
+  ]);
+  checkCurrent();
+  return { content, products, lots };
+}
 
 export const stockCardSummariesOptions = (
-  query: StockCardSummariesQuery,
+  { facilityId, programId }: StockSummaryScope,
   device: DeviceStockOnHandReader | undefined,
   online: boolean,
-) =>
-  deviceQuery({
-    queryKey: queryKeys.stockCardSummaries.list(query),
+) => {
+  const scope = { facilityId, programId };
+  return deviceQuery({
+    queryKey: queryKeys.stockCardSummaries.list(scope),
     online,
-    server: (): Promise<StockOnHandPage> => fetchStockCardSummaries(query),
-    device: device ? () => device(query) : undefined,
+    server: ({ signal }) => fetchCompleteStockOnHand(scope, signal),
+    device: device ? () => device(scope) : undefined,
     staleTime: 30_000,
   });
-
-/** Starts the page of stock, then its product and lot names as soon as it arrives; failures show in the list. */
-export function prefetchStockOnHand(
-  queryClient: QueryClient,
-  query: StockCardSummariesQuery,
-  device: DeviceStockOnHandReader | undefined,
-  online: boolean,
-) {
-  const options = stockCardSummariesOptions(query, device, online);
-  queryClient.fetchQuery(options).then(
-    (page) => {
-      if (!queryClient.getQueryCache().find({ queryKey: options.queryKey })) return;
-      if (page.device) return;
-      const ids = summaryIds(page.content);
-      queryClient.prefetchQuery(orderablesByIdsOptions(ids.orderableIds));
-      queryClient.prefetchQuery(lotsByIdsOptions(ids.lotIds));
-    },
-    () => {},
-  );
-}
-
-export function stockSummaryLookups(
-  ids: ReturnType<typeof summaryIds>,
-  device: StockOnHandPage['device'],
-) {
-  return [
-    device
-      ? {
-          queryKey: homeStockBundleKeys.products(ids.orderableIds, device.generation),
-          queryFn: () => Promise.resolve(device.products),
-          staleTime: Number.POSITIVE_INFINITY,
-        }
-      : orderablesByIdsOptions(ids.orderableIds),
-    device
-      ? {
-          queryKey: homeStockBundleKeys.lots(ids.lotIds, device.generation),
-          queryFn: () => Promise.resolve(device.lots),
-          staleTime: Number.POSITIVE_INFINITY,
-        }
-      : lotsByIdsOptions(ids.lotIds),
-  ] as const;
-}
+};

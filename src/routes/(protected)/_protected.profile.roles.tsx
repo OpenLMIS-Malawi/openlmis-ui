@@ -15,7 +15,11 @@ import { rolesSearchSchema } from '@/features/users/lib/roles-search';
 import { useSearchNavigation } from '@/hooks/use-search-navigation';
 
 // The profile's own dialog param stays with the layout; roles are only shown here.
-const profileRolesSearchSchema = rolesSearchSchema.omit({ dialog: true });
+const profileRolesSearchSchema = rolesSearchSchema.omit({
+  dialog: true,
+  roleId: true,
+  programId: true,
+});
 
 type ProfileRolesSearch = z.infer<typeof profileRolesSearchSchema>;
 

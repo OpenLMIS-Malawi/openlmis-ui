@@ -14,13 +14,26 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fetchPermissionStrings } from '@/features/auth/api/api';
 import { ForbiddenError } from '@/features/auth/lib/access';
 import { useLoginData } from '@/features/auth/store/login-data';
+import { fetchFacility, fetchMinimalFacilities } from '@/features/reference-data/api/api';
+import {
+  facilityOptions,
+  homeFacilityOptions,
+  minimalFacilitiesOptions,
+  processingPeriodOptions,
+  userProgramsOptions,
+  userRecordOptions,
+} from '@/features/reference-data/api/queries';
+import { periodsForInitiateOptions, requisitionOptions } from '@/features/requisitions/api/queries';
+import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 import { client } from '@/integrations/axios';
 import { Route } from '@/routes/(protected)/_protected.requisitions.initiate';
 import { httpError } from '@/test-utils/http-error';
 
 const f = '00000000-0000-4000-8000-000000000001';
 const p = '00000000-0000-4000-8000-000000000002';
+const supervised = '00000000-0000-4000-8000-000000000003';
 const path = `/requisitions/initiate?mode=my&facilityId=${f}&programId=${p}`;
+const headers = { date: 'Sun, 01 Feb 2026 00:00:00 GMT' };
 const period = { id: 'period', name: 'January', startDate: '2026-01-01', endDate: '2026-01-31' };
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
 vi.mock('@/features/reference-data/api/api', () => ({
@@ -67,6 +80,18 @@ function renderRoute(entry = path) {
   );
   return { router, queryClient };
 }
+function facility(id: string, type: string): Awaited<ReturnType<typeof fetchFacility>> {
+  return {
+    id,
+    name: id,
+    code: id,
+    type: { id: type, name: type, code: type },
+    active: true,
+    enabled: true,
+    geographicZone: { id: 'zone', name: 'Zone', code: 'ZONE', level: { name: 'District' } },
+    supportedPrograms: [],
+  };
+}
 beforeEach(() => {
   vi.clearAllMocks();
   useLoginData.setState({ referenceDataUserId: 'u' });
@@ -74,7 +99,8 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
     width: 1200,
   } as DOMRect);
-  vi.spyOn(client, 'get').mockResolvedValue({ data: [period] });
+  vi.mocked(fetchFacility).mockImplementation(async (id) => facility(id, 'DHO'));
+  vi.spyOn(client, 'get').mockResolvedValue({ data: [period], headers });
   vi.spyOn(client, 'post').mockResolvedValue({ data: { id: 'new' } });
 });
 afterEach(() => {
@@ -83,9 +109,11 @@ afterEach(() => {
 });
 it('applies Emergency and the picker selection to the URL, sending only safe period parameters', async () => {
   const { router, queryClient } = renderRoute('/requisitions/initiate');
-  await userEvent.click(
-    await screen.findByRole('radio', { name: 'requisitions.requisition.emergency' }),
-  );
+  const emergency = await screen.findByRole('radio', {
+    name: 'requisitions.requisition.emergency',
+  });
+  await waitFor(() => expect(emergency).not.toHaveAttribute('aria-disabled', 'true'));
+  await userEvent.click(emergency);
   expect(client.get).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'facility-program.search' }));
   await screen.findByText('January');
@@ -163,7 +191,7 @@ it.each([
   queryClient.clear();
 });
 it('refetches an uncertain outcome before another attempt and takes a fresh key', async () => {
-  let finish: (value: { data: (typeof period)[] }) => void = () => {};
+  let finish: ((value: { data: (typeof period)[]; headers: typeof headers }) => void) | undefined;
   const { queryClient } = renderRoute(`${path}&emergency=true`);
   await screen.findByText('January');
   vi.mocked(client.post).mockRejectedValueOnce(httpError(502));
@@ -176,11 +204,13 @@ it('refetches an uncertain outcome before another attempt and takes a fresh key'
   await userEvent.click(
     screen.getByRole('button', { name: 'requisitions.initiate.proceed-label' }),
   );
-  await waitFor(() => expect(client.get).toHaveBeenCalledTimes(2));
-  expect(
-    screen.getByRole('button', { name: 'requisitions.initiate.proceed-label' }),
-  ).toBeDisabled();
-  await act(() => finish({ data: [period] }));
+  await waitFor(() => {
+    expect(finish).toBeTypeOf('function');
+    expect(
+      screen.getByRole('button', { name: 'requisitions.initiate.proceed-label' }),
+    ).toBeDisabled();
+  });
+  await act(() => finish?.({ data: [period], headers }));
   await waitFor(() =>
     expect(
       screen.getByRole('button', { name: 'requisitions.initiate.proceed-label' }),
@@ -210,9 +240,110 @@ it('refuses a user who lacks all three entry rights', async () => {
   queryClient.clear();
 });
 
+it.each([true, false])(
+  'prefetches a cold regular bookmark only with a grant (granted=%s)',
+  async (granted) => {
+    vi.mocked(fetchPermissionStrings).mockResolvedValue([
+      `REQUISITION_CREATE|${granted ? supervised : f}|${p}`,
+    ]);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const search = { mode: 'supervised', facilityId: supervised, programId: p, emergency: false };
+    await (Route.options.loader as CallableFunction)({
+      route: Route,
+      context: { queryClient },
+      deps: { search },
+    });
+    if (granted) {
+      expect(client.get).toHaveBeenCalledWith('/requisitions/periodsForInitiate', {
+        params: { facilityId: supervised, programId: p, emergency: false },
+      });
+      expect(fetchFacility).toHaveBeenCalledWith(supervised);
+      await waitFor(() =>
+        expect(queryClient.getQueryData(facilityOptions(supervised).queryKey)?.id).toBe(supervised),
+      );
+    } else {
+      expect(client.get).not.toHaveBeenCalled();
+      expect(fetchFacility).not.toHaveBeenCalled();
+    }
+    queryClient.clear();
+  },
+);
+
+it('prefetches an active supervised facility from cached picker options', async () => {
+  vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient.setQueryData(userRecordOptions('u').queryKey, {
+    id: 'u',
+    homeFacilityId: f,
+    username: 'u',
+    firstName: 'First',
+    lastName: 'Last',
+    roleAssignments: [],
+    active: true,
+  });
+  queryClient.setQueryData(userProgramsOptions('u').queryKey, [
+    { id: p, code: 'FP', name: 'Family Planning', active: true },
+  ]);
+  queryClient.setQueryData(minimalFacilitiesOptions().queryKey, [
+    { id: f, name: 'Comfort', code: 'HOME', active: true },
+    { id: supervised, name: 'Supervised', code: 'OTHER', active: true },
+  ]);
+  await (Route.options.loader as CallableFunction)({
+    route: Route,
+    context: { queryClient },
+    deps: { search: { mode: 'supervised', facilityId: supervised, programId: p } },
+  });
+  expect(client.get).toHaveBeenCalledWith('/requisitions/periodsForInitiate', {
+    params: { facilityId: supervised, programId: p, emergency: false },
+  });
+  expect(fetchFacility).toHaveBeenCalledWith(supervised);
+  queryClient.clear();
+});
+
+it.each(['DHO', 'HC'])(
+  'checks the home type %s before prefetching a cold Emergency link',
+  async (homeType) => {
+    vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
+    const home = Promise.withResolvers<ReturnType<typeof facility>>();
+    vi.mocked(fetchFacility).mockImplementation((id) =>
+      id === f ? home.promise : Promise.resolve(facility(id, 'HC')),
+    );
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const search = { mode: 'supervised', facilityId: supervised, programId: p, emergency: true };
+    await (Route.options.loader as CallableFunction)({
+      route: Route,
+      context: { queryClient },
+      deps: { search },
+    });
+    await waitFor(() => expect(fetchFacility).toHaveBeenCalledWith(f));
+    expect(client.get).not.toHaveBeenCalled();
+    expect(fetchFacility).not.toHaveBeenCalledWith(supervised);
+    home.resolve(facility(f, homeType));
+    if (homeType === 'DHO') {
+      await waitFor(() =>
+        expect(client.get).toHaveBeenCalledWith('/requisitions/periodsForInitiate', {
+          params: { facilityId: supervised, programId: p, emergency: true },
+        }),
+      );
+      expect(fetchFacility).toHaveBeenCalledWith(supervised);
+      await waitFor(() =>
+        expect(queryClient.getQueryData(facilityOptions(supervised).queryKey)?.id).toBe(supervised),
+      );
+    } else {
+      await waitFor(() =>
+        expect(queryClient.getQueryState(homeFacilityOptions(f).queryKey)?.status).toBe('success'),
+      );
+      expect(client.get).not.toHaveBeenCalled();
+      expect(fetchFacility).not.toHaveBeenCalledWith(supervised);
+    }
+    queryClient.clear();
+  },
+);
+
 it('opens an existing requisition for an AUTHORIZE-only user without posting', async () => {
   vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_AUTHORIZE|${f}|${p}`]);
   vi.mocked(client.get).mockResolvedValue({
+    headers,
     data: [{ ...period, requisitionId: 'existing', requisitionStatus: 'SUBMITTED' }],
   });
   const { router, queryClient } = renderRoute();
@@ -299,11 +430,187 @@ it('opens the initiated requisition without waiting for a periods refetch', asyn
   const proceed = await screen.findByRole('button', {
     name: 'requisitions.initiate.proceed-label',
   });
-  const reads = vi.mocked(client.get).mock.calls.length;
   vi.mocked(client.get).mockImplementation(() => new Promise(() => {}));
   await userEvent.click(proceed);
   await screen.findByText('Opened requisition');
   expect(router.state.location.pathname).toBe('/requisitions/view/new');
+  expect(
+    vi.mocked(client.get).mock.calls.filter(([url]) => url === '/requisitions/periodsForInitiate'),
+  ).toHaveLength(1);
+  queryClient.clear();
+});
+
+it.each(['DHO', 'HC'])('uses home type %s even for a supervised selection', async (homeType) => {
+  vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
+  vi.mocked(fetchMinimalFacilities).mockResolvedValueOnce([
+    { id: f, name: 'Comfort', code: 'HOME', active: true },
+    { id: supervised, name: 'Supervised', code: 'OTHER', active: true },
+  ]);
+  vi.mocked(fetchFacility).mockImplementation(async (id) =>
+    facility(id, id === f ? homeType : homeType === 'DHO' ? 'HC' : 'DHO'),
+  );
+  const { queryClient } = renderRoute(
+    `/requisitions/initiate?mode=supervised&facilityId=${supervised}&programId=${p}&emergency=true`,
+  );
+  const emergency = await screen.findByRole('radio', {
+    name: 'requisitions.requisition.emergency',
+  });
+  if (homeType === 'DHO') {
+    await screen.findByText('January');
+    expect(emergency).toBeChecked();
+  } else {
+    await waitFor(() => expect(emergency).toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.getByRole('radio', { name: 'requisitions.requisition.regular' })).toBeChecked();
+    expect(client.get).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'facility-program.search' }));
+    await screen.findByText('January');
+    const requests = vi.mocked(client.get).mock.calls;
+    expect(requests.length).toBeGreaterThan(0);
+    for (const request of requests) {
+      expect(request).toEqual([
+        '/requisitions/periodsForInitiate',
+        { params: { facilityId: supervised, programId: p, emergency: false } },
+      ]);
+    }
+  }
+  queryClient.clear();
+});
+
+it('does not show periods for an inactive supervised facility deep link', async () => {
+  vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
+  vi.mocked(fetchMinimalFacilities).mockResolvedValueOnce([
+    { id: f, name: 'Comfort', code: 'HOME', active: true },
+    { id: supervised, name: 'Supervised', code: 'OTHER', active: false },
+  ]);
+  const { queryClient } = renderRoute(
+    `/requisitions/initiate?mode=supervised&facilityId=${supervised}&programId=${p}`,
+  );
+  await screen.findByText('requisitions.initiate.select-required');
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+  queryClient.clear();
+});
+
+it('fails closed without a server Date header', async () => {
+  vi.mocked(client.get).mockResolvedValue({ data: [period], headers: {} });
+  const { queryClient } = renderRoute();
+  await screen.findByText('requisitions.initiate.server-date-unavailable');
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+  queryClient.clear();
+});
+
+it('uses the server Date rather than the browser clock for regular periods', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-06-01'));
+  vi.mocked(client.get).mockResolvedValue({
+    data: [period],
+    headers: { date: 'Fri, 30 Jan 2026 23:59:59 GMT' },
+  });
+  const { queryClient } = renderRoute();
+  await screen.findByText('requisitions.initiate.no-periods');
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+  queryClient.clear();
+});
+
+it.each(['from the cache', 'with a fallback read'])(
+  'opens the created LMIS Form and reports the period the server created %s',
+  async (source) => {
+    const errorToast = vi.spyOn(toast, 'error');
+    const { router, queryClient } = renderRoute();
+    const proceed = await screen.findByRole('button', {
+      name: 'requisitions.initiate.proceed-label',
+    });
+    const created = { id: 'new', processingPeriod: { id: 'other' } } as RequisitionRecord;
+    if (source === 'from the cache') {
+      queryClient.setQueryData(requisitionOptions('new').queryKey, created);
+    } else {
+      vi.mocked(client.get).mockResolvedValueOnce({ data: created, headers: {} });
+    }
+    queryClient.setQueryData(processingPeriodOptions('other').queryKey, {
+      ...period,
+      id: 'other',
+      name: 'February',
+      durationInMonths: 1,
+    });
+    await userEvent.click(proceed);
+    await screen.findByText('Opened requisition');
+    await waitFor(() =>
+      expect(errorToast).toHaveBeenCalledWith('requisitions.initiate.period-mismatch-title', {
+        description: 'requisitions.initiate.period-mismatch',
+      }),
+    );
+    expect(router.state.location.pathname).toBe('/requisitions/view/new');
+    expect(
+      vi
+        .mocked(client.get)
+        .mock.calls.filter(([url]) => url === '/requisitions/periodsForInitiate'),
+    ).toHaveLength(2);
+    queryClient.clear();
+  },
+);
+
+it('invalidates the searched periods when it cannot read the created LMIS Form', async () => {
+  const { queryClient } = renderRoute();
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  const proceed = await screen.findByRole('button', {
+    name: 'requisitions.initiate.proceed-label',
+  });
+  vi.mocked(client.get).mockRejectedValueOnce(httpError(503));
+  await userEvent.click(proceed);
+  await screen.findByText('Opened requisition');
+  await waitFor(() =>
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: periodsForInitiateOptions({ facilityId: f, programId: p, emergency: false })
+        .queryKey,
+    }),
+  );
+  expect(client.get).toHaveBeenCalledWith('/v2/requisitions/new');
+  queryClient.clear();
+});
+
+it('hides period rows while the searched type is changed', async () => {
+  const { queryClient } = renderRoute();
+  await screen.findByText('January');
+  const emergency = screen.getByRole('radio', { name: 'requisitions.requisition.emergency' });
+  await waitFor(() => expect(emergency).not.toHaveAttribute('aria-disabled', 'true'));
+  await userEvent.click(emergency);
+  await screen.findByText('requisitions.initiate.search-changed');
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+  queryClient.clear();
+});
+
+it('withholds refused rows until same-search access and periods both succeed', async () => {
+  const { queryClient } = renderRoute();
+  const proceed = await screen.findByRole('button', {
+    name: 'requisitions.initiate.proceed-label',
+  });
+  vi.mocked(client.post).mockRejectedValueOnce(httpError(403));
+  await userEvent.click(proceed);
+  await screen.findByText('requisitions.initiate.reload-periods');
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+
+  let grant: (permissions: string[]) => void = () => {};
+  let loadPeriods: (response: { data: (typeof period)[]; headers: typeof headers }) => void =
+    () => {};
+  vi.mocked(fetchPermissionStrings).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        grant = resolve;
+      }),
+  );
+  vi.mocked(client.get).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        loadPeriods = resolve;
+      }),
+  );
+  const reads = vi.mocked(client.get).mock.calls.length;
+  await userEvent.click(screen.getByRole('button', { name: 'facility-program.search' }));
   expect(client.get).toHaveBeenCalledTimes(reads);
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+  await act(() => grant([`REQUISITION_CREATE|${f}|${p}`]));
+  await waitFor(() => expect(client.get).toHaveBeenCalledTimes(reads + 1));
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+  await act(() => loadPeriods({ data: [period], headers }));
+  await screen.findByText('January');
+  expect(client.post).toHaveBeenCalledTimes(1);
   queryClient.clear();
 });

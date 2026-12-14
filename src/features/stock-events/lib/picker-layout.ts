@@ -9,7 +9,8 @@ export function rememberedPickerLayout(
   kind: ConfiguredEventKind,
   programId: string | undefined,
 ): PickerLayout {
-  if (EVENT_KINDS[kind].products.from !== 'stock-cards') return 'labelled';
+  const config = EVENT_KINDS[kind];
+  if (config.keepStockCardBatchField || config.products.from !== 'stock-cards') return 'labelled';
   if (!programId) return 'joined';
   try {
     return localStorage.getItem(storageKey(kind, programId)) === 'labelled' ? 'labelled' : 'joined';

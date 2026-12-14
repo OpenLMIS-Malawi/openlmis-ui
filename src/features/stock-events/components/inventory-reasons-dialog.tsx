@@ -135,7 +135,7 @@ export function InventoryReasonsDialog({
   const removeLabel = (item: (typeof adjustments)[number]) =>
     t('stock-events.field-of', {
       field: t('stock-events.remove'),
-      row: `${product} ${inventoryLotCode(line) ?? t('stock-events.no-lot-defined')} ${item.reason.name ?? item.reason.id}`,
+      row: `${product} ${inventoryLotCode(line) ?? t('stock-events.no-batch-defined')} ${item.reason.name ?? item.reason.id}`,
     });
   const remove = (index: number) =>
     form.setFieldValue('adjustments', (current) => current.filter((_, i) => i !== index));
@@ -259,7 +259,7 @@ export function InventoryReasonsDialog({
                               </div>
                               <CardActions
                                 label={t('card-actions.actions-for', {
-                                  name: `${product} ${inventoryLotCode(line) ?? t('stock-events.no-lot-defined')} ${item.reason.name ?? item.reason.id}`,
+                                  name: `${product} ${inventoryLotCode(line) ?? t('stock-events.no-batch-defined')} ${item.reason.name ?? item.reason.id}`,
                                 })}
                                 actions={[
                                   {

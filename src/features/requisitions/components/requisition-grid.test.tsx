@@ -199,7 +199,8 @@ it.each([1000, 390])(
     const user = userEvent.setup();
     render(<Harness />);
     expect(screen.getByText('Category A')).toBeInTheDocument();
-    if (width >= 672) expect(screen.getByText('Medicine 0', { exact: true })).toBeInTheDocument();
+    if (width >= 672)
+      expect(screen.getByText('Medicine 0 (10)', { exact: true })).toBeInTheDocument();
     if (width >= 672) expect(screen.getAllByText('$24.00')).toHaveLength(1);
     if (width >= 672)
       expect(within(screen.getByRole('table')).getByText('$24.00')).toBeInTheDocument();
@@ -257,9 +258,9 @@ it('lands on the clicked page when the router applies paging after a newly skipp
       initial={{ detailSize: 1, detailPage: 11 }}
     />,
   );
-  await user.click(screen.getByRole('checkbox', { name: 'skipped: Medicine 9 (P9)' }));
+  await user.click(screen.getByRole('checkbox', { name: 'skipped: Medicine 9 (10) (P9)' }));
   await user.click(screen.getByRole('button', { name: 'First Page' }));
-  expect(await screen.findByText('Medicine 1')).toBeInTheDocument();
+  expect(await screen.findByText('Medicine 1 (10)')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'First Page' })).toBeDisabled();
 });
 it('keeps a newly skipped line visible when a filter change on page 2 resets the page', async () => {
@@ -277,11 +278,11 @@ it('keeps a newly skipped line visible when a filter change on page 2 resets the
       initial={{ detailPage: 2 }}
     />,
   );
-  await user.click(screen.getByRole('checkbox', { name: 'skipped: Medicine 9 (P9)' }));
+  await user.click(screen.getByRole('checkbox', { name: 'skipped: Medicine 9 (10) (P9)' }));
   await user.click(screen.getByRole('button', { name: 'Filters' }));
   await user.type(screen.getByRole('textbox'), 'Medicine 9');
   await waitFor(() => expect(screen.getByRole('button', { name: 'Previous Page' })).toBeDisabled());
-  expect(screen.getByText('Medicine 9')).toBeInTheDocument();
+  expect(screen.getByText('Medicine 9 (10)')).toBeInTheDocument();
 });
 it('keeps template-hidden lines hidden and newly skipped lines visible until a refresh', async () => {
   const user = userEvent.setup();
@@ -298,27 +299,27 @@ it('keeps template-hidden lines hidden and newly skipped lines visible until a r
     />,
   );
   expect(screen.queryByText(/^Medicine 0/)).not.toBeInTheDocument();
-  await user.click(screen.getByRole('checkbox', { name: 'skipped: Medicine 1 (P1)' }));
-  expect(screen.getByText('Medicine 1')).toBeInTheDocument();
+  await user.click(screen.getByRole('checkbox', { name: 'skipped: Medicine 1 (10) (P1)' }));
+  expect(screen.getByText('Medicine 1 (10)')).toBeInTheDocument();
   const show = screen.getByRole('checkbox', { name: 'requisitions.requisition.show-skipped' });
   expect(show).toBeChecked();
   await user.click(show);
-  expect(screen.queryByText('Medicine 1')).not.toBeInTheDocument();
+  expect(screen.queryByText('Medicine 1 (10)')).not.toBeInTheDocument();
   await user.click(show);
-  expect(screen.getByText('Medicine 1')).toBeInTheDocument();
+  expect(screen.getByText('Medicine 1 (10)')).toBeInTheDocument();
   expect(screen.queryByText(/^Medicine 0/)).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Next Page' }));
   await user.click(screen.getByRole('button', { name: 'Previous Page' }));
-  expect(screen.queryByText('Medicine 1')).not.toBeInTheDocument();
-  await user.click(screen.getByRole('checkbox', { name: 'skipped: Medicine 2 (P2)' }));
+  expect(screen.queryByText('Medicine 1 (10)')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('checkbox', { name: 'skipped: Medicine 2 (10) (P2)' }));
   act(() => {
     document.dispatchEvent(
       new CustomEvent('requisition-lines-refresh', { detail: { requisitionId: requisition.id } }),
     );
   });
-  expect(screen.queryByText('Medicine 2')).not.toBeInTheDocument();
+  expect(screen.queryByText('Medicine 2 (10)')).not.toBeInTheDocument();
   await chooseSkip(user, 'skip-none');
-  expect(screen.queryByText('Medicine 2')).not.toBeInTheDocument();
+  expect(screen.queryByText('Medicine 2 (10)')).not.toBeInTheDocument();
   expect(screen.queryByText(/^Medicine 0/)).not.toBeInTheDocument();
 });
 it.each([
@@ -422,7 +423,7 @@ it('pins skip, code and product at cumulative measured widths in header and body
   expect(offsets).toEqual(['0', '120.5px', '241px', '']);
   expect(screen.getByText('P0').closest('td')?.style.insetInlineStart).toBe('120.5px');
   expect(
-    screen.getByText('Medicine 0', { exact: true }).closest('td')?.style.insetInlineStart,
+    screen.getByText('Medicine 0 (10)', { exact: true }).closest('td')?.style.insetInlineStart,
   ).toBe('241px');
 });
 
@@ -430,7 +431,7 @@ it('opens adjustments through a name that includes the visible quantity and prod
   const user = userEvent.setup();
   render(<Harness />);
   await user.click(
-    screen.getByRole('button', { name: 'totalLossesAndAdjustments: 3, Medicine 0' }),
+    screen.getByRole('button', { name: 'totalLossesAndAdjustments: 3, Medicine 0 (10)' }),
   );
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });
@@ -502,7 +503,7 @@ it.each([1000, 390])(
     expect(
       screen.queryByRole('button', { name: /^requisitions.edit.remove-product-label/ }),
     ).not.toBeInTheDocument();
-    const label = 'requestedQuantity: Medicine 0 (P0)';
+    const label = 'requestedQuantity: Medicine 0 (10) (P0)';
     const input = screen.getByRole('textbox', { name: label });
     await user.clear(input);
     await user.type(input, '27');
@@ -542,12 +543,12 @@ it('skips only empty lines and unskips populated lines with None or their checkb
     />,
   );
   await chooseSkip(user, 'skip-all');
-  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 0 (P0)' })).toBeChecked();
-  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 1 (P1)' })).not.toBeChecked();
-  await user.click(screen.getByRole('checkbox', { name: 'skipped: Medicine 2 (P2)' }));
-  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 2 (P2)' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 0 (10) (P0)' })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 1 (10) (P1)' })).not.toBeChecked();
+  await user.click(screen.getByRole('checkbox', { name: 'skipped: Medicine 2 (10) (P2)' }));
+  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 2 (10) (P2)' })).not.toBeChecked();
   await chooseSkip(user, 'skip-none');
-  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 3 (P3)' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 3 (10) (P3)' })).not.toBeChecked();
 });
 it.each([1000, 390])('removes saved non-full supply lines instantly at width %s', async (width) => {
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
@@ -587,17 +588,17 @@ it('limits This Page to the current page while All includes later pages', async 
     />,
   );
   await chooseSkip(user, 'skip-page');
-  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 0 (P0)' })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 0 (10) (P0)' })).toBeChecked();
   await user.click(screen.getByRole('button', { name: 'Next Page' }));
-  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 1 (P1)' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 1 (10) (P1)' })).not.toBeChecked();
   await chooseSkip(user, 'skip-all');
-  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 1 (P1)' })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 1 (10) (P1)' })).toBeChecked();
 });
 
 it('includes the visible total in editable adjustment button names', () => {
   render(<Harness editable />);
   expect(
-    screen.getByRole('button', { name: 'totalLossesAndAdjustments: 3, Medicine 0 (P0)' }),
+    screen.getByRole('button', { name: 'totalLossesAndAdjustments: 3, Medicine 0 (10) (P0)' }),
   ).toBeInTheDocument();
 });
 it.each([1000, 390])(
@@ -618,11 +619,13 @@ it.each([1000, 390])(
       },
     };
     const { rerender } = render(<Harness editable value={value} />);
-    const input = screen.getByRole('textbox', { name: 'requestedQuantity: Medicine 0 (P0)' });
+    const input = screen.getByRole('textbox', { name: 'requestedQuantity: Medicine 0 (10) (P0)' });
     rerender(<Harness editable pending value={value} />);
-    expect(screen.getByRole('textbox', { name: 'requestedQuantity: Medicine 0 (P0)' })).toBe(input);
+    expect(screen.getByRole('textbox', { name: 'requestedQuantity: Medicine 0 (10) (P0)' })).toBe(
+      input,
+    );
     expect(input).toBeDisabled();
-    expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 0 (P0)' })).toHaveAttribute(
+    expect(screen.getByRole('checkbox', { name: 'skipped: Medicine 0 (10) (P0)' })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
@@ -634,7 +637,9 @@ it('includes the visible packs total in editable adjustment button names', async
   render(<Harness editable />);
   await userEvent.click(screen.getByRole('radio', { name: 'quantity-unit.packs' }));
   expect(
-    screen.getByRole('button', { name: 'totalLossesAndAdjustments: 0 ( +3 ), Medicine 0 (P0)' }),
+    screen.getByRole('button', {
+      name: 'totalLossesAndAdjustments: 0 ( +3 ), Medicine 0 (10) (P0)',
+    }),
   ).toBeInTheDocument();
 });
 
@@ -660,7 +665,7 @@ it.each([1000, 390])(
         }}
       />,
     );
-    const input = screen.getByRole('textbox', { name: 'totalStockoutDays: Medicine 0 (P0)' });
+    const input = screen.getByRole('textbox', { name: 'totalStockoutDays: Medicine 0 (10) (P0)' });
     await userEvent.type(input, '31');
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAccessibleDescription('requisitions.edit.validation.stockout-days');
@@ -691,13 +696,13 @@ it.each([true, false])(
       })),
     };
     render(<Harness value={value} editable={editable} skippedFilter />);
-    expect(screen.getByText('Medicine 0')).toBeInTheDocument();
+    expect(screen.getByText('Medicine 0 (10)')).toBeInTheDocument();
     const skipped = screen.getByRole('checkbox', { name: 'requisitions.requisition.show-skipped' });
     expect(skipped).toBeChecked();
     await user.click(skipped);
-    expect(screen.queryByText('Medicine 0')).not.toBeInTheDocument();
+    expect(screen.queryByText('Medicine 0 (10)')).not.toBeInTheDocument();
     await user.click(skipped);
-    expect(screen.getByText('Medicine 0')).toBeInTheDocument();
+    expect(screen.getByText('Medicine 0 (10)')).toBeInTheDocument();
   },
 );
 
@@ -717,7 +722,7 @@ it.each([1000, 390])('interpolates product removal labels in Arabic at width %s'
       <Harness editable tab="nonFullSupply" />
     </I18nextProvider>,
   );
-  expect(screen.getByRole('button', { name: 'إزالة ⁨Medicine 0⁩' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'إزالة ⁨Medicine 0 (10)⁩' })).toBeInTheDocument();
 });
 
 it.each([1000, 390])(
@@ -762,7 +767,7 @@ it.each([1000, 390])(
 
 it('exposes the complete product name when a table cell is clamped', () => {
   render(<Harness />);
-  expect(screen.getByText('Medicine 0')).toHaveAttribute('title', 'Medicine 0');
+  expect(screen.getByText('Medicine 0 (10)')).toHaveAttribute('title', 'Medicine 0 (10)');
 });
 
 it('keeps column widths stable across quantity keystrokes', async () => {

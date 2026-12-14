@@ -1,4 +1,3 @@
-import { PlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DataTableToolbar } from '@/components/data-table/data-table';
 import { DataTableSelectFilter } from '@/components/data-table/data-table-filters';
@@ -6,7 +5,6 @@ import { DataTableFilters } from '@/components/data-table/data-table-filters-pop
 import { DataTableSearch } from '@/components/data-table/data-table-search';
 import { DataTableViewOptions } from '@/components/data-table/data-table-view-options';
 import type { useColumnVisibility } from '@/components/data-table/responsive-columns';
-import { Button } from '@/components/ui/button';
 import {
   DEFAULT_USERS_SORT,
   USER_HIDEABLE_COLUMNS,
@@ -14,7 +12,6 @@ import {
   type UsersSearch,
 } from '@/features/users/lib/search';
 import { searchSort } from '@/lib/table-search';
-import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 type UsersToolbarProps = {
   search: UsersSearch;
@@ -22,7 +19,6 @@ type UsersToolbarProps = {
   onSortChange: (patch: Partial<UsersSearch>) => void;
   columnView: ReturnType<typeof useColumnVisibility>;
   layout: 'table' | 'cards';
-  onAdd: () => void;
 };
 
 export function UsersToolbar({
@@ -31,7 +27,6 @@ export function UsersToolbar({
   onSortChange,
   columnView,
   layout,
-  onAdd,
 }: UsersToolbarProps) {
   const { t } = useTranslation();
 
@@ -81,12 +76,6 @@ export function UsersToolbar({
           }}
           visibility={columnView.visibility}
         />
-      </div>
-      <div className="w-full @2xl/main:w-auto">
-        <Button data-tour={TOUR_ANCHORS.listCreate} size="lg" onClick={onAdd} width="full">
-          <PlusIcon data-icon="inline-start" />
-          {t('users.add')}
-        </Button>
       </div>
     </DataTableToolbar>
   );

@@ -1,9 +1,16 @@
 import type { BatchLocalDraft } from '@/features/requisitions/hooks/use-batch-drafts';
 import type { RequisitionLocalDraft } from '@/features/requisitions/hooks/use-requisition-draft';
-import type { BatchRequisition, BatchResponse } from '@/features/requisitions/lib/batch-types';
+import {
+  BATCH_DRAFT_VERSIONS,
+  type BatchRequisition,
+  type BatchResponse,
+} from '@/features/requisitions/lib/batch-types';
 import type { SingleReferences } from '@/features/requisitions/lib/offline-single';
 import type { ApprovalListRow, RequisitionRecord } from '@/features/requisitions/lib/types';
-import { hasUnsyncedRequisitionDraft } from '@/features/requisitions/lib/unsynced-device-work';
+import {
+  hasUnsyncedBatchDraft,
+  hasUnsyncedRequisitionDraft,
+} from '@/features/requisitions/lib/unsynced-device-work';
 import { getLocalDb, getLocalDbUserId, LOCAL_TABLES, localTable } from '@/integrations/local-db';
 import { DraftConflictError } from '@/lib/draft-store';
 import { LocalDataUnavailableError } from '@/lib/local-data';
@@ -168,9 +175,7 @@ export async function commitCopy(lease: CopyLease, next: RequisitionCopy) {
       lease.id,
     );
     const singleDirty = singleDraft && hasUnsyncedRequisitionDraft(singleDraft);
-    const batchDirty =
-      batchDraft &&
-      (Object.keys(batchDraft.approvedQuantities).length || batchDraft.unresolvedApproval);
+    const batchDirty = batchDraft && hasUnsyncedBatchDraft(batchDraft);
     const singleOlder = !!(
       previous?.single &&
       next.single &&
@@ -254,7 +259,8 @@ export async function removalDecision(id: string) {
     assertSessionScope(lease.session);
     if (
       (draft && (draft.userId !== lease.userId || draft.formatVersion !== 1)) ||
-      (batch && (batch.userId !== lease.userId || batch.formatVersion !== 1))
+      (batch &&
+        (batch.userId !== lease.userId || !BATCH_DRAFT_VERSIONS.includes(batch.formatVersion)))
     )
       throw new LocalDataUnavailableError();
     return {
@@ -262,8 +268,7 @@ export async function removalDecision(id: string) {
       copyRevision: copy?.revision,
       draftRevision: draft?.revision,
       dirty: !!draft && hasUnsyncedRequisitionDraft(draft),
-      batchBlocked:
-        !!batch && (!!Object.keys(batch.approvedQuantities).length || !!batch.unresolvedApproval),
+      batchBlocked: !!batch && hasUnsyncedBatchDraft(batch),
     };
   });
 }
@@ -318,8 +323,7 @@ export async function confirmBatchApproval(lease: CopyLease, record: BatchRequis
     const draft = await localTable<BatchLocalDraft>(LOCAL_TABLES.requisitionBatchDrafts).get(
       lease.id,
     );
-    const dirty =
-      draft && (Object.keys(draft.approvedQuantities).length || draft.unresolvedApproval);
+    const dirty = draft && hasUnsyncedBatchDraft(draft);
     const latest =
       previous.batch.confirmedApproval &&
       !newerServerRecord(record, previous.batch.confirmedApproval)

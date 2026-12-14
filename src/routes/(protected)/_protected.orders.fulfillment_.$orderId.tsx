@@ -5,8 +5,6 @@ import {
   useNavigate,
 } from '@tanstack/react-router';
 import { requireRouteRights } from '@/features/auth/lib/access';
-import { facilityCceOptions } from '@/features/cce-inventory/api/queries';
-import { FacilityCceStatus } from '@/features/cce-inventory/components/facility-cce-status';
 import {
   orderOptions,
   shipmentDraftOptions,
@@ -21,7 +19,7 @@ import {
   shipmentStockFilter,
 } from '@/features/orders/lib/shipment-entry';
 import { deploymentTimeZoneOptions } from '@/features/reference-data/api/queries';
-import { facilityGrants, programGrants } from '@/lib/permissions';
+import { facilityGrants } from '@/lib/permissions';
 import { RIGHTS } from '@/lib/rights';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 
@@ -61,21 +59,12 @@ export const Route = createFileRoute('/(protected)/_protected/orders/fulfillment
     const at = (right: string, facility: string) =>
       facilityGrants(permissions, right).some((grant) => grant.facilityId === facility);
     const canEdit = at(RIGHTS.shipmentsEdit, order.supplyingFacility.id);
-    const canViewCce = programGrants(permissions, RIGHTS.cceInventoryView).some(
-      (grant) => grant.facilityId === order.requestingFacility.id,
-    );
-    if (canViewCce) queryClient.prefetchQuery(facilityCceOptions(order.requestingFacility.id));
     return {
       order,
-      canViewCce,
       access: {
         canEdit,
         canCancel: at(RIGHTS.ordersEdit, order.supplyingFacility.id),
-        canPrint:
-          canEdit &&
-          [RIGHTS.ordersView, RIGHTS.shipmentsView, RIGHTS.stockCardsView].every((right) =>
-            permissions.rights.has(right),
-          ),
+        canPrint: canEdit && permissions.rights.has(RIGHTS.reportsView),
       },
     };
   },
@@ -83,7 +72,7 @@ export const Route = createFileRoute('/(protected)/_protected/orders/fulfillment
   component: ShipmentPage,
 });
 function ShipmentPage() {
-  const { order, access, canViewCce } = Route.useLoaderData();
+  const { order, access } = Route.useLoaderData();
   const navigate = useNavigate();
   const state = useLocation({ select: (location) => location.state });
   return (
@@ -94,9 +83,6 @@ function ShipmentPage() {
         navigate<RegisteredRouter, string, string>(
           orderReturnTarget(state, { to: '/orders/fulfillment' as const, search: {} }),
         )
-      }
-      cceStatus={
-        <FacilityCceStatus facilityId={order.requestingFacility.id} canView={canViewCce} />
       }
     />
   );

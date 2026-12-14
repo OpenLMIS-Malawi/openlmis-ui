@@ -7,6 +7,7 @@ import {
   type LineDraft,
   type RequisitionDraft,
 } from '@/features/requisitions/lib/draft';
+import type { MalawiLineDefaults } from '@/features/requisitions/lib/malawi-line-defaults';
 import {
   applyPatientChanges,
   type PatientDisease,
@@ -16,10 +17,19 @@ import {
 } from '@/features/requisitions/lib/patients';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 
-export function useRequisitionForm(record: RequisitionRecord, loaderRecord = record) {
+export function useRequisitionForm(
+  record: RequisitionRecord,
+  loaderRecord = record,
+  lineDefaults?: MalawiLineDefaults,
+) {
   const basePatients = useMemo(() => parsePatients(record.patientsData), [record.patientsData]);
   const adopt = useRef<(draft: RequisitionDraft) => void>(() => {});
-  const device = useRequisitionDraft(record, (draft) => adopt.current(draft), loaderRecord);
+  const device = useRequisitionDraft(
+    record,
+    (draft) => adopt.current(draft),
+    loaderRecord,
+    lineDefaults,
+  );
   const staged = useRef<RequisitionDraft | undefined>(undefined);
   const defaults = useRef({
     draft: buildRequisitionDraft(record),

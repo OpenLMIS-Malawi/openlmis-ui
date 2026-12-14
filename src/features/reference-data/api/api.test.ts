@@ -6,6 +6,7 @@ import {
   fetchFacilityOperators,
   fetchFacilityOrderableFulfills,
   fetchFacilityTypeApprovedOrderables,
+  fetchFacilityTypeStockThresholds,
   fetchFacilityTypes,
   fetchGeographicLevels,
   fetchGeographicZones,
@@ -689,4 +690,28 @@ it('does not request unfiltered approvals without facility types, or swallow a l
   await expect(
     fetchFacilityTypeApprovedOrderables({ facilityTypeCodes: ['HC'], programCode: 'EM' }),
   ).rejects.toThrow('Approval lookup failed');
+});
+
+it('requests scoped stock thresholds and reads the first active approval', async () => {
+  const filter = { facilityType: 'HC', program: 'EM', orderableId: 'product' };
+  const signal = new AbortController().signal;
+  get.mockResolvedValueOnce({
+    data: {
+      content: [
+        { active: false, minPeriodsOfStock: 90, maxPeriodsOfStock: 99 },
+        { minPeriodsOfStock: 0, maxPeriodsOfStock: 6 },
+        { minPeriodsOfStock: 2, maxPeriodsOfStock: 3 },
+      ],
+    },
+  });
+  await expect(fetchFacilityTypeStockThresholds(filter, signal)).resolves.toEqual({
+    minPeriodsOfStock: 0,
+    maxPeriodsOfStock: 6,
+  });
+  expect(get).toHaveBeenCalledWith('/facilityTypeApprovedProducts', { params: filter, signal });
+  get.mockResolvedValueOnce({ data: { content: [] } });
+  await expect(fetchFacilityTypeStockThresholds(filter, signal)).resolves.toEqual({
+    minPeriodsOfStock: null,
+    maxPeriodsOfStock: null,
+  });
 });

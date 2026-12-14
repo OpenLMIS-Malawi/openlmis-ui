@@ -24,7 +24,9 @@ const history = {
 };
 
 it('uses newer bundle balances without presenting inconsistent older history', () => {
-  expect(project(history)).toMatchObject({
+  const stockPeriods = { minPeriodsOfStock: 2, maxPeriodsOfStock: null };
+  expect(project({ ...history, stockPeriods })).toMatchObject({
+    stockPeriods,
     stockOnHand: 10,
     lineItems: [],
     summaryOnly: true,

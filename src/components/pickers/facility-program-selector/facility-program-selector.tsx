@@ -18,6 +18,7 @@ import {
   initialSelection,
   recordLabel,
   sameSelection,
+  validSelection,
 } from '@/lib/facility-program-selection';
 
 const errorKey = (key: ParseKeys) => key;
@@ -72,9 +73,10 @@ export const FacilityProgramSelector = memo(function FacilityProgramSelector({
     validators: { onDynamic: selectionSchema },
     listeners: { onChange: ({ formApi }) => onDraftChange(fromValues(formApi.state.values)) },
     onSubmit: ({ value, formApi }) => {
-      if (programUnavailable?.(value.programId)) return;
-      onSearch(value);
-      formApi.reset(value);
+      const selection = validSelection(value, options);
+      if (!selection || programUnavailable?.(selection.programId)) return;
+      onSearch(selection);
+      formApi.reset(selection);
     },
     onSubmitInvalid: () =>
       requestAnimationFrame(() =>
@@ -89,6 +91,16 @@ export const FacilityProgramSelector = memo(function FacilityProgramSelector({
     const next = { mode: startMode, programId: startProgram, facilityId: startFacility };
     if (!sameSelection(form.state.values, next)) form.reset(next);
   }, [form, startMode, startProgram, startFacility]);
+
+  useEffect(() => {
+    const { mode, programId, facilityId } = form.state.values;
+    if (
+      mode === 'supervised' &&
+      facilityId &&
+      !options.facilitiesFor(programId).some(({ id }) => id === facilityId)
+    )
+      form.setFieldValue('facilityId', '');
+  }, [form, options]);
 
   const apply = (selection: FacilityProgramSelection) => {
     const values = toValues(selection);

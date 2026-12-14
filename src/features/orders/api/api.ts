@@ -18,6 +18,7 @@ import type {
 import { client } from '@/integrations/axios';
 import { fetchByIds, fetchIdBatches } from '@/lib/fetch-by-ids';
 import { fetchReport, fetchReportFile } from '@/lib/fetch-report';
+import { MALAWI_REPORTS } from '@/lib/malawi-reports';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 import type { Page } from '@/lib/types';
 
@@ -166,11 +167,8 @@ export async function confirmShipment(body: ShipmentBody) {
 export async function cancelOrder(id: string) {
   return (await client.put<Order>(`/orders/${id}/cancel`)).data;
 }
-export function fetchPickPackList(shipmentDraftId: string, lang: string) {
-  return fetchReport('/reports/templates/common/583ccc35-88b7-48a8-9193-6c4857d3ff60/pdf', {
-    shipmentDraftId,
-    lang,
-  });
+export function fetchPickPackList(shipmentDraftId: string) {
+  return fetchReport(MALAWI_REPORTS.pickPack.pdf, { shipmentDraftId });
 }
 
 export async function searchOrders(params: OrderSearchParams): Promise<OrdersPage> {
@@ -192,12 +190,12 @@ export async function fetchOrderRequestingFacilityIds(ids: readonly string[]): P
   ).data;
 }
 
-export function fetchOrderPdf(id: string, language: string) {
-  return fetchReport(`/orders/${id}/print`, { format: 'pdf', lang: language });
+export function fetchOrderPdf(id: string) {
+  return fetchReport(MALAWI_REPORTS.order.pdf, { order: id });
 }
 
 export function fetchOrderCsv(id: string) {
-  return fetchReportFile(`/orders/${id}/export`, { type: 'csv' });
+  return fetchReportFile(MALAWI_REPORTS.order.csv, { order: id });
 }
 
 export async function retryOrderTransfer(id: string) {
@@ -220,6 +218,6 @@ export async function findProofOfDelivery(orderId: string): Promise<PodResponse 
 export async function saveProofOfDelivery(id: string, body: PodBody): Promise<PodResponse> {
   return (await client.put<PodResponse>(`/proofsOfDelivery/${id}`, body)).data;
 }
-export function fetchProofOfDeliveryPdf(id: string, lang: string) {
-  return fetchReport(`/proofsOfDelivery/${id}/print`, { format: 'pdf', lang });
+export function fetchProofOfDeliveryPdf(id: string) {
+  return fetchReport(MALAWI_REPORTS.proofOfDelivery.pdf(id), { format: 'pdf' });
 }

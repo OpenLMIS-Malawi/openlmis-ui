@@ -11,6 +11,7 @@ import {
   type HomeStockScope,
   readHomeStockCounterparties,
 } from '@/features/stock-events/lib/home-stock-bundle';
+import { isMalawiCounterpartyCommentName } from '@/features/stock-events/lib/malawi-stock';
 import { allEventCards, issuableCards, kitCards } from '@/features/stock-events/lib/products';
 import type { EventStockCard, StockEvent } from '@/features/stock-events/lib/types';
 import { onlineOrDevice } from '@/lib/local-data';
@@ -37,6 +38,7 @@ export const COUNTERPARTY = {
     resource: 'validDestinations',
     column: 'stock-events.issue-to',
     comments: 'stock-events.destination-comments',
+    editorComments: 'stock-events.destination-comments',
     noLookupTitle: 'stock-events.no-destinations-title',
     noLookupDescription: 'stock-events.no-destinations-description',
     lookupErrorTitle: 'stock-events.destinations-error-title',
@@ -46,6 +48,7 @@ export const COUNTERPARTY = {
     resource: 'validSources',
     column: 'stock-events.received-from',
     comments: 'stock-events.source-comments',
+    editorComments: 'stock-receive.remarks',
     noLookupTitle: 'stock-events.no-sources-title',
     noLookupDescription: 'stock-events.no-sources-description',
     lookupErrorTitle: 'stock-events.sources-error-title',
@@ -56,6 +59,7 @@ export const COUNTERPARTY = {
   { resource: 'validSources' | 'validDestinations' } & Record<
     | 'column'
     | 'comments'
+    | 'editorComments'
     | 'noLookupTitle'
     | 'noLookupDescription'
     | 'lookupErrorTitle'
@@ -93,12 +97,12 @@ export type EventKindConfig = {
     | '/stock-management/adjustments'
     | '/stock-management/issue'
     | '/stock-management/receive'
-    | '/stock-management/unpack';
+    | null;
   editorRoute:
     | '/stock-management/adjustments/$programId'
     | '/stock-management/issue/$programId'
     | '/stock-management/receive/$programId'
-    | '/stock-management/unpack/$programId';
+    | null;
   historyType: 'adjustment' | 'issue' | 'receive';
   eventOrigin: NonNullable<StockEvent['eventOrigin']> | null;
   contents:
@@ -131,6 +135,11 @@ export type EventKindConfig = {
   print: EventPrintCopy | null;
   counterparty: 'none' | CounterpartySide;
   reasonRequired: boolean;
+  lockedDefaultReason: boolean;
+  stockCardPickerExpiry: boolean;
+  keepStockCardBatchField: boolean;
+  reasonComments: boolean;
+  counterpartyCommentName: ((name: string | null | undefined) => boolean) | null;
   reasons: ((assignments: readonly ValidReasonAssignment[]) => Reason[]) | null;
   stockOnHandCap: 'debit-reason' | 'always' | 'never';
   newLots: 'none' | 'manual-and-scan';
@@ -141,6 +150,7 @@ export type EventKindConfig = {
     | 'pageDescription'
     | 'product'
     | 'productPlaceholder'
+    | 'reasonComments'
     | 'noProducts'
     | 'clearTitle'
     | 'clearDescription'
@@ -179,6 +189,11 @@ export const EVENT_KINDS = {
     print: null,
     counterparty: 'none',
     reasonRequired: true,
+    lockedDefaultReason: false,
+    stockCardPickerExpiry: false,
+    keepStockCardBatchField: true,
+    reasonComments: true,
+    counterpartyCommentName: null,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
       reasonsOf(assignments, 'ADJUSTMENT'),
     stockOnHandCap: 'debit-reason',
@@ -190,6 +205,7 @@ export const EVENT_KINDS = {
       pageDescription: 'stock-adjustment.page-description',
       product: 'stock-events.product',
       productPlaceholder: 'stock-events.select-product',
+      reasonComments: 'stock-adjustment.remarks',
       noProducts: 'stock-adjustment.no-products',
       clearTitle: 'stock-events.clear-title',
       clearDescription: 'stock-events.clear-description',
@@ -233,7 +249,12 @@ export const EVENT_KINDS = {
       refused: 'stock-issue.print-refused',
     },
     counterparty: 'destination',
-    reasonRequired: false,
+    reasonRequired: true,
+    lockedDefaultReason: true,
+    stockCardPickerExpiry: true,
+    keepStockCardBatchField: false,
+    reasonComments: false,
+    counterpartyCommentName: isMalawiCounterpartyCommentName,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
       reasonsOf(assignments, 'TRANSFER', 'DEBIT'),
     stockOnHandCap: 'always',
@@ -245,6 +266,7 @@ export const EVENT_KINDS = {
       pageDescription: 'stock-issue.page-description',
       product: 'stock-events.product',
       productPlaceholder: 'stock-events.select-product',
+      reasonComments: 'stock-events.reason-comments',
       noProducts: 'stock-issue.no-products',
       clearTitle: 'stock-events.clear-title',
       clearDescription: 'stock-events.clear-description',
@@ -288,7 +310,12 @@ export const EVENT_KINDS = {
       refused: 'stock-receive.print-refused',
     },
     counterparty: 'source',
-    reasonRequired: false,
+    reasonRequired: true,
+    lockedDefaultReason: true,
+    stockCardPickerExpiry: false,
+    keepStockCardBatchField: false,
+    reasonComments: false,
+    counterpartyCommentName: isMalawiCounterpartyCommentName,
     reasons: (assignments: readonly ValidReasonAssignment[]) =>
       reasonsOf(assignments, 'TRANSFER', 'CREDIT'),
     stockOnHandCap: 'never',
@@ -301,6 +328,7 @@ export const EVENT_KINDS = {
       noProducts: 'stock-receive.no-products',
       product: 'stock-events.product',
       productPlaceholder: 'stock-events.select-product',
+      reasonComments: 'stock-events.reason-comments',
       clearTitle: 'stock-events.clear-title',
       clearDescription: 'stock-events.clear-description',
       editorTitle: 'stock-receive.editor-title',
@@ -318,8 +346,8 @@ export const EVENT_KINDS = {
   },
   unpack: {
     right: RIGHTS.stockAdjust,
-    listRoute: '/stock-management/unpack',
-    editorRoute: '/stock-management/unpack/$programId',
+    listRoute: null,
+    editorRoute: null,
     historyType: 'adjustment',
     download: [],
     drafts: null,
@@ -352,6 +380,11 @@ export const EVENT_KINDS = {
     newLots: 'none',
     counterparty: 'none',
     reasonRequired: false,
+    lockedDefaultReason: false,
+    stockCardPickerExpiry: false,
+    keepStockCardBatchField: false,
+    reasonComments: false,
+    counterpartyCommentName: null,
     reasons: null,
     stockOnHandCap: 'always',
     copy: {
@@ -363,6 +396,7 @@ export const EVENT_KINDS = {
       editorDescription: 'stock-unpack.editor-description',
       product: 'stock-unpack.kit',
       productPlaceholder: 'stock-unpack.select-kit',
+      reasonComments: 'stock-events.reason-comments',
       noProducts: 'stock-unpack.no-kits',
       clearTitle: 'stock-unpack.clear-title',
       clearDescription: 'stock-unpack.clear-description',
@@ -381,8 +415,13 @@ export const EVENT_KINDS = {
 
 export type ConfiguredEventKind = keyof typeof EVENT_KINDS;
 
+export type EditableEventKind = Exclude<ConfiguredEventKind, 'unpack'>;
+
 export const OFFLINE_EVENT_TYPES = (Object.keys(EVENT_KINDS) as ConfiguredEventKind[]).filter(
-  (kind) => EVENT_KINDS[kind].download.length > 0 && EVENT_KINDS[kind].drafts === 'device',
+  (kind): kind is EditableEventKind =>
+    EVENT_KINDS[kind].listRoute !== null &&
+    EVENT_KINDS[kind].download.length > 0 &&
+    EVENT_KINDS[kind].drafts === 'device',
 );
 export const OFFLINE_EVENT_KINDS = OFFLINE_EVENT_TYPES.map((kind) => EVENT_KINDS[kind]);
 export const OFFLINE_EVENT_RIGHTS = [...new Set(OFFLINE_EVENT_KINDS.map((kind) => kind.right))];

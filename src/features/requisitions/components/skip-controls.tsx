@@ -19,7 +19,7 @@ export function SkipControls({
   page: GridModel[];
 }) {
   const set = (lines: GridModel[], skipped: boolean) => {
-    if (editing.pending) return;
+    if (editing.pending || !editing.skipLines) return;
     editing.editor.setLines(
       lines
         .filter((model) => model.fullSupply && (!skipped || model.canSkip))

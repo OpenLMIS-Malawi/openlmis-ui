@@ -146,6 +146,17 @@ async function open(
   await screen.findByRole('dialog');
   return { uncertain, onClose };
 }
+it('shows a past Unpack refusal without offering to copy it into an editor', async () => {
+  await open(true, 'refused', 'unpack');
+
+  const dialog = screen.getByRole('dialog');
+  expect(dialog).toHaveTextContent('Human refusal');
+  expect(dialog).not.toHaveTextContent('offline-events.copy');
+  expect(
+    within(dialog).getByRole('button', { name: 'offline-events.retry-refused' }),
+  ).toBeEnabled();
+});
+
 it('keeps a lone extra action as a phone button instead of a More Actions menu', async () => {
   layout.cards = true;
   await open(true, 'queued');

@@ -214,7 +214,19 @@ beforeEach(async () => {
     },
   );
   vi.mocked(fetchEventStockCards).mockResolvedValue([]);
-  vi.mocked(fetchValidReasons).mockResolvedValue([]);
+  vi.mocked(fetchValidReasons).mockResolvedValue([
+    {
+      hidden: false,
+      reason: {
+        id: 'transfer-out',
+        name: 'Transfer Out',
+        reasonType: 'DEBIT',
+        reasonCategory: 'TRANSFER',
+        isFreeTextAllowed: false,
+        tags: [],
+      },
+    },
+  ]);
   vi.mocked(fetchValidAssignments).mockResolvedValue([
     {
       id: 'destination',
@@ -347,13 +359,10 @@ describe('Issue report after submit', () => {
     );
     expect(fetchMinimalFacilities).toHaveBeenCalled();
     await waitFor(() =>
-      expect(fetchStockCardSummaries).toHaveBeenCalledWith({
-        facilityId: HOME,
-        programId: FP,
-        nonEmptyOnly: true,
-        page: 0,
-        size: 10,
-      }),
+      expect(fetchStockCardSummaries).toHaveBeenCalledWith(
+        { facilityId: HOME, programId: FP, nonEmptyOnly: true, page: 0, size: 100 },
+        expect.any(AbortSignal),
+      ),
     );
     expect(router.state.location.search).toMatchObject({
       mode: 'my',

@@ -51,7 +51,7 @@ export function InventoryDeactivateDialog({
           <FormDialogDescription>
             {t('physical-inventory.deactivate-confirm', {
               product: productName(line.orderable),
-              lot: inventoryLotCode(line) ?? t('stock-events.no-lot-defined'),
+              lot: inventoryLotCode(line) ?? t('stock-events.no-batch-defined'),
             })}
           </FormDialogDescription>
         </FormDialogHeader>

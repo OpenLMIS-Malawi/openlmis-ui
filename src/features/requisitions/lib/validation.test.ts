@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
+import type { LineDraft } from '@/features/requisitions/lib/draft';
 import { column, line, product, record } from '@/features/requisitions/lib/fixtures/builders';
 import { buildLines } from '@/features/requisitions/lib/lines';
 import type { RequisitionLineItem } from '@/features/requisitions/lib/requisition';
-import { validateRequisition } from '@/features/requisitions/lib/validation';
+import { balanceDifference, validateRequisition } from '@/features/requisitions/lib/validation';
 
 const names = [
   'beginningBalance',
@@ -23,12 +24,15 @@ function validate(
     calculated?: string[];
     hidden?: string[];
     months?: number;
+    patients?: boolean;
+    changes?: LineDraft;
   } = {},
 ) {
   const req = record({
     emergency: options.emergency ?? false,
     template: {
       populateStockOnHandFromStockCards: options.stockBased,
+      patientsTabEnabled: options.patients,
       columnsMap: Object.fromEntries(
         [...names, ...(options.calculated ?? [])].map((name) => [
           name,
@@ -61,10 +65,12 @@ function validate(
     {
       monthsInPeriod: options.months ?? 1,
     },
+    { line: options.changes ?? {} },
   );
 }
 it('requires shown input cells but not optional columns or skipped lines', () => {
-  expect(validate({ beginningBalance: null }).lines.line.beginningBalance).toBe(
+  expect(validate({ beginningBalance: null, stockOnHand: 0 }).lines).toEqual({});
+  expect(validate({ totalReceivedQuantity: null }).lines.line.totalReceivedQuantity).toBe(
     'stock-events.required',
   );
   expect(
@@ -296,4 +302,42 @@ it('requires an approver TC that was explicitly cleared instead of validating th
       { line: { numberOfPatientsOnTreatmentNextMonth: '' } },
     ).lines.line.numberOfPatientsOnTreatmentNextMonth,
   ).toBe('stock-events.required');
+});
+
+it('marks Received only while both manual balance fields have a calculation mismatch', () => {
+  const mismatch = 'requisitions.edit.validation.balance';
+  expect(validate({ stockOnHand: 9 }).lines.line).toMatchObject({
+    stockOnHand: mismatch,
+    totalConsumedQuantity: mismatch,
+    totalReceivedQuantity: mismatch,
+  });
+  expect(validate({ stockOnHand: 11 }).lines.line.totalReceivedQuantity).toBe(mismatch);
+  expect(
+    validate({ stockOnHand: 9, totalReceivedQuantity: null }).lines.line.totalReceivedQuantity,
+  ).toBe('stock-events.required');
+  expect(
+    validate({ stockOnHand: 9 }, { changes: { totalReceivedQuantity: '1x' } }).lines.line
+      .totalReceivedQuantity,
+  ).toBe('stock-events.positive-number');
+  expect(validate({ stockOnHand: 9, totalConsumedQuantity: null }).lines.line).not.toHaveProperty(
+    'totalReceivedQuantity',
+  );
+  expect(
+    validate({ stockOnHand: 9 }, { hidden: ['totalReceivedQuantity'] }).lines.line,
+  ).not.toHaveProperty('totalReceivedQuantity');
+  expect(validate().lines).toEqual({});
+  for (const options of [{ stockBased: true }, { patients: true }, { emergency: true }])
+    expect(validate({ stockOnHand: 9 }, options).lines.line?.totalReceivedQuantity).toBeUndefined();
+  expect(validate({ skipped: true, stockOnHand: 9 }).lines).toEqual({});
+});
+
+it('calculates the signed difference with the source quantities and adjustments', () => {
+  const values = {
+    beginningBalance: 10,
+    totalReceivedQuantity: 5,
+    totalLossesAndAdjustments: 2,
+    totalConsumedQuantity: 5,
+  };
+  expect(balanceDifference(line({ ...values, stockOnHand: 11 }))).toBe(1);
+  expect(balanceDifference(line({ ...values, stockOnHand: 13 }))).toBe(-1);
 });

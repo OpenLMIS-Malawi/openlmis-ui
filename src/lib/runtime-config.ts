@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 
+export type RequisitionWarning = { programCode: string; periods: readonly string[] };
+
 type RuntimeConfig = {
   reportingModules?: string[];
   supersetUrl?: string;
   legacySupersetUrl?: string;
+  contactSupportUrl?: string;
   defaultIssueReasonId?: string;
   defaultReceiveReasonId?: string;
   kitUnpackReasonId?: string;
@@ -11,15 +14,22 @@ type RuntimeConfig = {
   authServerClientId?: string;
   authServerClientSecret?: string;
   dataImportMaxBytes?: number;
+  requisitionWarning?: RequisitionWarning;
   featureFlags: Record<string, unknown>;
 };
 
+const DEFAULT_CONTACT_SUPPORT_URL = 'https://openlmis.atlassian.net/servicedesk/customer/portal/2';
 const DEFAULT_DATA_IMPORT_MAX_BYTES = 1_024_000;
 
 const useRuntimeConfigStore = create<RuntimeConfig>(() => ({ featureFlags: {} }));
 
 function asString(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined;
+}
+
+function asHttpsUrl(value: unknown): string | undefined {
+  const url = asString(value)?.trim();
+  return url && /^https:\/\//i.test(url) && URL.canParse(url) ? url : undefined;
 }
 
 function asPositiveWholeNumber(value: unknown): number | undefined {
@@ -52,9 +62,24 @@ export async function loadRuntimeConfig(): Promise<void> {
       unpackedFromKitReasonId,
       featureFlags,
       reportingModules,
+      requisitionWarningProgramCode,
+      requisitionWarningPeriods,
       supersetUrl,
       legacySupersetUrl,
+      contactSupportUrl,
     } = parsed as Record<string, unknown>;
+    const programCode = asString(requisitionWarningProgramCode)?.trim();
+    const periods = asString(requisitionWarningPeriods)
+      ?.split(',')
+      .map((token) => token.trim())
+      .filter(Boolean);
+    const requisitionWarning =
+      programCode &&
+      periods?.length &&
+      !programCode.startsWith('${') &&
+      !periods.some((token) => token.startsWith('${'))
+        ? { programCode, periods }
+        : undefined;
     useRuntimeConfigStore.setState({
       reportingModules: asString(reportingModules)
         ?.split(',')
@@ -62,6 +87,8 @@ export async function loadRuntimeConfig(): Promise<void> {
         .filter((module) => /^[a-zA-Z][\w-]*$/.test(module)),
       supersetUrl: asString(supersetUrl),
       legacySupersetUrl: asString(legacySupersetUrl),
+      requisitionWarning,
+      contactSupportUrl: asHttpsUrl(contactSupportUrl),
       defaultIssueReasonId: asString(defaultIssueReasonId),
       defaultReceiveReasonId: asString(defaultReceiveReasonId),
       kitUnpackReasonId: asString(kitUnpackReasonId),
@@ -103,6 +130,10 @@ export function getSupersetUrl(mode: 'embedded' | 'legacy'): string | undefined 
   return mode === 'legacy' ? (legacySupersetUrl ?? supersetUrl) : supersetUrl;
 }
 
+export function useContactSupportUrl(): string {
+  return useRuntimeConfigStore((state) => state.contactSupportUrl ?? DEFAULT_CONTACT_SUPPORT_URL);
+}
+
 export function useDeploymentFlags(): Record<string, unknown> {
   return useRuntimeConfigStore((state) => state.featureFlags);
 }
@@ -129,4 +160,8 @@ export function getKitUnpackReasonIds() {
     unpackedFromKitReasonId:
       config.unpackedFromKitReasonId || asString(import.meta.env.VITE_UNPACKED_FROM_KIT_REASON_ID),
   };
+}
+
+export function getRequisitionWarning(): RequisitionWarning | undefined {
+  return useRuntimeConfigStore.getState().requisitionWarning;
 }

@@ -26,6 +26,7 @@ import type {
 } from '@/features/stock-events/lib/physical-inventory-types';
 import { client } from '@/integrations/axios';
 import { fetchReport } from '@/lib/fetch-report';
+import { MALAWI_REPORTS } from '@/lib/malawi-reports';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 import type { Page } from '@/lib/types';
 
@@ -186,6 +187,6 @@ export async function deletePhysicalInventory(id: string) {
 export async function submitPhysicalInventory(body: ReturnType<typeof inventorySubmitPayload>) {
   await client.post('/stockEvents', body);
 }
-export function fetchPhysicalInventoryReport(id: string, showInDoses: boolean, lang: string) {
-  return fetchReport(`/physicalInventories/${id}`, { format: 'pdf', showInDoses, lang });
+export function fetchPhysicalInventoryReport(id: string) {
+  return fetchReport(MALAWI_REPORTS.physicalInventory.pdf(id), { format: 'pdf' });
 }

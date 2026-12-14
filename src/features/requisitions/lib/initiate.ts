@@ -9,17 +9,23 @@ export function initiateRows(
   periods: readonly InitiatePeriod[],
   emergency: boolean,
   canCreate: boolean,
+  serverTime?: number,
   supportStartDate?: string | null,
 ): InitiateRow[] {
-  return periods
-    .filter((period) => emergency || !supportStartDate || period.startDate >= supportStartDate)
-    .toSorted((a, b) => a.endDate.localeCompare(b.endDate))
-    .map((period, index) => {
-      const active = emergency || index === 0;
-      return {
-        ...period,
-        action: active ? (period.requisitionId ? 'open' : canCreate ? 'start' : null) : null,
-        status: period.requisitionStatus ?? (active ? 'not-started' : 'previous-pending'),
-      };
-    });
+  const eligible = periods.filter(
+    (period) =>
+      emergency ||
+      (serverTime !== undefined &&
+        serverTime > Date.parse(period.endDate) &&
+        (!supportStartDate || period.startDate >= supportStartDate)),
+  );
+  const sorted = eligible.toSorted((a, b) => a.endDate.localeCompare(b.endDate));
+  const start = emergency ? eligible.find((period) => !period.requisitionId) : sorted[0];
+  return sorted.map((period) => ({
+    ...period,
+    action: period.requisitionId ? 'open' : canCreate && period === start ? 'start' : null,
+    status:
+      period.requisitionStatus ??
+      (emergency || period === start ? 'not-started' : 'previous-pending'),
+  }));
 }

@@ -135,3 +135,16 @@ it('keeps a refused column total while excluding it from all-facility totals', (
   expect(totals.perRecord.get('refused')).toBeCloseTo(expected);
   expect(totals.cost).toBeCloseTo(expected);
 });
+
+it('keeps approval available and omits the staged edit when its record advances to In Approval', () => {
+  const record = { ...fp.requisitionDtos[0], status: 'AUTHORIZED' };
+  const line = record.requisitionLineItems[0];
+  const draft = { [record.id]: { [line.id]: '29' } };
+  const current = {
+    ...record,
+    status: 'IN_APPROVAL',
+    requisitionLineItems: [{ ...line, approvedQuantity: 7 }],
+  };
+  expect(batchSaveBody([record], draft)[0].requisitionLineItems[0].approvedQuantity).toBe(29);
+  expect(batchSaveBody([current], draft)[0].requisitionLineItems[0].approvedQuantity).toBe(7);
+});

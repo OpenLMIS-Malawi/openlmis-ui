@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SessionEndedError } from '@/features/auth/lib/session';
 import { useLoginData } from '@/features/auth/store/login-data';
 import {
+  mergeStockCardThresholds,
   readStockCardHistory,
   saveStockCardHistory,
 } from '@/features/stock-card/lib/history-cache';
@@ -94,4 +95,17 @@ it('saves verified foreground home history before the first access download is p
   await getLocalDb().table(LOCAL_TABLES.offlineAccess).clear();
   await saveStockCardHistory(card, access);
   expect(await readStockCardHistory(card.id)).toMatchObject({ lineItems: card.lineItems });
+});
+
+it('merges optional stock periods only into the matching viewed history generation', async () => {
+  const first = await saveStockCardHistory(card);
+  const current = await saveStockCardHistory({ ...card, stockOnHand: 15 });
+  if (!first || !current) throw new Error('Missing saved history');
+  const snapshot = await readStockCardHistory(card.id);
+  const thresholds = { minPeriodsOfStock: 2, maxPeriodsOfStock: 4 };
+  await mergeStockCardThresholds(card.id, 'history-owner', first, thresholds);
+  await mergeStockCardThresholds(card.id, 'other-owner', current, thresholds);
+  expect(await readStockCardHistory(card.id)).toEqual(snapshot);
+  await mergeStockCardThresholds(card.id, 'history-owner', current, thresholds);
+  expect(await readStockCardHistory(card.id)).toEqual({ ...snapshot, stockPeriods: thresholds });
 });

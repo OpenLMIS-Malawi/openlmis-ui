@@ -156,6 +156,13 @@ during dual boot. The UI cannot detect a mismatch. This flag comes only from dep
 configuration and is hidden from Settings > Feature Flags. For local development, set it
 under `featureFlags` in `public/config.json`.
 
+## Contact Support
+
+Contact Support opens the Malawi service desk in a new tab. To configure a different service
+desk, set `CONTACT_SUPPORT_URL` on the UI container to its full HTTPS URL. The entrypoint writes
+it as `contactSupportUrl` in `config.json`. An unset or invalid value uses the
+[Malawi service desk](https://openlmis.atlassian.net/servicedesk/customer/portal/2).
+
 ## Dashboards
 
 View Reports opens dashboard reports inside the new UI. Access follows the Reports View right

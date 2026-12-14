@@ -52,40 +52,38 @@ test('copying a refusal replaces its dialog entry and Back returns to the device
   expect(posts).toBe(1);
 });
 
-test('Arabic phone navigation keeps /v2 and palette focus after the offline dialog', async ({
+test('English phone navigation keeps /v2 and palette focus after the offline dialog', async ({
   page,
   context,
 }) => {
-  const labels = JSON.parse(await readFile('public/locales/ar.json', 'utf8'));
   await page.setViewportSize({ width: 390, height: 844 });
   await stub(context, async () => 'finish');
   await login(page);
   await expect.poll(() => generation(page)).not.toBeNull();
   await waitForOfflineShell(page);
-  await page.evaluate(() => localStorage.setItem('i18nextLng', 'ar'));
   await context.setOffline(true);
   await enqueue(page, [{ signature: 'Pending navigation' }]);
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByRole('img', { name: new RegExp(labels['offline.title']) })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('img', { name: new RegExp(catalog['offline.title']) })).toBeVisible();
   await page
     .getByRole('note')
-    .getByRole('link', { name: labels['offline-events.title'], exact: true })
+    .getByRole('link', { name: catalog['offline-events.title'], exact: true })
     .click();
   await expect(page).toHaveURL(/\/v2\/offline-events$/);
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox');
-  await input.fill(labels['nav.stock-management.unpack']);
+  await input.fill(catalog['nav.stock-management.transaction-history']);
   await page.keyboard.press('ArrowDown');
-  const unpack = page.getByRole('option', {
-    name: labels['nav.stock-management.unpack'],
+  const history = page.getByRole('option', {
+    name: catalog['nav.stock-management.transaction-history'],
     exact: true,
   });
-  await expect(unpack).toHaveAttribute('aria-describedby');
+  await expect(history).toHaveAttribute('aria-describedby');
   await page.keyboard.press('Enter');
   await page
     .getByRole('alertdialog')
-    .getByRole('button', { name: labels['dialog.close'], exact: true })
+    .getByRole('button', { name: catalog['dialog.close'], exact: true })
     .click();
   await expect(input).toBeFocused();
   await expect(page).toHaveURL(/\/v2\/offline-events$/);

@@ -1,8 +1,10 @@
+import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionEndedError } from '@/features/auth/lib/session';
 import { useLoginData } from '@/features/auth/store/login-data';
 import {
   createUser,
+  fetchLockedUsers,
   fetchUserDetails,
   fetchUsers,
   findMatchingUserIds,
@@ -11,7 +13,10 @@ import {
   updateUser,
   updateUserRoles,
 } from '@/features/users/api/api';
+import { toLockoutsQuery } from '@/features/users/lib/lockouts-search';
+import { assignmentKey } from '@/features/users/lib/role-assignments';
 import type { UsersQuery } from '@/features/users/lib/types';
+import { useRoleDraft } from '@/features/users/lib/use-role-draft';
 import { EMPTY_USER_FORM } from '@/features/users/lib/user-form';
 import { client } from '@/integrations/axios';
 
@@ -43,6 +48,53 @@ beforeEach(() => {
   post.mockReset();
   put.mockReset();
   remove.mockReset();
+});
+
+it('intersects a large email result with locked users before taking the requested page', async () => {
+  const email = 'example.org';
+  const query = toLockoutsQuery({ email, firstName: ' A ', size: 1, page: 2 });
+  const resultPage = <T>(content: T[], totalPages: number) => {
+    const response = page(content);
+    return { data: { ...response.data, totalPages } };
+  };
+  const other = { ...alan, id: 'outside-email-filter', lockedOut: true };
+  get
+    .mockResolvedValueOnce(
+      resultPage(
+        [
+          contact(ada.id, email),
+          ...Array.from({ length: 99 }, (_, index) => contact(`other-${index}`, email)),
+        ],
+        2,
+      ),
+    )
+    .mockResolvedValueOnce(resultPage([contact(alan.id, email)], 2))
+    .mockResolvedValueOnce(resultPage([other, { ...ada, lockedOut: true }], 2))
+    .mockResolvedValueOnce(resultPage([{ ...alan, lockedOut: true }], 2))
+    .mockResolvedValueOnce(page([contact(alan.id, email)]));
+
+  const result = await fetchLockedUsers(query);
+
+  expect(result).toMatchObject({
+    number: 1,
+    totalElements: 2,
+    totalPages: 2,
+    content: [{ id: alan.id, email, lockedOut: true }],
+  });
+  expect(get).toHaveBeenNthCalledWith(
+    3,
+    '/users',
+    expect.objectContaining({
+      params: expect.objectContaining({ lockedOut: true, firstName: 'A', page: 0, id: undefined }),
+    }),
+  );
+  expect(get).toHaveBeenNthCalledWith(
+    4,
+    '/users',
+    expect.objectContaining({
+      params: expect.objectContaining({ lockedOut: true, firstName: 'A', page: 1, id: undefined }),
+    }),
+  );
 });
 
 describe('fetchUsers', () => {
@@ -273,6 +325,21 @@ describe('passwords', () => {
 });
 
 describe('updateUserRoles', () => {
+  it('saves only the remaining assignments after removing selected roles in bulk', async () => {
+    const north = { roleId: 'warehouse', warehouseId: 'north' };
+    const south = { roleId: 'warehouse', warehouseId: 'south' };
+    const report = { roleId: 'report' };
+    const assignments = [north, south, report];
+    const { result } = renderHook(() => useRoleDraft(assignments));
+    act(() =>
+      result.current.removeSelected(new Set([assignmentKey(north), assignmentKey(report)])),
+    );
+    get.mockResolvedValueOnce({ data: { ...ada, roleAssignments: assignments } });
+    put.mockResolvedValueOnce({ data: { ...ada, roleAssignments: [south] } });
+    await updateUserRoles(ada.id, result.current.draft);
+    expect(put).toHaveBeenCalledExactlyOnceWith('/users', { ...ada, roleAssignments: [south] });
+  });
+
   it('saves the fresh user with only the new roles changed, and touches nothing else', async () => {
     const fresh = { ...ada, homeFacilityId: 'f1', active: false, roleAssignments: [] };
     get.mockResolvedValueOnce({ data: fresh });

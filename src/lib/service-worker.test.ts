@@ -220,7 +220,7 @@ describe('applyUpdate', () => {
 });
 
 describe('warming the offline files', () => {
-  it('fetches the config and every language once our worker controls the page', async () => {
+  it('fetches the config and English catalog once our worker controls the page', async () => {
     const worker = stubServiceWorker({});
     const { registerServiceWorker } = await load();
     registerServiceWorker({ enabled: true });
@@ -231,10 +231,6 @@ describe('warming the offline files', () => {
     expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toEqual([
       `${base}config.json`,
       `${base}locales/en.json`,
-      `${base}locales/pt.json`,
-      `${base}locales/ar.json`,
-      `${base}locales/es.json`,
-      `${base}locales/fr.json`,
     ]);
   });
 
@@ -244,7 +240,7 @@ describe('warming the offline files', () => {
 
     registerServiceWorker({ enabled: true });
 
-    expect(fetch).toHaveBeenCalledTimes(6);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('leaves the legacy UI worker alone, which may control the page before ours', async () => {

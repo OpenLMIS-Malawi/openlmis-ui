@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys } from 'i18next';
-import { type LucideIcon, SettingsIcon, UserIcon } from 'lucide-react';
+import { HeadsetIcon, type LucideIcon, SettingsIcon, UserIcon } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import { useDeviceWork } from '@/components/app-shell/device-work';
 import { rightsOptions } from '@/features/auth/api/queries';
@@ -15,6 +15,7 @@ import { type FeatureFlagKey, useFlag } from '@/lib/feature-flags';
 import { hasOfflineCapability, isOfflineCapable } from '@/lib/offline-pages';
 import { useOnline } from '@/lib/online';
 import { routeRights } from '@/lib/route-rights';
+import { useContactSupportUrl } from '@/lib/runtime-config';
 import type { LiveNavGroup, LiveNavItem, LiveNavLink } from '@/lib/types';
 
 type RightsLookup = (to: string) => readonly string[] | undefined;
@@ -124,6 +125,14 @@ export function useCanOpen() {
   return (to: LiveNavLink['to']) =>
     canOpen(to, rights, rightsFor, hasDeviceEvents, !online) &&
     (online || isOfflineCapable(to ?? ''));
+}
+
+export function useContactSupportLink() {
+  return {
+    titleKey: 'nav.contact-support',
+    icon: HeadsetIcon,
+    href: useContactSupportUrl(),
+  } as const;
 }
 
 type AccountLink = {

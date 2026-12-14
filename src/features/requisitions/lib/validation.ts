@@ -9,6 +9,7 @@ import { compileColumns } from '@/features/requisitions/lib/template';
 import { wholeNumberText } from '@/lib/whole-number';
 
 const optional = new Set([
+  'beginningBalance',
   'skipped',
   'remarks',
   'totalLossesAndAdjustments',
@@ -57,6 +58,16 @@ export function validateRequisition(
   return result;
 }
 
+export function balanceDifference(line: RequisitionLineItem) {
+  return (
+    (line.beginningBalance ?? 0) +
+    (line.totalReceivedQuantity ?? 0) +
+    (line.totalLossesAndAdjustments ?? 0) -
+    (line.stockOnHand ?? 0) -
+    (line.totalConsumedQuantity ?? 0)
+  );
+}
+
 export function validateLine(
   model: RequisitionLine,
   record: Requisition,
@@ -77,10 +88,7 @@ export function validateLine(
   const shown = new Set(columns.map((column) => column.name));
   const hasCalculated =
     shown.has('calculatedOrderQuantity') || shown.has('calculatedOrderQuantityIsa');
-  const stock =
-    (line.beginningBalance ?? 0) +
-    (line.totalReceivedQuantity ?? 0) +
-    (line.totalLossesAndAdjustments ?? 0);
+  const difference = balanceDifference(line);
   for (const column of columns) {
     const name = column.name as keyof RequisitionLineItem;
     const definition = record.template.columnsMap[name];
@@ -127,7 +135,7 @@ export function validateLine(
       record.template.columnsMap.totalConsumedQuantity?.source === 'USER_INPUT' &&
       (name === 'stockOnHand' || name === 'totalConsumedQuantity') &&
       !empty(value) &&
-      (line.stockOnHand ?? 0) + (line.totalConsumedQuantity ?? 0) !== stock
+      difference !== 0
     )
       errors[name] = 'requisitions.edit.validation.balance';
     if (name === 'totalStockoutDays' && Number(value) > 30 * monthsInPeriod)
@@ -176,7 +184,17 @@ export function validateLine(
     if (!checked.success && errors[column.name] !== 'requisitions.edit.validation.negative')
       errors[column.name] = checked.error.issues[0].message as ParseKeys;
   }
-  return columnFilter
+  const scoped = columnFilter
     ? Object.fromEntries(Object.entries(errors).filter(([name]) => columnFilter.includes(name)))
     : errors;
+  const balanceError = 'requisitions.edit.validation.balance';
+  if (
+    shown.has('totalReceivedQuantity') &&
+    (!columnFilter || columnFilter.includes('totalReceivedQuantity')) &&
+    !scoped.totalReceivedQuantity &&
+    scoped.stockOnHand === balanceError &&
+    scoped.totalConsumedQuantity === balanceError
+  )
+    scoped.totalReceivedQuantity = balanceError;
+  return scoped;
 }

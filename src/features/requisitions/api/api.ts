@@ -1,4 +1,4 @@
-import { type AxiosRequestConfig, isAxiosError } from 'axios';
+import { AxiosHeaders, type AxiosRequestConfig, isAxiosError } from 'axios';
 import type { RejectionReason } from '@/features/reference-data/lib/types';
 import type { toApprovalQuery } from '@/features/requisitions/lib/approval-search';
 import { type batchSaveBody, orderBatch } from '@/features/requisitions/lib/batch';
@@ -18,6 +18,7 @@ import type {
 } from '@/features/requisitions/lib/types';
 import { client } from '@/integrations/axios';
 import { fetchReport } from '@/lib/fetch-report';
+import { MALAWI_REPORTS } from '@/lib/malawi-reports';
 import { randomId } from '@/lib/random-id';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 import type { Page } from '@/lib/types';
@@ -40,8 +41,8 @@ export async function fetchStatusMessages(id: string) {
   );
   return data;
 }
-export function fetchRequisitionReport(id: string, params: { showInDoses: boolean; lang: string }) {
-  return fetchReport(`/requisitions/${id}/print`, params);
+export function fetchRequisitionReport(id: string) {
+  return fetchReport(MALAWI_REPORTS.requisition.pdf(id), undefined);
 }
 
 export async function saveRequisition(
@@ -110,10 +111,13 @@ export async function deleteRequisition(id: string) {
 }
 
 export async function fetchPeriodsForInitiate(params: InitiateQuery) {
-  const { data } = await client.get<InitiatePeriod[]>('/requisitions/periodsForInitiate', {
+  const { data, headers } = await client.get<InitiatePeriod[]>('/requisitions/periodsForInitiate', {
     params,
   });
-  return data;
+  const date =
+    headers instanceof AxiosHeaders ? headers.get('date') : (headers?.date ?? headers?.Date);
+  const timestamp = typeof date === 'string' ? Date.parse(date) : Number.NaN;
+  return { periods: data, serverTime: Number.isFinite(timestamp) ? timestamp : undefined };
 }
 
 export async function initiateRequisition(

@@ -3,7 +3,7 @@ import type { Tour } from '@/features/onboarding/lib/types';
 import { DRAFT_STATUS_POINTS, viewMenuStep } from '@/features/onboarding/tours/list-steps';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
-const KINDS = ['issue', 'receive', 'adjustments', 'unpack'] as const;
+const KINDS = ['issue', 'receive', 'adjustments'] as const;
 type Kind = (typeof KINDS)[number];
 
 const SCAN = 'onboarding.stock-event.picker.scan';
@@ -12,7 +12,7 @@ const SUBMIT_OFFLINE = 'onboarding.stock-event.submit.offline';
 const COPIES_LINE = 'onboarding.stock-event.lines.copy';
 const DEFAULT_REASON = 'onboarding.stock-event.lines.reason-default';
 
-/** Details per kind; Unpack has no scanning, offline download or offline submit. */
+/** Details for each stock event guide. */
 const POINTS = {
   issue: {
     programs: [NOT_DOWNLOADED],
@@ -47,12 +47,6 @@ const POINTS = {
       COPIES_LINE,
     ],
     submit: [SUBMIT_OFFLINE],
-  },
-  unpack: {
-    programs: [],
-    picker: [],
-    lines: ['onboarding.stock-unpack.lines.leave'],
-    submit: [],
   },
 } satisfies Record<Kind, Record<'programs' | 'picker' | 'lines' | 'submit', ParseKeys[]>>;
 

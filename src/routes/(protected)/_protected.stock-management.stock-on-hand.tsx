@@ -46,22 +46,19 @@ import {
   homeStockProvider,
 } from '@/features/stock-events/lib/home-stock-provider';
 import { fetchStockOnHandReport } from '@/features/stock-on-hand/api/api';
-import {
-  prefetchStockOnHand,
-  stockCardSummariesOptions,
-} from '@/features/stock-on-hand/api/queries';
+import { stockCardSummariesOptions } from '@/features/stock-on-hand/api/queries';
 import {
   STOCK_HIDEABLE_COLUMNS,
   StockOnHandResults,
   StockOnHandResultsSkeleton,
 } from '@/features/stock-on-hand/components/stock-on-hand-results';
 import { StockOnHandToolbar } from '@/features/stock-on-hand/components/stock-on-hand-toolbar';
+import { projectStockSummaries } from '@/features/stock-on-hand/lib/project-stock-summaries';
 import {
   type StockOnHandSearch,
   stockOnHandSearchSchema,
-  toSummariesQuery,
+  stockSummaryProjection,
 } from '@/features/stock-on-hand/lib/search';
-import type { StockCardSummariesQuery } from '@/features/stock-on-hand/lib/types';
 import { useCardView } from '@/hooks/use-card-view';
 import { useDownloadedScopes } from '@/hooks/use-downloaded-scopes';
 import { usePrintReport } from '@/hooks/use-print-report';
@@ -82,7 +79,6 @@ import {
 import { queryKeys } from '@/lib/key-factory';
 import { isOnline, useOnline } from '@/lib/online';
 import { hasProgramGrant, type ProgramGrant, programGrants } from '@/lib/permissions';
-import type { QuantityUnit } from '@/lib/quantity';
 import type { SearchChange } from '@/lib/table-search';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 import { readStockOnHandOnDevice } from '@/routes/-home-stock-read';
@@ -103,9 +99,10 @@ const noop = () => {};
 export const Route = createFileRoute('/(protected)/_protected/stock-management/stock-on-hand')({
   staticData: { rights: [RIGHT] },
   validateSearch: stockOnHandSearchSchema,
-  // The inactive box only filters the page shown, so it never reloads.
-  loaderDeps: ({ search: { includeInactive: _includeInactive, ...search } }) => ({ search }),
-  loader: async ({ route, context: { queryClient }, deps: { search } }) => {
+  loaderDeps: ({ search: { mode, programId, facilityId } }) => ({
+    selection: { mode, programId, facilityId },
+  }),
+  loader: async ({ route, context: { queryClient }, deps: { selection } }) => {
     queryClient.prefetchQuery(deploymentTimeZoneOptions());
     const userId = useLoginData.getState().referenceDataUserId;
     const permissions = await requireRouteRights(queryClient, route);
@@ -114,20 +111,12 @@ export const Route = createFileRoute('/(protected)/_protected/stock-management/s
     queryClient.prefetchQuery(user);
     queryClient.prefetchQuery(programs);
     queryClient.prefetchQuery(facilities);
-    const selection = {
-      mode: search.mode,
-      programId: search.programId,
-      facilityId: search.facilityId,
-    };
     if (
       isCompleteSelection(selection) &&
       hasProgramGrant(permissions, RIGHT, selection.facilityId, selection.programId)
     ) {
-      prefetchStockOnHand(
-        queryClient,
-        toSummariesQuery(search, selection),
-        readStockOnHandOnDevice,
-        isOnline(),
+      queryClient.prefetchQuery(
+        stockCardSummariesOptions(selection, readStockOnHandOnDevice, isOnline()),
       );
     }
   },
@@ -509,7 +498,6 @@ function StockOnHandList({
 }: StockOnHandListProps) {
   const { t } = useTranslation();
   const { unit, setUnit, canSwitch } = useQuantityUnit();
-  const query = toSummariesQuery(search, selection);
   const collapsedKey = `stock-on-hand.collapsed:${userId}:${selection.facilityId}:${selection.programId}`;
   const pendingEvents = usePendingDeviceCount(
     (event) => event.facilityId === selection.facilityId && event.programId === selection.programId,
@@ -528,9 +516,8 @@ function StockOnHandList({
           <StockOnHandPrintButton
             facility={facility}
             program={program}
-            query={query}
+            search={search}
             selection={selection}
-            unit={unit}
             userId={userId}
           />
         }
@@ -554,7 +541,7 @@ function StockOnHandList({
               search={search}
             />
           }
-          resetKey={JSON.stringify(query)}
+          resetKey={collapsedKey}
         >
           <StockOnHandResults
             pendingEvents={pendingEvents}
@@ -583,8 +570,7 @@ type PrintButtonProps = {
   selection: CompleteSelection;
   facility: NamedRecord | undefined;
   program: NamedRecord | undefined;
-  unit: QuantityUnit;
-  query: StockCardSummariesQuery;
+  search: StockOnHandSearch;
 };
 
 function StockOnHandPrintButton({
@@ -592,28 +578,25 @@ function StockOnHandPrintButton({
   selection,
   facility,
   program,
-  unit,
-  query,
+  search,
 }: PrintButtonProps) {
   const { t } = useTranslation();
   const online = useOnline();
-  const { data: page } = useQuery({
-    ...stockCardSummariesOptions(query, readStockOnHandOnDevice, online),
+  const { data: source } = useQuery({
+    ...stockCardSummariesOptions(selection, readStockOnHandOnDevice, online),
     enabled: false,
   });
   const codes = [fileCode(facility), fileCode(program)].filter(Boolean).join('-');
   const print = usePrintReport({
-    device: page?.device,
+    device: source?.device,
     userId,
     right: RIGHT,
     facilityId: selection.facilityId,
     programId: selection.programId,
-    request: (lang) =>
+    request: () =>
       fetchStockOnHandReport({
         programId: selection.programId,
         facilityId: selection.facilityId,
-        showInDoses: unit === 'DOSES',
-        lang,
       }),
     onReport: () => ({
       deliver: (report) => downloadFile(report, `stock-on-hand${codes ? `-${codes}` : ''}.pdf`),
@@ -630,7 +613,18 @@ function StockOnHandPrintButton({
   });
   const offline = print.offline;
   const disabledReason = print.disabledReason;
-  const disabled = offline || !page || page.totalElements === 0 || print.isPending;
+  const hasProducts = useMemo(
+    () =>
+      source &&
+      projectStockSummaries(
+        source.content,
+        source.products,
+        source.lots,
+        stockSummaryProjection(search),
+      ).totalElements > 0,
+    [source, search],
+  );
+  const disabled = offline || !hasProducts || print.isPending;
   return (
     <ActionTooltip reason={disabledReason}>
       <Button

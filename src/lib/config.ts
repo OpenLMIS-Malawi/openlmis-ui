@@ -5,7 +5,6 @@ import {
   ClipboardListIcon,
   HouseIcon,
   ListChecksIcon,
-  RefrigeratorIcon,
   Settings2Icon,
   TruckIcon,
   WarehouseIcon,
@@ -22,10 +21,10 @@ import type {
 } from '@/lib/types';
 
 export const appConfig = {
-  BRAND: 'OpenLMIS',
+  BRAND: 'Malawi OpenLMIS',
 } as const;
 
-export const SUPPORTED_LANGUAGES = [
+export const LANGUAGE_METADATA = [
   { code: 'en', name: 'English', dir: 'ltr' },
   { code: 'pt', name: 'Português', dir: 'ltr' },
   { code: 'ar', name: 'العربية', dir: 'rtl' },
@@ -33,12 +32,14 @@ export const SUPPORTED_LANGUAGES = [
   { code: 'fr', name: 'Français', dir: 'ltr' },
 ] as const satisfies readonly SupportedLanguage[];
 
+export const SUPPORTED_LANGUAGES = LANGUAGE_METADATA.filter(({ code }) => code === 'en');
+
 export const DEFAULT_TEXT_DIRECTION: TextDirection = 'ltr';
 
 /** Region subtags are ignored: `ar-EG` resolves through `ar`. */
 export function getTextDirection(language: string | undefined): TextDirection {
   const code = language?.split('-')[0];
-  return SUPPORTED_LANGUAGES.find((lang) => lang.code === code)?.dir ?? DEFAULT_TEXT_DIRECTION;
+  return LANGUAGE_METADATA.find((lang) => lang.code === code)?.dir ?? DEFAULT_TEXT_DIRECTION;
 }
 
 // Drives both the sidebar and the command palette.
@@ -64,17 +65,13 @@ export const NAV_GROUPS: NavGroup[] = [
         ],
       },
       {
-        titleKey: 'nav.cce',
-        icon: RefrigeratorIcon,
-        items: [{ titleKey: 'nav.cce.inventory', to: '/cce/inventory' }],
-      },
-      {
         titleKey: 'nav.orders',
         icon: TruckIcon,
         items: [
           { titleKey: 'nav.orders.fulfill', to: '/orders/fulfillment' },
           { titleKey: 'nav.orders.proof-of-delivery', to: '/orders/proof-of-delivery' },
           { titleKey: 'nav.orders.view', to: '/orders/view' },
+          { titleKey: 'nav.orders.health-centre-orders', to: '/orders/health-centre-orders' },
         ],
       },
       {
@@ -101,7 +98,6 @@ export const NAV_GROUPS: NavGroup[] = [
         titleKey: 'nav.stock-management',
         icon: WarehouseIcon,
         items: [
-          { titleKey: 'nav.stock-management.unpack', to: '/stock-management/unpack' },
           { titleKey: 'nav.stock-management.issue', to: '/stock-management/issue' },
           { titleKey: 'nav.stock-management.receive', to: '/stock-management/receive' },
           {
@@ -131,7 +127,6 @@ export const NAV_GROUPS: NavGroup[] = [
             titleKey: 'nav.administration.report-categories',
             to: '/administration/report-categories',
           },
-          { titleKey: 'nav.administration.equipment', to: '/administration/equipment-catalog' },
           { titleKey: 'nav.administration.facilities', to: '/administration/facilities' },
           { titleKey: 'nav.administration.facility-types', to: '/administration/facility-types' },
           {
@@ -143,10 +138,6 @@ export const NAV_GROUPS: NavGroup[] = [
             to: '/administration/ideal-stock-amounts',
           },
           { titleKey: 'nav.administration.lots', to: '/administration/lots' },
-          {
-            titleKey: 'nav.administration.one-network-integration',
-            to: '/administration/one-network-integration',
-          },
           { titleKey: 'nav.administration.products', to: '/administration/products' },
           {
             titleKey: 'nav.administration.processing-schedules',
@@ -186,6 +177,10 @@ export const NAV_GROUPS: NavGroup[] = [
             to: '/administration/system-notifications',
           },
           { titleKey: 'nav.administration.users', to: '/administration/users' },
+          {
+            titleKey: 'nav.administration.dhis2-integration',
+            to: '/administration/dhis2-integration',
+          },
           {
             titleKey: 'nav.administration.valid-destinations',
             to: '/administration/valid-destinations',

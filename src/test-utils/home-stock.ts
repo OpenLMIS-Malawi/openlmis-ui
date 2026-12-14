@@ -7,7 +7,7 @@ export async function seedHomeStock(card: StockCard, userId: string) {
   const program = { ...card.program, active: true };
   const access = offlineAccessFixture({
     userId,
-    home: card.facility,
+    home: { id: card.facility.id, name: card.facility.name, code: card.facility.code },
     programs: [program],
     rights: [
       `STOCK_ADJUST|${card.facility.id}|${program.id}`,

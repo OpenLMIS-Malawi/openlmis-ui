@@ -106,11 +106,14 @@ export function filterInventoryLines(
   });
 }
 
-export function inventoryGroups(lines: readonly InventoryLine[]): InventoryProductGroup[] {
+const inventoryNameOrder = new Intl.Collator(undefined, { sensitivity: 'base' });
+
+export function inventoryGroups(
+  lines: readonly InventoryLine[],
+  programId: string,
+): InventoryProductGroup[] {
   const groups = new Map<string, InventoryProductGroup>();
-  for (const line of [...lines].sort((a, b) =>
-    a.orderable.productCode.localeCompare(b.orderable.productCode),
-  )) {
+  for (const line of lines) {
     const group = groups.get(line.orderable.id) ?? { orderable: line.orderable, lines: [] };
     group.lines.push(line);
     groups.set(line.orderable.id, group);
@@ -123,7 +126,20 @@ export function inventoryGroups(lines: readonly InventoryLine[]): InventoryProdu
       if (!second) return 1;
       return first.localeCompare(second);
     });
-  return [...groups.values()];
+  const ordered = [...groups.values()].map((group) => ({
+    group,
+    categoryOrder:
+      group.orderable.programs?.find((program) => program.programId === programId)
+        ?.orderableCategoryDisplayOrder ?? Infinity,
+  }));
+  ordered.sort(
+    (a, b) =>
+      a.categoryOrder - b.categoryOrder ||
+      inventoryNameOrder.compare(productName(a.group.orderable), productName(b.group.orderable)) ||
+      a.group.orderable.productCode.localeCompare(b.group.orderable.productCode) ||
+      a.group.orderable.id.localeCompare(b.group.orderable.id),
+  );
+  return ordered.map(({ group }) => group);
 }
 
 export function inventoryPage(
@@ -132,7 +148,7 @@ export function inventoryPage(
   page = 1,
   size = INVENTORY_PAGE_SIZE,
 ) {
-  const all = inventoryGroups(lines);
+  const all = inventoryGroups(lines, programId);
   const currentPage = Math.max(1, Math.min(page, Math.ceil(all.length / size)));
   const groups = all.slice((currentPage - 1) * size, currentPage * size);
   return { groups, bands: inventoryBands(groups, programId), page: currentPage, total: all.length };
@@ -176,10 +192,13 @@ export function eligibleInventoryLines<Line extends InventoryStockLine>(
 export function inventoryPageOf(
   lines: readonly InventoryLine[],
   line: InventoryLine,
+  programId: string,
   size = INVENTORY_PAGE_SIZE,
 ) {
   return pageOf(
-    inventoryGroups(lines).findIndex((group) => group.orderable.id === line.orderable.id),
+    inventoryGroups(lines, programId).findIndex(
+      (group) => group.orderable.id === line.orderable.id,
+    ),
     size,
   );
 }
@@ -215,7 +234,7 @@ export function inventoryFirstInvalid(
 ) {
   const keys = new Set(invalid.map((line) => line.key));
   const visible = filterInventoryLines(lines, { includeInactive }, String);
-  const groups = inventoryGroups(visible);
+  const groups = inventoryGroups(visible, programId);
   for (let offset = 0; offset < groups.length; offset += size) {
     for (const band of inventoryBands(groups.slice(offset, offset + size), programId)) {
       for (const group of band.groups) {

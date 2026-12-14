@@ -4,10 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { DataTableToolbar } from '@/components/data-table/data-table';
 import { DataTableComboboxFilter } from '@/components/data-table/data-table-filters';
 import { DataTableFilters } from '@/components/data-table/data-table-filters-popover';
+import { DataTableSearch } from '@/components/data-table/data-table-search';
 import { DataTableViewOptions } from '@/components/data-table/data-table-view-options';
 import type { useColumnVisibility } from '@/components/data-table/responsive-columns';
 import { DateFilter } from '@/components/pickers/date-filter';
-import { LOT_HIDEABLE_COLUMNS, type LotsSearch } from '@/features/lots/lib/search';
+import {
+  CLEARED_LOT_FILTERS,
+  LOT_HIDEABLE_COLUMNS,
+  type LotsSearch,
+} from '@/features/lots/lib/search';
 import {
   orderablesByIdsOptions,
   orderablesSearchOptions,
@@ -41,16 +46,20 @@ export function LotsToolbar({ search, onFilterChange, columnView, layout }: Lots
       <div className="flex-1 @2xl/main:flex-none">
         <DataTableFilters
           size="lg"
-          activeCount={[search.product, search.expiryFrom, search.expiryTo].filter(Boolean).length}
-          onClear={() =>
-            onFilterChange({
-              product: undefined,
-              expiryFrom: undefined,
-              expiryTo: undefined,
-              page: undefined,
-            })
+          activeCount={
+            [search.lotCode, search.product, search.expiryFrom, search.expiryTo].filter(Boolean)
+              .length
           }
+          onClear={() => onFilterChange(CLEARED_LOT_FILTERS)}
         >
+          <DataTableSearch
+            label={t('lots.search-by-batch-number')}
+            placeholder={t('lots.search-by-batch-number')}
+            onValueChange={(lotCode) =>
+              onFilterChange({ lotCode: lotCode || undefined, page: undefined })
+            }
+            value={search.lotCode ?? ''}
+          />
           <ProductFilter
             onValueChange={(product) =>
               onFilterChange({ product: product || undefined, page: undefined })

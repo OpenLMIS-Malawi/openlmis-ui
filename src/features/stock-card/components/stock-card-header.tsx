@@ -17,6 +17,8 @@ import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 export function StockCardHeader({ card, unit }: { card: StockCard; unit: QuantityUnit }) {
   const { t, i18n } = useTranslation();
   const packSize = card.orderable.netContent;
+  const { minPeriodsOfStock, maxPeriodsOfStock } = card.stockPeriods ?? {};
+  const formatNumber = new Intl.NumberFormat(i18n.language);
   return (
     <div data-tour={TOUR_ANCHORS.stockCardSummary}>
       <RecordSummary>
@@ -28,9 +30,7 @@ export function StockCardHeader({ card, unit }: { card: StockCard; unit: Quantit
             {orEmpty(card.orderable.productCode)}
           </RecordSummaryField>
           <RecordSummaryField label={t('stock-card.pack-size')}>
-            {packSize == null
-              ? orEmpty(packSize)
-              : new Intl.NumberFormat(i18n.language).format(packSize)}
+            {packSize == null ? orEmpty(packSize) : formatNumber.format(packSize)}
           </RecordSummaryField>
           <RecordSummaryField label={t('stock-card.facility')}>
             {orEmpty(card.facility.name)}
@@ -43,6 +43,16 @@ export function StockCardHeader({ card, unit }: { card: StockCard; unit: Quantit
               {orEmpty(cardQuantity(card.stockOnHand, packSize, unit, i18n.language))}
             </span>
           </RecordSummaryField>
+          {minPeriodsOfStock ? (
+            <RecordSummaryField label={t('stock-card.min-periods-of-stock')}>
+              {formatNumber.format(minPeriodsOfStock)}
+            </RecordSummaryField>
+          ) : null}
+          {maxPeriodsOfStock ? (
+            <RecordSummaryField label={t('stock-card.max-periods-of-stock')}>
+              {formatNumber.format(maxPeriodsOfStock)}
+            </RecordSummaryField>
+          ) : null}
           {card.lot && (
             <>
               <RecordSummaryField label={t('stock-card.lot-number')}>

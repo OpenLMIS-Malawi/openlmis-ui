@@ -7,15 +7,18 @@ import {
 } from '@tanstack/react-router';
 import { type ComponentProps, createContext, type ReactNode, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useOfflineNavigation } from '@/components/app-shell/offline-navigation';
 import { usePageHidden } from '@/components/shared/page-visibility';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { WorkspaceActions, WorkspaceFooter } from '@/components/workspace/workspace';
+import { isOnline, useOnline } from '@/lib/online';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 type WorkspaceTab = {
   to: NonNullable<LinkProps['to']>;
   params?: Record<string, string>;
   label: string;
+  connectionRequired?: boolean;
 };
 
 type WorkspaceTabsProps = {
@@ -34,6 +37,8 @@ export function WorkspaceTabs({
   children,
 }: WorkspaceTabsProps) {
   const router = useRouter();
+  const online = useOnline();
+  const offline = useOfflineNavigation();
   const { pathname } = useLocation();
   const current = pathname.replace(/\/$/, '');
   const tab =
@@ -55,7 +60,22 @@ export function WorkspaceTabs({
             <TabsTrigger
               key={item.to}
               nativeButton={false}
-              render={<Link params={item.params as never} state={linkState} to={item.to} />}
+              render={
+                <Link
+                  aria-describedby={
+                    item.connectionRequired && !online ? offline.descriptionId : undefined
+                  }
+                  aria-disabled={item.connectionRequired && !online ? true : undefined}
+                  onClick={(event) => {
+                    if (!item.connectionRequired || isOnline()) return;
+                    event.preventDefault();
+                    offline.show(event.currentTarget);
+                  }}
+                  params={item.params as never}
+                  state={linkState}
+                  to={item.to}
+                />
+              }
               value={item.to}
             >
               {item.label}

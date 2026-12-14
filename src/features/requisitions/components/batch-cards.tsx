@@ -19,6 +19,7 @@ import {
 } from '@/features/requisitions/lib/batch';
 import type { BatchRow } from '@/features/requisitions/lib/batch-types';
 import { formatCurrency } from '@/features/requisitions/lib/currency';
+import { requisitionProductName } from '@/features/requisitions/lib/malawi-product-name';
 import { EMPTY_VALUE } from '@/lib/empty-value';
 
 function CardTotals({ row }: { row?: BatchRow }) {
@@ -55,7 +56,7 @@ const BatchCard = memo(function BatchCard({ row }: { row: BatchRow }) {
   return (
     <CardListItem tone={invalid ? 'invalid' : undefined}>
       <CardBand>
-        {row.product.productCode} - {row.product.fullProductName}
+        {row.product.productCode} - {requisitionProductName(row.product)}
       </CardBand>
       {records.map((record) => {
         const line = row.lines.get(record.id);

@@ -89,13 +89,31 @@ const snapshot = () => ({
 
 it('commits and clears the copy and reference together', async () => {
   const value = snapshot();
+  const programs = [
+    { programId: 'p', orderableCategoryDisplayName: 'Medicines', orderableCategoryDisplayOrder: 3 },
+  ];
+  const eligible = [
+    {
+      orderable: {
+        id: 'product',
+        productCode: 'MED',
+        fullProductName: 'Medicine',
+        description: null,
+        programs,
+      },
+      lot: null,
+      stockOnHand: 5,
+      stockCardId: 'card',
+      active: true,
+    },
+  ];
   const saved = await writeInventoryLocal(
     value,
     undefined,
     undefined,
-    inventoryReference(value, [], []),
+    inventoryReference(value, eligible, []),
   );
-  expect(await readInventoryReference(value)).toBeDefined();
+  expect(await readInventoryReference(value)).toMatchObject({ eligible });
   await clearInventoryLocal('d', saved?.revision);
   expect(await readInventoryLocal('d')).toBeUndefined();
   expect(await getLocalDb().table(LOCAL_TABLES.physicalInventoryReference).count()).toBe(0);

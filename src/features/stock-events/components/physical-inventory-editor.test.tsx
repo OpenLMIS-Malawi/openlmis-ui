@@ -319,11 +319,12 @@ it('writes removal of the last locally added line so it cannot return on reopen'
     savedAt: 1,
   });
   const user = userEvent.setup();
-  const view = setup();
+  const view = setup({ size: 20, page: 1 });
   view.client.setQueryData(eligibleInventoryProductsOptions(draft).queryKey, [...stock, local]);
-  await screen.findByRole('textbox', { name: 'stock-events.field-of' });
   await user.click(
-    screen.getByRole('button', { name: 'stock-events.field-of:physical-inventory.delete-row' }),
+    await screen.findByRole('button', {
+      name: 'stock-events.field-of:physical-inventory.delete-row',
+    }),
   );
   await waitFor(() =>
     expect(writeInventoryLocal).toHaveBeenLastCalledWith(
@@ -747,7 +748,12 @@ it('moves focus to the next count when removing a just-added row', async () => {
   const local = {
     ...buildInventoryLines(stock, [])[0],
     key: 'C|none',
-    orderable: { ...stock[0].orderable, id: 'C', productCode: '0', fullProductName: 'New Product' },
+    orderable: {
+      ...stock[0].orderable,
+      id: 'C',
+      productCode: '0',
+      fullProductName: '0 New Product',
+    },
     stockCardId: null,
     stockOnHand: null,
     justAdded: true,
@@ -809,7 +815,7 @@ it('keeps sorting and paging stable during count entry while progress and saved 
     ),
   );
 });
-it('updates the phone card unaccounted error and summary when reasons change without Submit', async () => {
+it('updates phone card count validity as reasons change', async () => {
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(390);
   const { fetchValidReasons } = await import('@/features/reference-data/api/api');
   vi.mocked(fetchValidReasons).mockResolvedValueOnce([
@@ -828,7 +834,9 @@ it('updates the phone card unaccounted error and summary when reasons change wit
   const user = userEvent.setup();
   setup();
   const input = await screen.findByRole('textbox', { name: 'stock-events.field-of' });
+  await user.clear(input);
   await user.type(input, '7');
+  expect(input).toHaveAttribute('aria-invalid', 'true');
   expect(input).toHaveAttribute('aria-describedby');
   await user.click(screen.getByRole('button', { name: /physical-inventory.reasons/ }));
   const dialog = screen.getByRole('dialog');
@@ -838,9 +846,20 @@ it('updates the phone card unaccounted error and summary when reasons change wit
   await user.click(within(dialog).getByRole('button', { name: 'stock-events.add' }));
   await user.click(within(dialog).getByRole('button', { name: 'physical-inventory.update' }));
   expect(input).not.toHaveAttribute('aria-describedby');
-  expect(screen.getByRole('button', { name: /physical-inventory.reasons/ })).toHaveTextContent(
-    'Found',
-  );
+  expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  const reasons = screen.getByRole('button', { name: /physical-inventory.reasons/ });
+  expect(reasons).toHaveTextContent('Found');
+  expect(reasons).not.toHaveAttribute('aria-invalid', 'true');
+
+  await user.click(reasons);
+  const reopened = screen.getByRole('dialog');
+  const quantity = within(reopened).getByRole('textbox', { name: 'Found' });
+  await user.clear(quantity);
+  await user.type(quantity, '1');
+  await user.click(within(reopened).getByRole('button', { name: 'physical-inventory.update' }));
+  await user.click(await screen.findByRole('button', { name: 'stock-events.confirm' }));
+  expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(reasons).toHaveAttribute('aria-invalid', 'true');
 });
 
 it('deletes after a persistence failure without prompting to discard saved server work', async () => {
@@ -1062,7 +1081,7 @@ it.each([false, true])(
     await user.click(within(dialog).getByRole('combobox', { name: 'stock-events.lot-code' }));
     await user.click(
       screen.getByRole('option', {
-        name: newLot ? 'physical-inventory.add-new-lot' : 'stock-events.no-lot-defined',
+        name: newLot ? 'physical-inventory.add-new-lot' : 'stock-events.no-batch-defined',
       }),
     );
     if (newLot)

@@ -125,7 +125,9 @@ export function DeviceEventRecovery({
       const context = createStockEventContext(event);
       if (choice === 'resend' && !canSend) return false;
       if (choice === 'copy')
-        return event.error ? copyRefusedEvent(context, event.error) : undefined;
+        return event.error && EVENT_KINDS[event.kind].editorRoute
+          ? copyRefusedEvent(context, event.error)
+          : undefined;
       return resolveUncertain(context, event as QueuedStockEvent, choice);
     },
     retry: false,
@@ -143,6 +145,7 @@ export function DeviceEventRecovery({
   const { measure, cards: compact } = useDialogCardLayout('xl');
   const act = async (confirmation: RecoveryConfirmation) => {
     const { choice, event } = confirmation;
+    const editorRoute = EVENT_KINDS[event.kind].editorRoute;
     try {
       const changed = await operation.mutateAsync(confirmation);
       if (!operation.isCurrent()) return;
@@ -154,9 +157,9 @@ export function DeviceEventRecovery({
         }
         if (choice === 'resend') announceDeviceSave('offline-events.status-queued');
         if (choice === 'copy' && onCopied) onCopied();
-        else if (choice === 'copy')
+        else if (choice === 'copy' && editorRoute)
           await navigate({
-            to: EVENT_KINDS[event.kind].editorRoute,
+            to: editorRoute,
             params: { programId: event.programId },
             replace: true,
           });
@@ -247,7 +250,7 @@ export function DeviceEventRecovery({
           },
         ]
       : []),
-    ...(event.status === 'refused'
+    ...(event.status === 'refused' && EVENT_KINDS[event.kind].editorRoute
       ? [
           {
             id: 'copy',

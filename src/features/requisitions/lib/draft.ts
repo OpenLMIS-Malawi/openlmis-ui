@@ -1,3 +1,8 @@
+import type { requisitionCapabilities } from '@/features/requisitions/lib/capabilities';
+import {
+  defaultMalawiLine,
+  type MalawiLineDefaults,
+} from '@/features/requisitions/lib/malawi-line-defaults';
 import {
   applyPatientChanges,
   type PatientChanges,
@@ -38,6 +43,32 @@ export function buildRequisitionDraft(record: RequisitionRecord): RequisitionDra
     datePhysicalStockCountCompleted: record.datePhysicalStockCountCompleted ?? null,
   };
 }
+export function draftForPermittedFields(
+  draft: RequisitionDraft,
+  policy: ReturnType<typeof requisitionCapabilities>,
+): RequisitionDraft {
+  const fields = new Set(policy.editableColumns);
+  fields.delete('skipped');
+  if (fields.has('totalLossesAndAdjustments')) fields.add('stockAdjustments');
+  if (policy.skipLines || policy.addFullSupplyProduct || policy.addNonFullSupplyProduct)
+    fields.add('skipped');
+  return {
+    ...draft,
+    lines: Object.fromEntries(
+      Object.entries(draft.lines).map(([id, changes]) => [
+        id,
+        Object.fromEntries(Object.entries(changes).filter(([field]) => fields.has(field))),
+      ]),
+    ),
+    patients: policy.patientsEditable ? draft.patients : null,
+    addedLines:
+      !policy.approver && (policy.addFullSupplyProduct || policy.addNonFullSupplyProduct)
+        ? draft.addedLines
+        : [],
+    removedLineIds: policy.editable && !policy.approver ? draft.removedLineIds : [],
+  };
+}
+
 function editableChanges(record: RequisitionRecord, changes: LineDraft) {
   return Object.fromEntries(
     Object.entries(changes).filter(
@@ -80,6 +111,7 @@ export function rebaseRequisitionDraft(
   record: RequisitionRecord,
   draft: RequisitionDraft,
   patients = parsePatients(record.patientsData),
+  defaults?: MalawiLineDefaults,
 ): RequisitionDraft {
   const saved = new Map(record.requisitionLineItems.map((line) => [line.id, line]));
   const removed = new Set(draft.removedLineIds);
@@ -94,8 +126,9 @@ export function rebaseRequisitionDraft(
   const available = new Map([...saved, ...addedLines.map((line) => [line.id, line] as const)]);
   const lines = Object.fromEntries(
     Object.entries(draft.lines).flatMap(([id, values]) => {
-      const base = available.get(id);
-      if (!base) return [];
+      const raw = available.get(id);
+      if (!raw) return [];
+      const base = defaultMalawiLine(raw, record.template, defaults);
       const editable = editableChanges(record, values);
       const normalized = normalizedChanges(record, editable);
       const changed = Object.fromEntries(
@@ -124,9 +157,10 @@ export function applyRequisitionDraft(
   record: RequisitionRecord,
   draft: RequisitionDraft,
   patients?: PatientsData,
+  defaults?: MalawiLineDefaults,
 ): RequisitionRecord {
   const basePatients = patients ?? parsePatients(record.patientsData);
-  const current = rebaseRequisitionDraft(record, draft, basePatients);
+  const current = rebaseRequisitionDraft(record, draft, basePatients, defaults);
   const removed = new Set(current.removedLineIds);
   return {
     ...record,
@@ -138,7 +172,10 @@ export function applyRequisitionDraft(
     datePhysicalStockCountCompleted: current.datePhysicalStockCountCompleted,
     requisitionLineItems: [...record.requisitionLineItems, ...current.addedLines]
       .filter((line) => !removed.has(line.id))
-      .map((line) => ({ ...line, ...normalizedChanges(record, current.lines[line.id] ?? {}) })),
+      .map((line) => ({
+        ...defaultMalawiLine(line, record.template, defaults),
+        ...normalizedChanges(record, current.lines[line.id] ?? {}),
+      })),
   };
 }
 export function canSkipLine(
@@ -146,7 +183,9 @@ export function canSkipLine(
   template: RequisitionTemplate,
   context: ColumnContext,
 ) {
+  if (!['INITIATED', 'SUBMITTED', 'REJECTED'].includes(context.status)) return false;
   return compileColumns(template, context).every(({ name }) => {
+    if (context.emergency && name === 'beginningBalance') return true;
     const column = template.columnsMap[name];
     if (!column) return true;
     if (

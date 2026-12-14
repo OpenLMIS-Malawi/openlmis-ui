@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from 'react';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   RecordSummary,
@@ -17,14 +17,14 @@ import { orEmpty } from '@/lib/empty-value';
 
 export const OrderHeader = memo(function OrderHeader({
   order,
-  cceStatus,
+  kind = 'order',
 }: {
   order: Order;
-  cceStatus?: ReactNode;
+  kind?: 'order' | 'shipment';
 }) {
   const { t, i18n } = useTranslation();
   const timeZone = useDeploymentTimeZone();
-  const shipment = cceStatus !== undefined;
+  const shipment = kind === 'shipment';
   return (
     <RecordSummary aria-label={shipment ? t('orders.shipment.crumb') : undefined}>
       {shipment ? (
@@ -63,14 +63,9 @@ export const OrderHeader = memo(function OrderHeader({
           {order.program.name ?? order.program.id}
         </RecordSummaryField>
         {shipment ? (
-          <>
-            <RecordSummaryField label={t('orders.shipment.facility')}>
-              {order.requestingFacility.name ?? order.requestingFacility.id}
-            </RecordSummaryField>
-            <RecordSummaryField label={t('orders.shipment.cce-status')}>
-              {cceStatus}
-            </RecordSummaryField>
-          </>
+          <RecordSummaryField label={t('orders.shipment.facility')}>
+            {order.requestingFacility.name ?? order.requestingFacility.id}
+          </RecordSummaryField>
         ) : (
           <RecordSummaryField label={t('orders.edit.supplying-facility')}>
             {order.supplyingFacility.name ?? order.supplyingFacility.id}
@@ -102,10 +97,7 @@ export function OrderHeaderSkeleton({ kind = 'order' }: { kind?: 'order' | 'ship
           <RecordSummaryFieldSkeleton key={key} label={t(`orders.edit.${key}`)} />
         ))}
         {kind === 'shipment' ? (
-          <>
-            <RecordSummaryFieldSkeleton label={t('orders.shipment.facility')} />
-            <RecordSummaryFieldSkeleton label={t('orders.shipment.cce-status')} />
-          </>
+          <RecordSummaryFieldSkeleton label={t('orders.shipment.facility')} />
         ) : (
           <RecordSummaryFieldSkeleton label={t('orders.edit.supplying-facility')} />
         )}

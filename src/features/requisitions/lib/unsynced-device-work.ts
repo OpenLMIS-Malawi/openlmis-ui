@@ -1,5 +1,6 @@
 import type { BatchLocalDraft } from '@/features/requisitions/hooks/use-batch-drafts';
 import type { RequisitionLocalDraft } from '@/features/requisitions/hooks/use-requisition-draft';
+import { BATCH_DRAFT_VERSIONS } from '@/features/requisitions/lib/batch-types';
 import { getLocalDb, getLocalDbUserId, LOCAL_TABLES } from '@/integrations/local-db';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 
@@ -38,11 +39,15 @@ export function countUnsyncedRequisitionDrafts() {
     hasUnsyncedRequisitionDraft,
   );
 }
+export function hasUnsyncedBatchDraft(row: BatchLocalDraft) {
+  return (
+    !!row.bulkZero || Object.keys(row.approvedQuantities).length > 0 || !!row.unresolvedApproval
+  );
+}
+
 export function countUnsyncedBatchDrafts() {
   return countOwnedRows<BatchLocalDraft>(
     LOCAL_TABLES.requisitionBatchDrafts,
-    (row) =>
-      row.formatVersion === 1 &&
-      (Object.keys(row.approvedQuantities).length > 0 || row.unresolvedApproval),
+    (row) => BATCH_DRAFT_VERSIONS.includes(row.formatVersion) && hasUnsyncedBatchDraft(row),
   );
 }

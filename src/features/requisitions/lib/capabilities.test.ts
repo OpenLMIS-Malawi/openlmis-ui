@@ -106,7 +106,7 @@ it('predicts approval at the current node, independently from facility APPROVE u
     policy({ ...approval, program: { id: 'program', name: 'TB Monthly' } }).editableColumns,
   ).toEqual(['approvedQuantity', 'remarks']);
 });
-it('limits product additions and line skipping, including approver unskip', () => {
+it('limits product additions and line skipping, by facility rights and status', () => {
   expect(policy({ emergency: true })).toMatchObject({
     addFullSupplyProduct: true,
     skipLines: false,
@@ -118,56 +118,24 @@ it('limits product additions and line skipping, including approver unskip', () =
   expect(
     policy({ program: { id: 'program', showNonFullSupplyTab: false } }).addNonFullSupplyProduct,
   ).toBe(false);
-  expect(policy({ status: 'IN_APPROVAL', grants: ['REQUISITION_APPROVE'] })).toMatchObject({
-    skipLines: false,
-    addFullSupplyProduct: false,
+  expect(policy({ status: 'SUBMITTED', grants: ['REQUISITION_AUTHORIZE'] })).toMatchObject({
+    skipLines: true,
+    addFullSupplyProduct: true,
   });
-  expect(
-    policy({ status: 'IN_APPROVAL', grants: ['REQUISITION_APPROVE'], unskipWhenApproving: true }),
-  ).toMatchObject({ addFullSupplyProduct: true, addNonFullSupplyProduct: false });
-  expect(
-    policy({
-      status: 'IN_APPROVAL',
-      grants: ['REQUISITION_APPROVE'],
-      unskipWhenApproving: true,
-      emergency: true,
-    }).addFullSupplyProduct,
-  ).toBe(false);
-  expect(
-    policy({
-      status: 'IN_APPROVAL',
-      grants: ['REQUISITION_APPROVE'],
-      unskipWhenApproving: true,
-      template: {
-        columnsMap: {
-          skipped: column('skipped', 0, {
-            isDisplayed: false,
-            option: { optionName: 'hideSkippedLineItems' },
-          }),
-        },
-      },
-    }),
-  ).toMatchObject({ addFullSupplyProduct: true, skipLines: false });
-  expect(
-    policy({
-      status: 'IN_APPROVAL',
-      unskipWhenApproving: true,
-      unskipSettingFailed: true,
-      approvalNodes: [],
-    }).addFullSupplyProduct,
-  ).toBe(false);
-  expect(
-    policy({ status: 'IN_APPROVAL', grants: ['REQUISITION_APPROVE'], unskipWhenApproving: true })
-      .skipLines,
-  ).toBe(true);
-  expect(
-    requisitionCapabilities({
-      ...context,
-      status: 'IN_APPROVAL',
-      grants: ['REQUISITION_APPROVE'],
-      unskipWhenApproving: true,
-    }).skipLines,
-  ).toBe(true);
+  for (const status of ['AUTHORIZED', 'IN_APPROVAL'] as const) {
+    expect(
+      policy({
+        status,
+        grants: ['REQUISITION_APPROVE'],
+        unskipWhenApproving: true,
+        program: { id: 'program', code: 'tb' },
+      }),
+    ).toMatchObject({
+      skipLines: false,
+      addFullSupplyProduct: false,
+      addNonFullSupplyProduct: false,
+    });
+  }
 });
 
 it('offers Show Skipped Items and product search as legacy: submitters, authorizers, or anyone when unskip is on or unread', () => {
@@ -264,4 +232,55 @@ it('keeps calculated losses read-only for creators', () => {
       },
     }).editableColumns,
   ).not.toContain('totalLossesAndAdjustments');
+});
+
+it('allows non-TB In Approval workflow actions while restricting its product edits', () => {
+  const approval = { status: 'IN_APPROVAL' as const, grants: ['REQUISITION_APPROVE'] };
+  expect(policy(approval)).toMatchObject({
+    approver: true,
+    editableColumns: [],
+    actions: ['sync', 'approve', 'reject', 'print'],
+  });
+  expect(policy({ ...approval, program: { id: 'program', code: 'tb' } }).editableColumns).toEqual([
+    'approvedQuantity',
+    'remarks',
+  ]);
+  expect(policy({ ...approval, program: { id: 'program', code: 'TB' } }).editableColumns).toEqual(
+    [],
+  );
+  expect(policy({ ...approval, currentNodeId: 'other' }).actions).toEqual(['print']);
+});
+
+it('keeps Beginning Balance read-only for a creator or authorizer', () => {
+  const template = {
+    columnsMap: {
+      requestedQuantity: column('requestedQuantity', 0, { source: 'USER_INPUT' }),
+      beginningBalance: column('beginningBalance', 1, { source: 'USER_INPUT' }),
+    },
+  };
+  expect(policy({ template }).editableColumns).toEqual(['requestedQuantity']);
+  expect(
+    policy({ template, status: 'SUBMITTED', grants: ['REQUISITION_AUTHORIZE'] }).editableColumns,
+  ).toEqual(['requestedQuantity']);
+});
+
+it('offers Set All To 0 only for the current Authorized approver and a displayed column', () => {
+  const template = {
+    columnsMap: { approvedQuantity: column('approvedQuantity', 0, { source: 'USER_INPUT' }) },
+  };
+  const authorized = { status: 'AUTHORIZED' as const, template };
+  expect(policy(authorized).setAllApprovedZero).toBe(true);
+  expect(
+    policy({ ...authorized, template: { ...template, patientsTabEnabled: true } })
+      .setAllApprovedZero,
+  ).toBe(false);
+  expect(policy({ ...authorized, currentNodeId: 'other' }).setAllApprovedZero).toBe(false);
+  expect(policy({ ...authorized, template: context.template }).setAllApprovedZero).toBe(false);
+  expect(
+    policy({
+      ...authorized,
+      status: 'IN_APPROVAL',
+      program: { id: 'program', code: 'tb' },
+    }).setAllApprovedZero,
+  ).toBe(false);
 });

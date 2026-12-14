@@ -34,8 +34,11 @@ import { expectRouteWarning } from '@/test-utils/expect-route-warning';
 import { seedHomeStock } from '@/test-utils/home-stock';
 import { httpError } from '@/test-utils/http-error';
 
+const { fetchStockThresholds } = vi.hoisted(() => ({ fetchStockThresholds: vi.fn() }));
+
 vi.mock('@/features/reference-data/api/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/reference-data/api/api')>()),
+  fetchFacilityTypeStockThresholds: fetchStockThresholds,
   fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
   fetchUserRecord: vi.fn(async () => ({
     id: USER,
@@ -234,10 +237,15 @@ describe('stock card route', () => {
       expect(caught).toHaveProperty('message', 'Missing right STOCK_CARDS_VIEW');
     });
     vi.mocked(fetchPermissionStrings).mockResolvedValue(permissions);
+    vi.mocked(fetchStockCard).mockResolvedValue({
+      ...card,
+      facility: { ...card.facility, type: { code: 'HC' } },
+    });
     renderRoute(path(), undefined, { onCaughtError });
     expect(await screen.findByRole('heading', { name: 'no-access.title' })).toBeInTheDocument();
     expect(screen.queryByText('Vaccine - each')).not.toBeInTheDocument();
     expect(onCaughtError).toHaveBeenCalled();
+    expect(fetchStockThresholds).not.toHaveBeenCalled();
     assertRouteWarning();
   });
 
@@ -324,6 +332,57 @@ const manyLines = Array.from({ length: 25 }, (_, index) => ({
 }));
 
 describe('stock card display and paging', () => {
+  it.each([
+    { minPeriodsOfStock: 3, maxPeriodsOfStock: null, shown: 'min', omitted: 'max', value: '3' },
+    { minPeriodsOfStock: 0, maxPeriodsOfStock: 7, shown: 'max', omitted: 'min', value: '7' },
+  ])(
+    'adds an available $shown threshold without waiting to show history',
+    async ({ minPeriodsOfStock, maxPeriodsOfStock, shown, omitted, value }) => {
+      const pending = Promise.withResolvers<{
+        minPeriodsOfStock: number;
+        maxPeriodsOfStock: number | null;
+      }>();
+      fetchStockThresholds.mockReturnValue(pending.promise);
+      vi.mocked(fetchStockCard).mockResolvedValue({
+        ...card,
+        facility: { ...card.facility, type: { code: 'HC' } },
+        lineItems: [{ ...card.lineItems[0], username: 'Store Clerk' }],
+      });
+      renderRoute();
+      const header = await screen.findByRole('region', { name: 'Vaccine - each' });
+      expect(await screen.findByText('Store Clerk')).toBeInTheDocument();
+      expect(
+        within(header).queryByText(`stock-card.${shown}-periods-of-stock`),
+      ).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(fetchStockThresholds).toHaveBeenCalledWith(
+          { facilityType: 'HC', program: 'PRG001', orderableId: 'o1' },
+          expect.any(AbortSignal),
+        ),
+      );
+      await act(async () => pending.resolve({ minPeriodsOfStock, maxPeriodsOfStock }));
+      await within(header).findByText(`stock-card.${shown}-periods-of-stock`);
+      expect(within(header).getByText(value)).toBeVisible();
+      expect(
+        within(header).queryByText(`stock-card.${omitted}-periods-of-stock`),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('keeps card history available after a failed threshold lookup', async () => {
+    fetchStockThresholds.mockRejectedValue(httpError(500));
+    vi.mocked(fetchStockCard).mockResolvedValue({
+      ...card,
+      facility: { ...card.facility, type: { code: 'HC' } },
+      lineItems: [{ ...card.lineItems[0], username: 'Store Clerk' }],
+    });
+    renderRoute();
+    await waitFor(() => expect(fetchStockThresholds).toHaveBeenCalledOnce());
+    expect(await screen.findByText('Store Clerk')).toBeInTheDocument();
+    expect(screen.queryByText('stock-card.min-periods-of-stock')).not.toBeInTheDocument();
+    expect(screen.queryByText('stock-card.max-periods-of-stock')).not.toBeInTheDocument();
+  });
+
   it('shows header fields in legacy order, with a lot and the stored expiry day', async () => {
     renderRoute();
     const header = await screen.findByRole('region', { name: 'Vaccine - each' });

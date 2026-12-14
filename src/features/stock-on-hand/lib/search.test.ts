@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   showsInactive,
   stockOnHandSearchSchema,
-  toSummariesQuery,
+  stockSummaryProjection,
 } from '@/features/stock-on-hand/lib/search';
 
 const FACILITY = 'e6799d64-d10d-4011-b8c2-0e4d4a3f65ce';
@@ -50,29 +50,25 @@ describe('showsInactive', () => {
   });
 });
 
-describe('toSummariesQuery', () => {
-  it('asks for one zero-based page of products with stock cards, for the facility and program', () => {
-    expect(
-      toSummariesQuery({ page: 3, size: 20 }, { facilityId: FACILITY, programId: PROGRAM }),
-    ).toEqual({
-      facilityId: FACILITY,
-      programId: PROGRAM,
-      nonEmptyOnly: true,
+describe('stockSummaryProjection', () => {
+  it('uses zero-based paging for local results', () => {
+    expect(stockSummaryProjection({ page: 3, size: 20 })).toEqual({
+      includeInactive: true,
       page: 2,
       size: 20,
     });
   });
 
-  it('sends the product and lot filters under the names the server reads', () => {
+  it('keeps all filters in the local projection', () => {
     expect(
-      toSummariesQuery(
-        { productCode: 'C1', productName: 'Levo', lotCode: 'L-1', includeInactive: false },
-        { facilityId: FACILITY, programId: PROGRAM },
-      ),
+      stockSummaryProjection({
+        productCode: 'C1',
+        productName: 'Levo',
+        lotCode: 'L-1',
+        includeInactive: false,
+      }),
     ).toEqual({
-      facilityId: FACILITY,
-      programId: PROGRAM,
-      nonEmptyOnly: true,
+      includeInactive: false,
       page: 0,
       size: 10,
       orderableCode: 'C1',
@@ -82,8 +78,6 @@ describe('toSummariesQuery', () => {
   });
 
   it('trims the filters', () => {
-    expect(
-      toSummariesQuery({ productCode: ' C1 ' }, { facilityId: FACILITY, programId: PROGRAM }),
-    ).toMatchObject({ orderableCode: 'C1' });
+    expect(stockSummaryProjection({ productCode: ' C1 ' })).toMatchObject({ orderableCode: 'C1' });
   });
 });

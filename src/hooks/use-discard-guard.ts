@@ -8,6 +8,7 @@ type DiscardGuardOptions = {
   allowLeave?: () => boolean;
   /** Holds leaving during a save; it goes ahead once nothing is unsaved. */
   pending?: boolean;
+  leavesSamePage?: (current: Record<string, unknown>, next: Record<string, unknown>) => boolean;
   flushBeforeLeave?: () => Promise<boolean>;
 };
 
@@ -16,7 +17,7 @@ type PendingLeave = { proceed: () => void; intent: LeaveIntent; scope: number };
 /** While there are unsaved changes, leaving the page or signing out asks first; the dialog's props. */
 export function useDiscardGuard(
   dirty: boolean,
-  { allowLeave, pending = false, flushBeforeLeave }: DiscardGuardOptions = {},
+  { allowLeave, pending = false, leavesSamePage, flushBeforeLeave }: DiscardGuardOptions = {},
 ) {
   const deviceDraft = !!flushBeforeLeave;
   const leaving = allowLeave?.() ?? false;
@@ -27,7 +28,8 @@ export function useDiscardGuard(
     shouldBlockFn: async ({ current, next, action }) => {
       if (
         allowLeave?.() ||
-        current.pathname.replace(/%2c/gi, ',') === next.pathname.replace(/%2c/gi, ',') ||
+        (current.pathname.replace(/%2c/gi, ',') === next.pathname.replace(/%2c/gi, ',') &&
+          !leavesSamePage?.(current.search, next.search)) ||
         next.pathname === '/login'
       )
         return false;

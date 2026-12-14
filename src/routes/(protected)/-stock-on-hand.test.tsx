@@ -32,8 +32,9 @@ import {
   fetchUserRecord,
 } from '@/features/reference-data/api/api';
 import { minimalFacilitiesOptions } from '@/features/reference-data/api/queries';
+import { invalidateAcceptedStockEvent } from '@/features/stock-events/lib/refresh-after-stock-event-accepted';
 import { fetchStockCardSummaries, fetchStockOnHandReport } from '@/features/stock-on-hand/api/api';
-import type { StockCardSummary, StockOnHandPage } from '@/features/stock-on-hand/lib/types';
+import type { StockCardSummary, StockOnHandSource } from '@/features/stock-on-hand/lib/types';
 import { getLocalDb, LOCAL_TABLES } from '@/integrations/local-db';
 import { downloadFile } from '@/lib/download-file';
 import { EMPTY_VALUE } from '@/lib/empty-value';
@@ -314,15 +315,18 @@ describe('stock on hand page', () => {
     expect(await screen.findAllByText('Levonorgestrel')).not.toHaveLength(0);
     expect(screen.getByText('LOT-A')).toBeInTheDocument();
     expect(screen.getByText('stock-on-hand.no-lot')).toBeInTheDocument();
-    expect(fetchStockCardSummaries).toHaveBeenCalledWith({
-      facilityId: HOME,
-      programId: FP,
-      nonEmptyOnly: true,
-      page: 0,
-      size: 10,
-    });
-    expect(fetchOrderablesByIds).toHaveBeenCalledWith(['o1']);
-    expect(fetchLotsByIds).toHaveBeenCalledWith(['l1']);
+    expect(fetchStockCardSummaries).toHaveBeenCalledWith(
+      {
+        facilityId: HOME,
+        programId: FP,
+        nonEmptyOnly: true,
+        page: 0,
+        size: 100,
+      },
+      expect.any(AbortSignal),
+    );
+    expect(fetchOrderablesByIds).toHaveBeenCalledWith(['o1'], { signal: expect.any(AbortSignal) });
+    expect(fetchLotsByIds).toHaveBeenCalledWith(['l1'], { signal: expect.any(AbortSignal) });
   });
 
   it('opens a supervised home-only program link as my facility and lists stock', async () => {
@@ -338,13 +342,16 @@ describe('stock on hand page', () => {
       'Family Planning',
     );
     expect(screen.queryByText('stock-on-hand.refused-title')).not.toBeInTheDocument();
-    expect(fetchStockCardSummaries).toHaveBeenCalledWith({
-      facilityId: HOME,
-      programId: FP,
-      nonEmptyOnly: true,
-      page: 0,
-      size: 10,
-    });
+    expect(fetchStockCardSummaries).toHaveBeenCalledWith(
+      {
+        facilityId: HOME,
+        programId: FP,
+        nonEmptyOnly: true,
+        page: 0,
+        size: 100,
+      },
+      expect.any(AbortSignal),
+    );
     await userEvent.click(screen.getByRole('button', { name: 'facility-program.search' }));
     await waitFor(() => expect(fetchStockCardSummaries).toHaveBeenCalledTimes(2));
   });
@@ -386,8 +393,12 @@ describe('stock on hand page', () => {
     vi.mocked(fetchMinimalFacilities).mockReturnValue(new Promise(() => {}));
     renderRoute(appliedPath());
 
-    await waitFor(() => expect(fetchOrderablesByIds).toHaveBeenCalledWith(['o1']));
-    expect(fetchLotsByIds).toHaveBeenCalledWith(['l1']);
+    await waitFor(() =>
+      expect(fetchOrderablesByIds).toHaveBeenCalledWith(['o1'], {
+        signal: expect.any(AbortSignal),
+      }),
+    );
+    expect(fetchLotsByIds).toHaveBeenCalledWith(['l1'], { signal: expect.any(AbortSignal) });
   });
 
   it('keeps the page closed to a user without the right', async () => {
@@ -396,7 +407,7 @@ describe('stock on hand page', () => {
       expect(caught).toHaveProperty('message', 'Missing right STOCK_CARDS_VIEW');
     });
     vi.mocked(fetchPermissionStrings).mockResolvedValue(['USERS_MANAGE']);
-    const matchId = `/(protected)/_protected/stock-management/stock-on-hand/stock-management/stock-on-hand${JSON.stringify({ search: { mode: 'my', programId: FP, facilityId: HOME } })}`;
+    const matchId = `/(protected)/_protected/stock-management/stock-on-hand/stock-management/stock-on-hand${JSON.stringify({ selection: { mode: 'my', programId: FP, facilityId: HOME } })}`;
     const assertRouteWarning = expectRouteWarning(matchId);
     const { router } = renderRoute(appliedPath(), undefined, undefined, { onCaughtError });
 
@@ -498,7 +509,7 @@ describe('stock on hand page', () => {
     expect(screen.getByRole('button', { name: 'stock-on-hand.print' })).toBeDisabled();
   });
 
-  it('prints the whole facility and program in the unit shown', async () => {
+  it('prints the whole facility and program independently of the displayed unit', async () => {
     const user = userEvent.setup();
     const report = new Blob(['%PDF']);
     vi.mocked(fetchStockOnHandReport).mockResolvedValue(report);
@@ -516,9 +527,7 @@ describe('stock on hand page', () => {
     await waitFor(() =>
       expect(downloadFile).toHaveBeenCalledWith(report, 'stock-on-hand-HC01-PRG001.pdf'),
     );
-    expect(fetchStockOnHandReport).toHaveBeenCalledWith(
-      expect.objectContaining({ programId: FP, facilityId: HOME, showInDoses: false }),
-    );
+    expect(fetchStockOnHandReport).toHaveBeenCalledWith({ programId: FP, facilityId: HOME });
     expect(toast.success).toHaveBeenCalled();
   });
 
@@ -581,31 +590,56 @@ describe('stock on hand page', () => {
     onTestFinished(() => {
       delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
     });
-    vi.mocked(fetchStockCardSummaries).mockImplementation(async ({ page: number }) => ({
-      content: [summary],
-      totalElements: 3,
-      totalPages: 3,
-      number,
-      size: 1,
-    }));
+    vi.mocked(fetchStockCardSummaries).mockResolvedValue(
+      page([
+        summary,
+        {
+          ...summary,
+          orderable: { id: 'o2' },
+          canFulfillForMe: [{ ...summary.canFulfillForMe[0], orderable: { id: 'o2' } }],
+        },
+      ]),
+    );
+    vi.mocked(fetchOrderablesByIds).mockResolvedValue([
+      { id: 'o1', productCode: 'C1', fullProductName: 'Levonorgestrel', description: null },
+      { id: 'o2', productCode: 'C2', fullProductName: 'Levo substitute', description: null },
+    ]);
     const { router } = renderRoute(appliedPath(HOME, FP, 'my', '&size=1&page=2'));
-    await screen.findAllByText('Levonorgestrel');
+    await screen.findAllByText('Levo substitute');
 
     await user.type(
       screen.getByRole('textbox', { name: 'stock-on-hand.search-product-name' }),
       'L',
     );
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('page'));
-    await waitFor(() =>
-      expect(fetchStockCardSummaries).toHaveBeenLastCalledWith(
-        expect.objectContaining({ page: 0, orderableName: 'L' }),
-      ),
-    );
+    expect(fetchStockCardSummaries).toHaveBeenCalledTimes(1);
     await screen.findAllByText('Levonorgestrel');
     expect(scrollIntoView).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Next Page' }));
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+    expect(fetchStockCardSummaries).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a loading error when a later summary page fails', async () => {
+    vi.mocked(fetchStockCardSummaries).mockImplementation(async ({ page: number }) => {
+      if (number === 1) throw httpError(500, { message: 'Page failed' });
+      return { ...page([summary]), totalElements: 3, totalPages: 3 };
+    });
+    renderRoute(appliedPath(), undefined, undefined, { onCaughtError: vi.fn() });
+
+    expect(await screen.findByText('stock-on-hand.error-title')).toBeInTheDocument();
+    expect(screen.queryByText('Levonorgestrel')).not.toBeInTheDocument();
+    expect(fetchOrderablesByIds).not.toHaveBeenCalled();
+  });
+
+  it('refreshes the complete scope after an accepted stock event', async () => {
+    const { queryClient } = renderRoute(appliedPath());
+    await screen.findAllByText('Levonorgestrel');
+    expect(fetchStockCardSummaries).toHaveBeenCalledTimes(1);
+
+    act(() => invalidateAcceptedStockEvent(queryClient));
+    await waitFor(() => expect(fetchStockCardSummaries).toHaveBeenCalledTimes(2));
   });
 
   it('goes back to the last page when the page asked for is past the end', async () => {
@@ -806,9 +840,7 @@ describe('stock on hand View', () => {
         width,
       } as DOMRect);
       substituteFixture();
-      renderRoute(
-        appliedPath(HOME, FP, 'my', '&page=2&size=20&productCode=C1&productName=Levo&lotCode=LOT'),
-      );
+      renderRoute(appliedPath(HOME, FP, 'my', '&size=20&productCode=C1&productName=Levo'));
       await screen.findAllByText('Levonorgestrel');
       const view = screen.getAllByRole('button', {
         name: 'stock-on-hand.view-card',
@@ -824,11 +856,9 @@ describe('stock on hand View', () => {
           mode: 'my',
           facilityId: HOME,
           programId: FP,
-          page: '2',
           size: '20',
           productCode: 'C1',
           productName: 'Levo',
-          lotCode: 'LOT',
         });
       }
     },
@@ -999,23 +1029,27 @@ it('keeps the offline Stock On Hand snapshot notice visible while stock refetche
   const notice = (await screen.findByText('stock-on-hand.offline-snapshot')).closest(
     '[role="note"]',
   );
+  expect(screen.getByRole('button', { name: 'stock-on-hand.print' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   await waitFor(() => expect(client.isFetching()).toBe(0));
-  const query = client.getQueryCache().find<StockOnHandPage>({
+  const query = client.getQueryCache().find<StockOnHandSource>({
     queryKey: [],
     exact: false,
-    predicate: (query) => Boolean((query.state.data as StockOnHandPage | undefined)?.device),
+    predicate: (query) => Boolean((query.state.data as StockOnHandSource | undefined)?.device),
   });
   if (!query?.state.data) throw new Error('Expected downloaded stock in the query cache');
   const snapshot = query.state.data;
-  let finish!: (value: StockOnHandPage) => void;
-  let refetch!: Promise<StockOnHandPage>;
+  let finish!: (value: StockOnHandSource) => void;
+  let refetch!: Promise<StockOnHandSource>;
   act(() => {
     refetch = client.fetchQuery({
       queryKey: query.queryKey,
       networkMode: 'always',
       staleTime: 0,
       queryFn: () =>
-        new Promise<StockOnHandPage>((resolve) => {
+        new Promise<StockOnHandSource>((resolve) => {
           finish = resolve;
         }),
     });

@@ -21,7 +21,6 @@ import { useLoginData } from '@/features/auth/store/login-data';
 import {
   approvalsOptions,
   convertCountOptions,
-  equipmentStatusCountsOptions,
   openOrdersCountOptions,
   recentRequisitionsOptions,
   requisitionStatusCountsOptions,
@@ -44,7 +43,7 @@ function toAccess(rights: ReadonlySet<string>): DashboardAccess {
     approve: rights.has(RIGHTS.requisitionApprove),
     convert: rights.has(RIGHTS.ordersEdit),
     orders: rights.has(RIGHTS.ordersView) || rights.has(RIGHTS.podsManage),
-    equipment: rights.has(RIGHTS.cceInventoryView),
+    equipment: false,
     requisitions: rights.has(RIGHTS.requisitionView),
   };
 }
@@ -60,7 +59,6 @@ export const Route = createFileRoute('/(protected)/_protected/home')({
     if (access.approve) queryClient.prefetchQuery(approvalsOptions());
     if (access.convert) queryClient.prefetchQuery(convertCountOptions());
     if (access.orders) queryClient.prefetchQuery(openOrdersCountOptions());
-    if (access.equipment) queryClient.prefetchQuery(equipmentStatusCountsOptions());
     if (access.requisitions) {
       preloadCharts();
       queryClient.prefetchQuery(recentRequisitionsOptions());

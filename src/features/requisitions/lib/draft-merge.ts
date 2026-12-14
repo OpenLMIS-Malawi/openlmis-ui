@@ -3,6 +3,10 @@ import {
   type RequisitionDraft,
   rebaseRequisitionDraft,
 } from '@/features/requisitions/lib/draft';
+import {
+  type MalawiLineDefaults,
+  withMalawiLineDefaults,
+} from '@/features/requisitions/lib/malawi-line-defaults';
 import { type PatientDisease, parsePatients } from '@/features/requisitions/lib/patients';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 
@@ -39,8 +43,8 @@ function fields(record: RequisitionRecord): DraftBaseValues {
   }
   return result;
 }
-function edits(record: RequisitionRecord, draft: RequisitionDraft) {
-  const attempted = fields(applyRequisitionDraft(record, draft));
+function edits(record: RequisitionRecord, draft: RequisitionDraft, defaults?: MalawiLineDefaults) {
+  const attempted = fields(applyRequisitionDraft(record, draft, undefined, defaults));
   const result: DraftBaseValues = {};
   for (const [id, values] of Object.entries(draft.lines))
     for (const key of Object.keys(values))
@@ -101,6 +105,7 @@ export function mergeRequisitionDraft(
   original = fresh,
   choices: Record<string, 'yours' | 'server'> = {},
   attempted?: RequisitionRecord,
+  defaults?: MalawiLineDefaults,
 ) {
   const source = {
     ...original,
@@ -116,22 +121,35 @@ export function mergeRequisitionDraft(
       }),
     ],
   };
-  const changes = edits(source, draft);
+  const changes = edits(source, draft, defaults);
+  const originalFields = defaults && fields(source);
+  const effectiveOriginal = defaults && fields(withMalawiLineDefaults(source, defaults));
+  const effectiveServer = defaults && fields(withMalawiLineDefaults(fresh, defaults));
   const server = serverFields(fresh, Object.keys(changes));
   const accepted = attempted ? serverFields(attempted, Object.keys(changes)) : undefined;
   const next = structuredClone(draft);
   const conflicts: DraftFieldConflict[] = [];
   for (const [path, yours] of Object.entries(changes)) {
     const current = server[path] ?? null;
-    const before = accepted && equal(accepted[path], current) ? current : (base[path] ?? null);
-    const changed = !(path in base) || !equal(yours, before);
+    const landed = accepted && equal(accepted[path], current);
+    const before = landed ? current : (base[path] ?? null);
+    const displayBefore =
+      !landed &&
+      effectiveOriginal &&
+      originalFields &&
+      !equal(effectiveOriginal[path], originalFields[path])
+        ? effectiveOriginal[path]
+        : before;
+    const displayCurrent =
+      !landed && effectiveServer && path in effectiveServer ? effectiveServer[path] : current;
+    const changed = !(path in base) || !equal(yours, displayBefore);
     const [kind, id, key, month] = path.split('/');
     const missingLine =
       kind === 'lines' && !fresh.requisitionLineItems.some((line) => line.id === id);
     const conflict =
       changed && (missingLine || (!equal(current, before) && !equal(current, yours)));
     if (conflict && !choices[path]) conflicts.push({ path, yours, server: current });
-    const keep = changed && !equal(current, yours) && choices[path] !== 'server';
+    const keep = changed && !equal(displayCurrent, yours) && choices[path] !== 'server';
     if (missingLine && keep && !next.addedLines.some((line) => line.id === id)) {
       const previous =
         original.requisitionLineItems.find((line) => line.id === id) ??
@@ -155,5 +173,5 @@ export function mergeRequisitionDraft(
     if (kind === 'datePhysicalStockCountCompleted' && !keep)
       next.datePhysicalStockCountCompleted = fresh.datePhysicalStockCountCompleted ?? null;
   }
-  return { draft: rebaseRequisitionDraft(fresh, next), conflicts };
+  return { draft: rebaseRequisitionDraft(fresh, next, undefined, defaults), conflicts };
 }

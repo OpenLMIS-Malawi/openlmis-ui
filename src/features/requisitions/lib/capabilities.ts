@@ -1,7 +1,9 @@
+import { isMalawiTbProgram } from '@/features/requisitions/lib/malawi-line-defaults';
 import type {
   RequisitionProgram,
   RequisitionTemplate,
 } from '@/features/requisitions/lib/requisition';
+import { compileColumns } from '@/features/requisitions/lib/template';
 import type { RequisitionStatus } from '@/lib/requisition-status';
 import { RIGHTS } from '@/lib/rights';
 
@@ -37,6 +39,8 @@ export function requisitionCapabilities(context: CapabilityContext) {
     (status === 'AUTHORIZED' || status === 'IN_APPROVAL') &&
     !!context.currentNodeId &&
     context.approvalNodes.includes(context.currentNodeId);
+  const editApprovalFields =
+    approver && (status === 'AUTHORIZED' || isMalawiTbProgram(program.code));
   const canEdit = creator || authorizer || approver;
   const legacyEditor =
     creator || authorizer || !!context.unskipWhenApproving || !!context.unskipSettingFailed;
@@ -69,12 +73,15 @@ export function requisitionCapabilities(context: CapabilityContext) {
     patientsEditable: !!template.patientsTabEnabled && (creator || authorizer),
     editableColumns: canEdit
       ? approver
-        ? approvalColumns
+        ? editApprovalFields
+          ? approvalColumns
+          : []
         : Object.values(template.columnsMap)
             .filter(
               (c) =>
                 c.isDisplayed &&
                 c.source === 'USER_INPUT' &&
+                c.name !== 'beginningBalance' &&
                 c.name !== 'approvedQuantity' &&
                 c.name !== approvalColumn &&
                 c.name !== 'remarks' &&
@@ -87,18 +94,19 @@ export function requisitionCapabilities(context: CapabilityContext) {
             .map((c) => c.name)
       : [],
     actions: allowed,
+    setAllApprovedZero:
+      approver &&
+      status === 'AUTHORIZED' &&
+      approvalColumns.includes('approvedQuantity') &&
+      compileColumns(template, { status, emergency, tab: 'fullSupply' }).some(
+        (column) => column.name === 'approvedQuantity',
+      ),
     comments:
       canEdit ||
       ((status === 'INITIATED' || status === 'REJECTED') && has(RIGHTS.requisitionAuthorize)),
-    addFullSupplyProduct:
-      ((creator || authorizer) && (emergency || unskipHidden)) ||
-      (approver && !!context.unskipWhenApproving && !emergency && unskipHidden),
+    addFullSupplyProduct: (creator || authorizer) && (emergency || unskipHidden),
     addNonFullSupplyProduct: (creator || authorizer) && !!program.showNonFullSupplyTab,
-    skipLines:
-      canEdit &&
-      !emergency &&
-      hasSkip &&
-      (creator || authorizer || (approver && !!context.unskipWhenApproving)),
+    skipLines: (creator || authorizer) && !emergency && hasSkip,
     skippedFilter: !emergency && !!skipColumn && legacyEditor,
     productFilter: legacyEditor,
     approver,

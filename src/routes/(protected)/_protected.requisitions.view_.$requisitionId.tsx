@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { ListError } from '@/components/app-shell/list-error';
 import { QueryBoundary } from '@/components/app-shell/query-boundary';
 import { DiscardChangesDialog } from '@/components/display/discard-changes-dialog';
+import { InvalidSubmitDialog } from '@/components/display/invalid-submit-dialog';
 import { toDateValue } from '@/components/form/date-value';
 import { ActionTooltip } from '@/components/shared/action-tooltip';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -93,6 +94,10 @@ import { RequisitionHeader } from '@/features/requisitions/components/requisitio
 import { RequisitionMergeDialog } from '@/features/requisitions/components/requisition-merge-dialog';
 import { RequisitionOutdatedAlert } from '@/features/requisitions/components/requisition-outdated-alert';
 import {
+  RequisitionPricesNotice,
+  showsIndicativePrices,
+} from '@/features/requisitions/components/requisition-prices-notice';
+import {
   type PendingEditing,
   RequisitionCommentsSkeleton,
   RequisitionHeaderSkeleton,
@@ -106,8 +111,8 @@ import { isApprovalKind, requisitionCapabilities } from '@/features/requisitions
 import {
   applyRequisitionDraft,
   buildRequisitionDraft,
+  draftForPermittedFields,
   type RequisitionDraft,
-  rebaseRequisitionDraft,
 } from '@/features/requisitions/lib/draft';
 import {
   type DraftFieldConflict,
@@ -121,6 +126,11 @@ import {
   toRequisitionFailure,
 } from '@/features/requisitions/lib/failure';
 import { buildLines, filterLines, skippedLineIds } from '@/features/requisitions/lib/lines';
+import {
+  malawiLineDefaults,
+  withMalawiLineDefaults,
+} from '@/features/requisitions/lib/malawi-line-defaults';
+import { isNonOrderingPeriod } from '@/features/requisitions/lib/malawi-period-warning';
 import {
   prepareRequisitionAccess,
   requisitionNodesOptions,
@@ -165,6 +175,7 @@ import { reportApiError } from '@/lib/report-error';
 import { REQUISITION_STATUS, REQUISITION_STATUSES } from '@/lib/requisition-status';
 import { revealField } from '@/lib/reveal-field';
 import { RIGHTS } from '@/lib/rights';
+import { getRequisitionWarning } from '@/lib/runtime-config';
 import { isSecureOrigin } from '@/lib/secure-context';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 import { detailPagingSchema, textFilterSchema } from '@/lib/table-search';
@@ -388,6 +399,7 @@ function RequisitionReadShell({
                 onClose={closeDialog}
               />
             </QueryBoundary>
+            {children && showsIndicativePrices(record.status) && <RequisitionPricesNotice />}
             {children ?? (
               <RequisitionTabsPending
                 record={record}
@@ -419,6 +431,7 @@ function lifecycleLanded(kind: EditorAction, fresh: RequisitionRecord, node?: st
 }
 
 class PatientsPayloadError extends Error {}
+class MissingRejectionComment extends Error {}
 
 function reportRequisitionActionError(error: unknown) {
   if (
@@ -452,14 +465,27 @@ function RequisitionBody({
   }
   const accessEpoch = useRef(data.accessEpoch);
   const currentData = { ...data, record };
-  const editor = useRequisitionForm(record, data.record);
+  const [{ data: facility }, { data: requisitionProgram }] = useSuspenseQueries({
+    queries: [facilityOptions(record.facility.id), programLookupOptions(record.program.id)],
+  });
+  const operatorCode = facility.operator?.code;
+  const programCode = requisitionProgram.code;
+  const lineDefaults = useMemo(
+    () => malawiLineDefaults(operatorCode, programCode),
+    [operatorCode, programCode],
+  );
+  const editor = useRequisitionForm(record, data.record, lineDefaults);
   const addedLines = useStore(editor.form.store, (state) => state.values.draft.addedLines);
   const gridRecord = useMemo(
-    () => ({
-      ...record,
-      requisitionLineItems: [...record.requisitionLineItems, ...addedLines],
-    }),
-    [record, addedLines],
+    () =>
+      withMalawiLineDefaults(
+        {
+          ...record,
+          requisitionLineItems: [...record.requisitionLineItems, ...addedLines],
+        },
+        lineDefaults,
+      ),
+    [record, addedLines, lineDefaults],
   );
 
   const search = Route.useSearch();
@@ -471,8 +497,8 @@ function RequisitionBody({
   const policy = useRequisitionPolicy(currentData);
   const [{ data: products }, { data: approved }, { data: period }, , { data: program }] =
     useSuspenseQueries({ queries: requisitionGridQueries(gridRecord) });
-  const currentLines = () =>
-    buildLines(applyRequisitionDraft(record, editor.draft), products, approved);
+  const currentLines = (draft = editor.draft) =>
+    buildLines(applyRequisitionDraft(record, draft, undefined, lineDefaults), products, approved);
   const timeZone = useDeploymentTimeZone();
   const today = toDateValue(new Date(), timeZone);
   const [action, setAction] = useState<
@@ -487,6 +513,11 @@ function RequisitionBody({
     patient?: string;
     target?: { id: string; field: string; fullSupply: boolean };
   } | null>(null);
+  const [commentRequired, setCommentRequired] = useState(false);
+  const commentArea = useRef<HTMLDivElement>(null);
+  const hasRejectionComment = useStore(editor.form.store, (state) =>
+    Boolean(state.values.draft.draftStatusMessage.trim()),
+  );
   const [rejectReasons, setRejectReasons] = useState<readonly RejectionReason[] | undefined>();
   const [serverStatus, setServerStatus] = useState<RequisitionRecord['status'] | null>(null);
   const [failure, setFailure] = useState<RequisitionFailure | null>(null);
@@ -510,6 +541,10 @@ function RequisitionBody({
   };
   const latest = useRef({ record, editor });
   latest.current = { record, editor };
+  const requireRejectionComment = (kind: string) =>
+    kind === 'reject' &&
+    !uncertain.current &&
+    !latest.current.editor.draft.draftStatusMessage.trim();
   const [opening] = useState(() =>
     requisitionReturnTarget(router.state.location.state, router.state.location.search),
   );
@@ -553,7 +588,17 @@ function RequisitionBody({
     const saved = await fetchRequisition(record.id);
     assertSessionScope(scope);
     if (finished.current) return saved;
-    const next = rebaseRequisitionDraft(saved, latest.current.editor.form.state.values.draft);
+    const { record: previous, editor: currentEditor } = latest.current;
+    const draft = currentEditor.form.state.values.draft;
+    const next = mergeRequisitionDraft(
+      saved,
+      draft,
+      draftBaseValues(previous, draft),
+      previous,
+      {},
+      attemptedSave.current,
+      lineDefaults,
+    ).draft;
     editor.form.setFieldValue('draft', next);
     editor.device.write(next, saved);
     setRecord(saved);
@@ -608,7 +653,15 @@ function RequisitionBody({
       ...(editor.device.outdated ? {} : draftBaseValues(original, draft)),
       ...editor.device.baseValues(),
     };
-    const result = mergeRequisitionDraft(fresh, draft, base, original, {}, attemptedSave.current);
+    const result = mergeRequisitionDraft(
+      fresh,
+      draft,
+      base,
+      original,
+      {},
+      attemptedSave.current,
+      lineDefaults,
+    );
     if (result.conflicts.length) {
       setMerge({ fresh, draft, base, original, conflicts: result.conflicts });
     } else {
@@ -618,7 +671,11 @@ function RequisitionBody({
   };
   const savedRefresh = useRef<Promise<RequisitionRecord> | undefined>(undefined);
   const settleSavedRefresh = () => savedRefresh.current ?? refreshSaved();
-  const sync = async (refreshMode: 'wait' | 'background' | 'lifecycle' = 'wait') => {
+  const sync = async (
+    refreshMode: 'wait' | 'background' | 'lifecycle',
+    savePolicy: typeof policy,
+    policyRecord: RequisitionRecord,
+  ) => {
     const scope = getSessionScope();
     await editor.device.flush({ allowFailure: true });
     assertSessionScope(scope);
@@ -629,23 +686,29 @@ function RequisitionBody({
       assertSessionScope(scope);
       requireOnline();
     }
-    const sent = applyRequisitionDraft(
-      latest.current.record,
+    const current = latest.current.record;
+    if (
+      current.status !== policyRecord.status ||
+      current.supervisoryNode !== policyRecord.supervisoryNode ||
+      current.facility.id !== policyRecord.facility.id ||
+      current.program.id !== policyRecord.program.id
+    )
+      throw new RequisitionRetryConflict();
+    const draft = draftForPermittedFields(
       latest.current.editor.form.state.values.draft,
+      savePolicy,
     );
-    const patients = applyPatientChanges(
-      parsePatients(latest.current.record.patientsData),
-      latest.current.editor.draft.patients,
-    );
+    const sent = applyRequisitionDraft(current, draft, undefined, lineDefaults);
+    const patients = applyPatientChanges(parsePatients(current.patientsData), draft.patients);
     const patientErrors =
-      policy.patientsEditable && !patients.unreadable ? validatePatients(patients) : {};
+      savePolicy.patientsEditable && !patients.unreadable ? validatePatients(patients) : {};
     if (Object.keys(patientErrors).length) {
       setValidation({ allSkipped: false, patient: Object.keys(patientErrors)[0] });
       throw new PatientsPayloadError();
     }
     const needsPatientModels =
       sent.template.patientsTabEnabled ||
-      (policy.patientsEditable &&
+      (savePolicy.patientsEditable &&
         sent.template.columnsMap.numberOfPatientsOnTreatmentNextMonth?.source === 'CALCULATED');
     const models = new Map(
       (needsPatientModels ? buildLines(sent, products, approved) : []).map((model) => [
@@ -654,7 +717,7 @@ function RequisitionBody({
       ]),
     );
     if (
-      policy.patientsEditable &&
+      savePolicy.patientsEditable &&
       !patients.unreadable &&
       sent.template.columnsMap.numberOfPatientsOnTreatmentNextMonth?.source === 'CALCULATED'
     ) {
@@ -669,7 +732,7 @@ function RequisitionBody({
     if (sent.template.patientsTabEnabled) {
       const invalid = sent.requisitionLineItems.find((line) =>
         patientCountError(
-          latest.current.editor.draft.lines[line.id]?.numberOfPatientsOnTreatmentNextMonth ??
+          draft.lines[line.id]?.numberOfPatientsOnTreatmentNextMonth ??
             line.numberOfPatientsOnTreatmentNextMonth,
         ),
       );
@@ -692,7 +755,7 @@ function RequisitionBody({
     try {
       response = await saveRequisition(
         sent,
-        latest.current.editor.draft.addedLines.map((line) => line.id),
+        draft.addedLines.map((line) => line.id),
       );
     } catch (error) {
       saveFailed.current = true;
@@ -810,6 +873,7 @@ function RequisitionBody({
       let advanced = false;
       let saved: RequisitionRecord | undefined;
       const retry = uncertain.current;
+      if (requireRejectionComment(kind)) throw new MissingRejectionComment();
       if (retry) {
         if (kind !== retry.kind) throw new RequisitionRetryConflict();
         const fresh = await fetchRequisition(record.id);
@@ -846,7 +910,11 @@ function RequisitionBody({
       ) {
         saved = reuseSaved
           ? attemptedSave.current
-          : await sync(kind === 'sync' ? 'background' : kind === 'print' ? 'wait' : 'lifecycle');
+          : await sync(
+              kind === 'sync' ? 'background' : kind === 'print' ? 'wait' : 'lifecycle',
+              checkedPolicy ?? policy,
+              checkedPolicy ? latest.current.record : record,
+            );
         assertSessionScope(scope);
       }
       requireOnline();
@@ -862,8 +930,11 @@ function RequisitionBody({
           let base = saved ?? latest.current.record;
           try {
             if (kind === 'approve') await approveRequisition(record.id, attempt);
-            else if (kind === 'reject') await rejectRequisition(record.id, attempt, rejectReasons);
-            else if (kind === 'authorize') await authorizeRequisition(record.id, attempt);
+            else if (kind === 'reject') {
+              if (!retry && !attemptedSave.current?.draftStatusMessage?.trim())
+                throw new MissingRejectionComment();
+              await rejectRequisition(record.id, attempt, rejectReasons);
+            } else if (kind === 'authorize') await authorizeRequisition(record.id, attempt);
             else await submitRequisition(record.id, attempt);
           } catch (error) {
             assertSessionScope(scope);
@@ -994,6 +1065,11 @@ function RequisitionBody({
   });
   const run = async (kind: EditorAction | 'update' | 'print') => {
     if (posting.current || finished.current) return false;
+    if (requireRejectionComment(kind)) {
+      setAction(null);
+      setCommentRequired(true);
+      return false;
+    }
     posting.current = true;
     setBusy(true);
     saveFailed.current = false;
@@ -1006,6 +1082,10 @@ function RequisitionBody({
     } catch (error) {
       if (!mutation.isCurrent()) return false;
       setAction(null);
+      if (error instanceof MissingRejectionComment) {
+        setCommentRequired(true);
+        return false;
+      }
       if (error instanceof PatientsPayloadError || isSilentApiError(error)) return false;
       reportRequisitionActionError(error);
       const failure =
@@ -1061,7 +1141,7 @@ function RequisitionBody({
     facilityId: record.facility.id,
     programId: record.program.id,
     beforeRequest: policy.actions.includes('sync') ? () => run('print') : undefined,
-    request: (lang) => fetchRequisitionReport(record.id, { showInDoses: unit === 'DOSES', lang }),
+    request: () => fetchRequisitionReport(record.id),
     onReport: () =>
       openReport(`requisition_${record.id}.pdf`, t('requisitions.requisition.print-loading')),
     successTitle: t('requisitions.requisition.printed-title'),
@@ -1122,6 +1202,10 @@ function RequisitionBody({
       void run(uncertain.current.kind);
       return;
     }
+    if (requireRejectionComment(kind)) {
+      setCommentRequired(true);
+      return;
+    }
     if (kind === 'sync') {
       void run(kind);
       return;
@@ -1144,7 +1228,8 @@ function RequisitionBody({
           return;
         }
       }
-      const models = currentLines();
+      const draft = draftForPermittedFields(editor.draft, policy);
+      const models = currentLines(draft);
       const result = validateRequisition(
         record,
         models,
@@ -1152,7 +1237,7 @@ function RequisitionBody({
           monthsInPeriod: period.durationInMonths ?? 1,
           columns: policy.approver ? policy.editableColumns : undefined,
         },
-        editor.draft.lines,
+        draft.lines,
       );
       const first = models.find((model) => result.lines[model.line.id]);
       if (first || result.errors.length) {
@@ -1196,6 +1281,15 @@ function RequisitionBody({
     [openDialog],
   );
   const fullSupply = (search.tab ?? defaultRequisitionTab(record.template)) === 'fullSupply';
+  const rejectionReasonsRequested =
+    search.dialog === 'reject-reasons' &&
+    record.template.rejectionReasonWindowVisible &&
+    policy.actions.includes('reject') &&
+    !editingBlocked;
+  const showCommentRequired =
+    commentRequired || (rejectionReasonsRequested && !hasRejectionComment);
+  const commentTarget = () =>
+    commentArea.current?.querySelector<HTMLElement>('[data-comment-return]');
   const canAdd = fullSupply ? policy.addFullSupplyProduct : policy.addNonFullSupplyProduct;
   const selectOffered = (available: readonly Orderable[]) => {
     if (!canAdd || editor.device.outdated) return [];
@@ -1295,7 +1389,7 @@ function RequisitionBody({
             </RequisitionOutdatedAlert>
           )}
 
-          <div className="flex flex-col gap-4">
+          <div ref={commentArea} className="flex flex-col gap-4">
             <QueryBoundary
               resetKey={record.id}
               errorComponent={SectionError}
@@ -1348,6 +1442,16 @@ function RequisitionBody({
                 pending={editingBlocked}
                 editor={editor}
                 onAddProduct={() => void openDialog({ addProduct: true })}
+                onSetAllApprovedZero={
+                  policy.setAllApprovedZero
+                    ? () => {
+                        if (editingBlocked || editor.locked || finished.current) return 0;
+                        const ids = record.requisitionLineItems.map((line) => line.id);
+                        editor.setLines(ids, { approvedQuantity: 0 });
+                        return ids.length;
+                      }
+                    : undefined
+                }
                 unit={unit}
                 setUnit={setUnit}
                 canSwitch={canSwitch}
@@ -1385,24 +1489,49 @@ function RequisitionBody({
       {action && (
         <RequisitionActionDialog
           action={action}
+          warningKey={
+            (action === 'submit' || action === 'submitAndAuthorize') &&
+            isNonOrderingPeriod(program.code, period.name, getRequisitionWarning())
+              ? 'requisitions.edit.actions.tb-non-ordering-confirm'
+              : undefined
+          }
           pending={pending}
           onClose={() => setAction(null)}
           onConfirm={() => void run(action)}
         />
       )}
-      {search.dialog === 'reject-reasons' &&
-        record.template.rejectionReasonWindowVisible &&
-        policy.actions.includes('reject') &&
-        !editingBlocked && (
-          <RejectReasonsDialog
-            onClose={closeDialog}
-            onConfirm={(reasons) => {
-              setRejectReasons(reasons);
-              closeDialog();
-              setAction('reject');
-            }}
-          />
-        )}
+      <InvalidSubmitDialog
+        open={showCommentRequired}
+        title={t('requisitions.edit.reject.comment-required-title')}
+        description={t('requisitions.edit.reject.comment-required')}
+        closeLabel={t('dialog.close')}
+        finalFocus={false}
+        onOpenChange={(open) => {
+          if (open) return;
+          setCommentRequired(false);
+          if (search.dialog === 'reject-reasons') void closeDialog();
+        }}
+        onOpenChangeComplete={(open) => {
+          if (open) return;
+          const control = commentTarget();
+          if (control) revealField(control, !!control.closest('li'));
+        }}
+      />
+      {rejectionReasonsRequested && hasRejectionComment && (
+        <RejectReasonsDialog
+          onClose={closeDialog}
+          onConfirm={(reasons) => {
+            if (requireRejectionComment('reject')) {
+              setCommentRequired(true);
+              void closeDialog();
+              return;
+            }
+            setRejectReasons(reasons);
+            closeDialog();
+            setAction('reject');
+          }}
+        />
+      )}
       {dateAction && (
         <StockCountDateDialog
           today={today}
@@ -1448,6 +1577,7 @@ function RequisitionBody({
               merge.original,
               choices,
               attemptedSave.current,
+              lineDefaults,
             );
             await adoptMerge(result.draft, merge.fresh, scope);
             setMerge(null);
@@ -1648,7 +1778,7 @@ function RequisitionPolicyTabs({
 } & Omit<ComponentProps<typeof RequisitionTabs>, 'record' | 'supplyingStock' | 'editing'>) {
   const { approver } = policy;
   const columnsKey = policy.editableColumns.join('|');
-  const editableColumns = useMemo(() => columnsKey.split('|'), [columnsKey]);
+  const editableColumns = useMemo(() => (columnsKey ? columnsKey.split('|') : []), [columnsKey]);
   const editor = props.editor;
   const editable = !!editor && policy.editable;
   const blocked = pending || !!editor?.locked;

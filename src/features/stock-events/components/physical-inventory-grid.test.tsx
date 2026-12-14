@@ -63,7 +63,7 @@ describe('inventory grid', () => {
         showVvm={false}
       />,
     );
-    expect(screen.getByText('stock-events.no-lot-defined')).toBeInTheDocument();
+    expect(screen.getByText('stock-events.no-batch-defined')).toBeInTheDocument();
   });
   it('shows a category band, product totals and individual lot rows', () => {
     render(<Grid bands={inventoryPage(lines, 'program').bands} visibility={{}} showVvm={false} />);
@@ -71,7 +71,7 @@ describe('inventory grid', () => {
     const summary = screen.getByText('Product').closest('tr') as HTMLElement;
     expect(within(summary).getAllByText('12')).toHaveLength(2);
     expect(screen.getByText('Batch')).toBeInTheDocument();
-    expect(screen.getByText('stock-events.no-lot-defined')).toBeInTheDocument();
+    expect(screen.getByText('stock-events.no-batch-defined')).toBeInTheDocument();
     expect(screen.getAllByRole('textbox')).toHaveLength(2);
   });
   it('hides optional columns and shows VVM when eligibility requires it', () => {
@@ -274,7 +274,7 @@ describe('inventory column priorities', () => {
   });
 });
 
-it('marks the unaccounted cell, not the count, as soon as a count leaves a difference', async () => {
+it('marks count and reasons for a discrepancy in the grid', async () => {
   const user = userEvent.setup();
   render(
     <Grid
@@ -284,15 +284,20 @@ it('marks the unaccounted cell, not the count, as soon as a count leaves a diffe
     />,
   );
   const input = screen.getByRole('textbox');
+  const reasons = screen.getByRole('button', { name: /physical-inventory.reasons/ });
   await user.clear(input);
   await user.type(input, '4');
-  expect(input).not.toHaveAttribute('aria-invalid', 'true');
-  const message = document.getElementById(input.getAttribute('aria-describedby') ?? '');
+  expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(reasons).toHaveAttribute('aria-invalid', 'true');
+  const descriptionId = input.getAttribute('aria-describedby');
+  const message = document.getElementById(descriptionId ?? '');
   expect(message).toHaveTextContent('physical-inventory.unaccounted-error');
   expect(message?.closest('.sr-only')).not.toBeNull();
-  const cell = message?.closest('td') as HTMLElement;
-  expect(cell).not.toBe(input.closest('td'));
+  expect(reasons).toHaveAttribute('aria-describedby', descriptionId);
+  expect(await screen.findAllByRole('tooltip')).toHaveLength(1);
   await user.clear(input);
+  expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  expect(reasons).not.toHaveAttribute('aria-invalid', 'true');
   expect(input).not.toHaveAttribute('aria-describedby');
 });
 
@@ -318,7 +323,8 @@ it('leaves another product summary subscribed only to its own rows during count 
     />,
   );
   vi.mocked(productName).mockClear();
-  const input = screen.getAllByRole('textbox')[0];
+  const firstProductBatch = screen.getByText('Product').closest('tr')?.nextElementSibling;
+  const input = within(firstProductBatch as HTMLElement).getByRole('textbox');
   await user.clear(input);
   await user.type(input, '6');
   expect(vi.mocked(productName).mock.calls.some(([product]) => product.productCode === 'Q')).toBe(
@@ -398,7 +404,7 @@ it('shows editable phone cards with visible details and the existing line action
   );
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   const card = screen.getByText('Product (P)').closest('li') as HTMLElement;
-  expect(within(card).getByText('stock-events.no-lot-defined')).toBeInTheDocument();
+  expect(within(card).getByText('stock-events.no-batch-defined')).toBeInTheDocument();
   expect(within(card).getByText('stock-events.pack-size')).toBeInTheDocument();
   expect(within(card).queryByText('stock-events.expiry-date')).not.toBeInTheDocument();
   const input = within(card).getByRole('textbox');
@@ -432,7 +438,7 @@ it('groups phone lots under their category and product with live totals and empt
   expect(screen.getByRole('heading', { name: 'Medicines' })).toBeInTheDocument();
   const card = screen.getByText('Product - tablet (P)').closest('li') as HTMLElement;
   expect(within(card).getByText('Batch')).toBeInTheDocument();
-  expect(within(card).getByText('stock-events.no-lot-defined')).toBeInTheDocument();
+  expect(within(card).getByText('stock-events.no-batch-defined')).toBeInTheDocument();
   expect(within(card).getByText('physical-inventory.total')).toBeInTheDocument();
   expect(within(card).getAllByText('1 ( +2 )')).toHaveLength(2);
   const labels = within(card).getAllByText('stock-events.vvm-status');

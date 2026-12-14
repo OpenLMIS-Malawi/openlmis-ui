@@ -212,8 +212,8 @@ function AddProductsForm({
     inventoryLotCode(line) ??
     t(
       available.some((item) => item.orderable.id === line.orderable.id && item.lot)
-        ? 'stock-events.no-lot-defined'
-        : 'stock-events.product-has-no-lots',
+        ? 'stock-events.no-batch-defined'
+        : 'stock-events.no-batch-for-product',
     );
   const lots = availableInventoryLots(eligible, [...listed, ...items], picked.productId);
   const newAllowed = canManageLots;
@@ -221,7 +221,7 @@ function AddProductsForm({
     ...(newAllowed ? [{ value: NEW, label: t('physical-inventory.add-new-lot') }] : []),
     ...lots.map((line) => ({
       value: line.lot?.id ?? 'none',
-      label: line.lot?.lotCode ?? t('stock-events.no-lot-defined'),
+      label: line.lot?.lotCode ?? t('stock-events.no-batch-defined'),
     })),
   ];
   const soleProduct = products.length === 1 ? products[0].id : undefined;

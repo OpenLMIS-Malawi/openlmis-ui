@@ -81,6 +81,46 @@ function dependencies(send = vi.fn(async (_event: QueuedStockEvent) => response(
     accepted: vi.fn(),
   };
 }
+it('uploads a frozen Issue body with its recorded comments', async () => {
+  const context = createStockEventContext({ kind: 'issue', facilityId: 'home', programId: 'one' });
+  const draft = await saveStockEventDraft(context, undefined, [line]);
+  if (!draft) throw new Error('Missing draft');
+  const event = await enqueueStockEvent(
+    context,
+    draft,
+    {
+      facilityId: 'home',
+      programId: 'one',
+      eventOrigin: 'ISSUE',
+      signature: 'Ada',
+      lineItems: [
+        {
+          orderableId: 'p',
+          quantity: 1,
+          occurredDate: line.occurredDate,
+          reasonFreeText: 'Recorded remark',
+          destinationFreeText: 'Recorded destination comment',
+        },
+      ],
+    },
+    {
+      facility: { id: 'home', code: 'H', name: 'Home' },
+      program: { id: 'one', code: 'P', name: 'Program' },
+    },
+  );
+  const deps = dependencies();
+  await syncStockEvents(getLocalDb(), event.userId, deps);
+  expect(deps.send).toHaveBeenCalledWith(expect.objectContaining({ postBody: event.postBody }));
+  expect(JSON.parse(event.postBody)).toMatchObject({
+    lineItems: [
+      {
+        reasonFreeText: 'Recorded remark',
+        destinationFreeText: 'Recorded destination comment',
+      },
+    ],
+  });
+});
+
 it('retains the legacy lost payload after interruption and never automatically resends it', async () => {
   const event = await enqueue();
   const db = getLocalDb();

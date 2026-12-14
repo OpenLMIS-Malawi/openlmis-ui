@@ -61,7 +61,8 @@ function renderSidebar(
         '/administration/users': { rights: ['USERS_MANAGE'] },
         '/settings': { rights: ['SYSTEM_SETTINGS_MANAGE'] },
         '/stock-management/adjustments': { rights: ['STOCK_ADJUST'] },
-        '/stock-management/unpack': { rights: ['STOCK_ADJUST'] },
+        '/stock-management/issue': { rights: ['STOCK_ADJUST'] },
+        '/stock-management/transaction-history': { rights: ['STOCK_CARDS_VIEW'] },
       },
     },
   );
@@ -127,7 +128,9 @@ describe('AppSidebar account links', () => {
       '/settings',
     );
     expect(screen.getByRole('button', { name: 'sidebar.theme' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'sidebar.change-language' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'sidebar.change-language' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'update.reload-to-update' })).toBeInTheDocument();
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
@@ -144,6 +147,23 @@ describe('AppSidebar account links', () => {
       expect(screen.queryByRole('link', { name: 'nav-user.account' })).not.toBeInTheDocument();
     });
   });
+});
+
+it('offers a new-tab support link in the main menu without route rights or a connection', async () => {
+  onlineManager.setOnline(false);
+  renderSidebar([]);
+
+  const link = await screen.findByRole('link', {
+    name: 'nav.contact-support nav.contact-support.new-tab',
+  });
+  expect(link).toHaveAttribute(
+    'href',
+    'https://openlmis.atlassian.net/servicedesk/customer/portal/2',
+  );
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(link).not.toHaveAttribute('data-unavailable');
+  expect(link.closest('[data-sidebar="group"]')).toHaveTextContent('nav.menu');
 });
 
 describe('AppSidebar sections', () => {
@@ -185,7 +205,7 @@ describe('AppSidebar sections', () => {
     await userEvent.click(section(stock));
     await act(() => router.navigate({ to: '/stock-management/adjustments' }));
     await userEvent.click(section(stock));
-    await act(() => router.navigate({ to: '/stock-management/unpack' }));
+    await act(() => router.navigate({ to: '/stock-management/issue' }));
 
     expect(section(stock)).toHaveAttribute('aria-expanded', 'true');
     expect(section(administration)).toHaveAttribute('aria-expanded', 'true');
@@ -239,20 +259,22 @@ describe('AppSidebar sections', () => {
 describe('offline navigation', () => {
   it('opens the offline dialog from an expanded sidebar item and returns focus', async () => {
     onlineManager.setOnline(false);
-    renderSidebar(['STOCK_ADJUST', 'USERS_MANAGE'], { path: '/stock-management/adjustments' });
-    const unpack = await screen.findByRole('button', { name: 'nav.stock-management.unpack' });
-    expect(unpack).not.toHaveAttribute('aria-disabled', 'true');
-    expect(unpack).toHaveAttribute('data-unavailable');
-    expect(unpack).not.toHaveAttribute('disabled');
-    expect(unpack).not.toHaveAttribute('href');
-    expect(unpack).toHaveAccessibleDescription('offline.connection-required');
-    unpack.focus();
+    renderSidebar(['STOCK_ADJUST', 'STOCK_CARDS_VIEW'], { path: '/stock-management/adjustments' });
+    const history = await screen.findByRole('button', {
+      name: 'nav.stock-management.transaction-history',
+    });
+    expect(history).not.toHaveAttribute('aria-disabled', 'true');
+    expect(history).toHaveAttribute('data-unavailable');
+    expect(history).not.toHaveAttribute('disabled');
+    expect(history).not.toHaveAttribute('href');
+    expect(history).toHaveAccessibleDescription('offline.connection-required');
+    history.focus();
     await userEvent.keyboard(' ');
     expect(
       await screen.findByRole('alertdialog', { name: 'offline.navigation-title' }),
     ).toHaveTextContent('offline.navigation-unavailable');
     await userEvent.click(screen.getByRole('button', { name: 'dialog.close' }));
-    await waitFor(() => expect(unpack).toHaveFocus());
+    await waitFor(() => expect(history).toHaveFocus());
     expect(screen.getByRole('link', { name: 'nav.stock-management.adjustments' })).toHaveAttribute(
       'data-active',
     );
@@ -260,17 +282,19 @@ describe('offline navigation', () => {
 
   it('opens the offline dialog from the collapsed rail flyout and returns focus', async () => {
     onlineManager.setOnline(false);
-    renderSidebar(['STOCK_ADJUST'], { defaultOpen: false });
+    renderSidebar(['STOCK_CARDS_VIEW'], { defaultOpen: false });
     await userEvent.click(await screen.findByRole('button', { name: 'nav.stock-management' }));
-    const unpack = await screen.findByRole('menuitem', { name: 'nav.stock-management.unpack' });
-    expect(unpack).toHaveAttribute('data-unavailable');
-    unpack.focus();
+    const history = await screen.findByRole('menuitem', {
+      name: 'nav.stock-management.transaction-history',
+    });
+    expect(history).toHaveAttribute('data-unavailable');
+    history.focus();
     await userEvent.keyboard('{Enter}');
     expect(
       await screen.findByRole('alertdialog', { name: 'offline.navigation-title' }),
     ).toHaveTextContent('offline.navigation-unavailable');
     await userEvent.click(screen.getByRole('button', { name: 'dialog.close' }));
-    await waitFor(() => expect(unpack).toHaveFocus());
+    await waitFor(() => expect(history).toHaveFocus());
   });
 });
 

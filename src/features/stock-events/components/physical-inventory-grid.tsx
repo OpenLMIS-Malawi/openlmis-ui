@@ -413,6 +413,7 @@ const InventoryRow = memo(
     const line = useStore(editor.form.store, (state) => state.values.lines[lineKey]);
     const { t } = useTranslation();
     if (!line) return null;
+    const discrepancy = unaccountedInvalid(line, editor);
     const focusEvents = {
       onFocusCapture: (event: React.FocusEvent<HTMLElement>) =>
         setCountFocused(Boolean(event.target.closest('[data-inventory-key]'))),
@@ -463,9 +464,7 @@ const InventoryRow = memo(
                     <span
                       className={cn(
                         id === 'unaccounted' && 'font-bold',
-                        id === 'unaccounted' &&
-                          unaccountedInvalid(line, editor) &&
-                          'text-destructive',
+                        id === 'unaccounted' && discrepancy && 'text-destructive',
                       )}
                     >
                       {cell}
@@ -481,7 +480,7 @@ const InventoryRow = memo(
         {columns.map(([id]) => (
           <TableCell
             key={id}
-            tone={id === 'unaccounted' && unaccountedInvalid(line, editor) ? 'danger' : 'default'}
+            tone={discrepancy && (id === 'unaccounted' || id === 'reasons') ? 'danger' : 'default'}
           >
             <InventoryColumnContent id={id} unit={editor.unit}>
               <InventoryCell
@@ -535,7 +534,7 @@ function InventoryCell({
   const error =
     id === 'count' && !summary && errorsShown(line, editor) ? inventoryLineError(line) : null;
   const unaccountedErrorId = `inventory-unaccounted-${line.key}`;
-  const row = `${productName(line.orderable)} ${inventoryLotCode(line) ?? t('stock-events.no-lot-defined')}`;
+  const row = `${productName(line.orderable)} ${inventoryLotCode(line) ?? t('stock-events.no-batch-defined')}`;
   const label = (field: string) => t('stock-events.field-of', { field, row });
   const number = (value: number | null | undefined) => (
     <span className="tabular-nums">
@@ -584,7 +583,7 @@ function InventoryCell({
         );
       return summary ? null : (
         <span className={cards ? 'min-w-0 wrap-anywhere whitespace-normal' : 'whitespace-nowrap'}>
-          <bdi>{inventoryLotCode(line) ?? t('stock-events.no-lot-defined')}</bdi>
+          <bdi>{inventoryLotCode(line) ?? t('stock-events.no-batch-defined')}</bdi>
         </span>
       );
     case 'expiry':
@@ -612,8 +611,9 @@ function InventoryCell({
             editor={editor}
             line={line}
             label={label(t('physical-inventory.current-stock'))}
-            error={error === UNACCOUNTED_ERROR ? null : error || null}
-            errorId={error === UNACCOUNTED_ERROR ? unaccountedErrorId : errorId}
+            invalid={Boolean(error)}
+            error={error === UNACCOUNTED_ERROR ? null : error}
+            errorId={errorId}
             describedBy={error === UNACCOUNTED_ERROR ? unaccountedErrorId : undefined}
           />
         );
@@ -663,7 +663,8 @@ function InventoryCell({
         </Tooltip>
       );
     }
-    case 'reasons':
+    case 'reasons': {
+      const discrepancy = !summary && unaccountedInvalid(line, editor);
       if (!summary)
         return (
           <Button
@@ -677,6 +678,8 @@ function InventoryCell({
                   ? (line.stockAdjustments[0].reason.name ?? line.stockAdjustments[0].reason.id)
                   : t('physical-inventory.reason-count', { count: line.stockAdjustments.length })
             } ${label(t('physical-inventory.reasons'))}`}
+            aria-invalid={discrepancy || undefined}
+            aria-describedby={discrepancy ? unaccountedErrorId : undefined}
             disabled={editor.pending || !line.quantity.doses.trim()}
             onClick={() => editor.onReasons(line)}
           >
@@ -697,6 +700,7 @@ function InventoryCell({
           </Button>
         );
       return null;
+    }
     case 'actions':
       if (summary || (!line.justAdded && !canDeactivateInventoryLine(line, true))) return null;
       if (cards)
@@ -880,6 +884,7 @@ function InventoryQuantityInputs({
   editor,
   line,
   label,
+  invalid,
   error,
   errorId,
   describedBy,
@@ -887,6 +892,7 @@ function InventoryQuantityInputs({
   editor: InventoryGridEditor;
   line: InventoryLine;
   label: string;
+  invalid: boolean;
   error: string | null;
   errorId: string;
   describedBy?: string;
@@ -897,7 +903,7 @@ function InventoryQuantityInputs({
   const parts = editor.unit === 'DOSES' ? (['doses'] as const) : (['packs', 'remainder'] as const);
   return (
     <div data-inventory-key={line.key} className="w-full">
-      <Field data-invalid={Boolean(error)} spacing="tight">
+      <Field data-invalid={invalid} spacing="tight">
         <Tooltip
           disabled={!error}
           triggerId={`${errorId}-trigger`}
@@ -936,7 +942,7 @@ function InventoryQuantityInputs({
                     )}
                     value={field.state.value[part]}
                     disabled={editor.pending}
-                    aria-invalid={Boolean(error)}
+                    aria-invalid={invalid}
                     aria-describedby={error ? errorId : describedBy}
                     onBlur={field.handleBlur}
                     onChange={(event) => {

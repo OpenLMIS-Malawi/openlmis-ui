@@ -57,12 +57,21 @@ export function BrandingPreview({ appName, logoUrl, showAppName }: BrandingPrevi
           </div>
         </PreviewItem>
         <PreviewItem caption={t('system-settings.branding.preview-sign-in')}>
-          <div className="flex min-w-0 flex-col items-center gap-1 text-center">
-            <Logo alt="" className="h-7" src={logoUrl} />
-            <p className="font-semibold text-sm">{t('login.heading')}</p>
-            <p className="line-clamp-2 text-muted-foreground text-xs">
-              {t('login.subtitle', { appName: name })}
+          <div className="flex w-full min-w-0 flex-col items-center gap-1.5">
+            <p className="max-w-full truncate font-semibold text-xs" dir="auto">
+              {name}
             </p>
+            <div className="grid w-full max-w-56 grid-cols-2 overflow-hidden rounded-lg border bg-card shadow-xs">
+              <div className="flex items-center justify-center border-e p-2">
+                <Logo alt="" className="h-10 max-w-full object-contain" src={logoUrl} />
+              </div>
+              <div className="flex min-w-0 flex-col justify-center gap-1 p-2">
+                <p className="truncate font-semibold text-2xs">{t('login.heading')}</p>
+                <div className="h-1.5 rounded-full bg-muted" />
+                <div className="h-1.5 rounded-full bg-muted" />
+                <div className="h-1.5 rounded-full bg-primary" />
+              </div>
+            </div>
           </div>
         </PreviewItem>
       </div>

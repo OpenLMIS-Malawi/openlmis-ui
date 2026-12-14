@@ -118,12 +118,12 @@ it('uses legacy save, delete, lot and stock event endpoints', async () => {
   expect(client.post).toHaveBeenCalledWith('/lots', lot);
 });
 
-it('prints through a blob request without a token in the URL', async () => {
+it('reads the Malawi physical inventory PDF through a blob request', async () => {
   const report = new Blob(['pdf'], { type: 'application/pdf' });
   vi.mocked(client.get).mockResolvedValue({ data: report });
-  expect(await fetchPhysicalInventoryReport('draft', true, 'ar')).toBe(report);
-  expect(client.get).toHaveBeenCalledWith('/physicalInventories/draft', {
-    params: { format: 'pdf', showInDoses: true, lang: 'ar' },
+  expect(await fetchPhysicalInventoryReport('draft')).toBe(report);
+  expect(client.get).toHaveBeenCalledWith('/reports/physicalInventories/draft', {
+    params: { format: 'pdf' },
     responseType: 'blob',
   });
 });

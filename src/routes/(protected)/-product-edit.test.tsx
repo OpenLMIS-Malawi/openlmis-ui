@@ -16,15 +16,10 @@ import { fetchApprovals, fetchProduct } from '@/features/products/api/api';
 import { productDetailOptions } from '@/features/products/api/queries';
 import type { ProductsSearch } from '@/features/products/lib/search';
 import type { Approval, ProductDetail } from '@/features/products/lib/types';
-import {
-  fetchFacilityTypes,
-  fetchOrderablesByIds,
-  fetchPrograms,
-} from '@/features/reference-data/api/api';
+import { fetchFacilityTypes, fetchPrograms } from '@/features/reference-data/api/api';
 import { Route } from '@/routes/(protected)/_protected.administration.products_.$id';
 import { Route as FacilityTypesRoute } from '@/routes/(protected)/_protected.administration.products_.$id.facility-types';
 import { Route as GeneralRoute } from '@/routes/(protected)/_protected.administration.products_.$id.general';
-import { Route as KitRoute } from '@/routes/(protected)/_protected.administration.products_.$id.kit-unpack-list';
 
 vi.mock('@/features/auth/lib/access', () => ({
   requireRouteRights: vi.fn(async () => ({ rights: new Set(['ORDERABLES_MANAGE']), grants: [] })),
@@ -35,7 +30,6 @@ vi.mock('@/features/products/api/api', () => ({
 }));
 vi.mock('@/features/reference-data/api/api', () => ({
   fetchFacilityTypes: vi.fn(),
-  fetchOrderablesByIds: vi.fn(),
   fetchPrograms: vi.fn(),
 }));
 
@@ -132,18 +126,17 @@ Route.update({
 for (const [tab, path] of [
   [GeneralRoute, '/general'],
   [FacilityTypesRoute, '/facility-types'],
-  [KitRoute, '/kit-unpack-list'],
 ] as const) {
   tab.update({ id: path, path, getParentRoute: () => Route } as never);
 }
 const editTree = root.addChildren([
   shell.addChildren([
     productsList,
-    Route.addChildren([GeneralRoute, FacilityTypesRoute, KitRoute] as never),
+    Route.addChildren([GeneralRoute, FacilityTypesRoute] as never),
   ] as never),
 ] as never);
 
-async function openTab(tab: 'general' | 'facility-types' | 'kit-unpack-list') {
+async function openTab(tab: 'general' | 'facility-types') {
   const queryClient = new QueryClient();
   const router = createRouter({
     routeTree: editTree,
@@ -178,15 +171,6 @@ describe('product edit page', () => {
       grants: [],
     });
     fetchMock.mockResolvedValue(kit);
-    vi.mocked(fetchOrderablesByIds).mockResolvedValue([
-      {
-        id: 'g1',
-        productCode: 'G1',
-        fullProductName: 'Gloves',
-        description: null,
-        dispensable: { displayUnit: 'each' },
-      },
-    ]);
     vi.mocked(fetchApprovals).mockResolvedValue([approval]);
     vi.mocked(fetchFacilityTypes).mockResolvedValue([]);
     vi.mocked(fetchPrograms).mockResolvedValue([]);
@@ -197,33 +181,6 @@ describe('product edit page', () => {
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: 'products.edit.cancel' }));
-
-    await expectBackOnList(router);
-  });
-
-  it('returns to the list at once on Cancel from an unchanged kit', async () => {
-    const router = await openTab('kit-unpack-list');
-    const user = userEvent.setup();
-
-    await screen.findByRole('textbox', { name: 'products.kit.quantity-of' });
-    await user.click(screen.getByRole('button', { name: 'products.edit.cancel' }));
-
-    await expectBackOnList(router);
-  });
-
-  it('asks before discarding kit changes on Cancel, and leaves once discarded', async () => {
-    const router = await openTab('kit-unpack-list');
-    const user = userEvent.setup();
-
-    const quantity = await screen.findByRole('textbox', { name: 'products.kit.quantity-of' });
-    await user.type(quantity, '5');
-    await user.click(screen.getByRole('button', { name: 'products.edit.cancel' }));
-
-    expect(
-      await screen.findByRole('alertdialog', { name: 'discard-changes.title' }),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/administration/products/o1/kit-unpack-list');
-    await user.click(screen.getByRole('button', { name: 'discard-changes.discard' }));
 
     await expectBackOnList(router);
   });

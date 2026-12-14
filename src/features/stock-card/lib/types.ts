@@ -1,4 +1,4 @@
-import type { LotSummary } from '@/features/reference-data/lib/types';
+import type { LotSummary, StockPeriodThresholds } from '@/features/reference-data/lib/types';
 import type { DeviceSnapshot } from '@/lib/local-data';
 import type { StockReason } from '@/lib/stock-labels';
 
@@ -32,7 +32,7 @@ export type CardLineRow = StockCardLine & { rowId: string };
 
 export type StockCard = {
   id: string;
-  facility: { id: string; name: string; code: string };
+  facility: { id: string; name: string; code: string; type?: { code?: string } | null };
   program: { id: string; name: string; code: string };
   orderable: {
     id: string;
@@ -45,6 +45,8 @@ export type StockCard = {
   stockOnHand: number | null;
   active: boolean;
   lineItems: StockCardLine[];
+  stockPeriods?: StockPeriodThresholds;
+  historyGeneration?: string;
   summaryOnly?: boolean;
   device?: DeviceSnapshot;
 };

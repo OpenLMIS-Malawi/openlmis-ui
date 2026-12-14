@@ -43,6 +43,7 @@ export type ReportTemplateParameter = {
 };
 
 export type ReportTemplate = TemplateReport & {
+  supportedFormats?: readonly string[] | null;
   requiredRights?: readonly string[] | null;
   templateParameters?: readonly ReportTemplateParameter[] | null;
 };

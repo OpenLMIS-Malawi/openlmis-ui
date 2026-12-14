@@ -18,6 +18,7 @@ export type LotsQuery = {
   size: number;
   /** Always sent, as legacy does; it only matters with a `tradeItemId`. */
   tradeItemIdIgnored: true;
+  lotCode?: string;
   orderableId?: string;
   expirationDateFrom?: string;
   expirationDateTo?: string;

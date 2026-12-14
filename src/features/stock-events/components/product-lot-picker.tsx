@@ -188,8 +188,8 @@ function StockCardLotPicker({
   cardFilter,
   bundleScope,
 }: BaseProps & { cardFilter: EventCardFilter }) {
-  const { t } = useTranslation();
-  const copy = EVENT_KINDS[kind].copy;
+  const { t, i18n } = useTranslation();
+  const { copy, stockCardPickerExpiry, keepStockCardBatchField } = EVENT_KINDS[kind];
   const id = useId();
   const {
     data: { cards },
@@ -204,15 +204,21 @@ function StockCardLotPicker({
     setLotId(null);
   }
   const lots = eventLotOptions(product?.cards ?? []);
-  const lotItems = lots.map((item) => ({
-    value: item.value,
-    label: 'label' in item && item.label !== undefined ? item.label : t(item.labelKey),
-  }));
+  const lotItems = lots.map((item) => {
+    if (item.label === undefined) return { value: item.value, label: t(item.labelKey) };
+    const expiry =
+      stockCardPickerExpiry && item.lot?.expirationDate
+        ? formatDateValue(item.lot.expirationDate, i18n.language)
+        : '';
+    return { value: item.value, label: expiry ? `${item.label} ${expiry}` : item.label };
+  });
   const selectedLotId = lots.length === 1 ? lots[0].value : lotId;
   if (lots.length === 1 && selectedLotId !== lotId) setLotId(selectedLotId);
   const pickedLot = lots.find((item) => item.value === selectedLotId);
   const pickedCard = pickedLot?.card;
-  const joined = !products.some((item) => item.cards.some((card) => card.lot !== null));
+  const joined =
+    !keepStockCardBatchField &&
+    !products.some((item) => item.cards.some((card) => card.lot !== null));
   useEffect(() => {
     rememberPickerLayout(kind, programId, joined ? 'joined' : 'labelled');
   }, [kind, programId, joined]);
@@ -343,7 +349,7 @@ const reservesNewLots = (kind: ConfiguredEventKind, canManageLots: boolean) =>
   canManageLots && EVENT_KINDS[kind].newLots !== 'none';
 
 const lotPlaceholder = (picked: boolean, hasLots: boolean): ParseKeys =>
-  picked && !hasLots ? 'stock-events.product-has-no-lots' : 'stock-events.lot-code';
+  picked && !hasLots ? 'stock-events.no-batch-for-product' : 'stock-events.lot-code';
 
 function PickerAddSlot({ children }: { children: ReactNode }) {
   return (

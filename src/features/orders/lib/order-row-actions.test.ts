@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fulfillAction, viewOrderActions } from '@/features/orders/lib/order-row-actions';
 
 const order = { status: 'CREATING', supplyingFacility: { id: 'supplier' } };
-const access = { canEdit: false, retrySupplierIds: ['supplier'] };
+const access = { canEdit: false, canReport: true, retrySupplierIds: ['supplier'] };
 
 describe('order row actions', () => {
   it('offers only Edit for creating orders with create access', () => {
@@ -13,6 +13,7 @@ describe('order row actions', () => {
   it('offers retry only for failed transfers at an allowed supplier', () => {
     const failed = { ...order, status: 'TRANSFER_FAILED' };
     expect(viewOrderActions(failed, access)).toEqual(['print', 'download', 'retry']);
+    expect(viewOrderActions(failed, { ...access, canReport: false })).toEqual(['retry']);
     expect(viewOrderActions(failed, { ...access, retrySupplierIds: ['other'] })).toEqual([
       'print',
       'download',

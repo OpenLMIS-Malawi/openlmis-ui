@@ -6,14 +6,15 @@ import { TableCell } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBatch, useBatchVersion } from '@/features/requisitions/components/batch-context';
 import {
-  batchApprovable,
   batchCost,
   batchLabel,
+  batchQuantityEditable,
   lineInvalid,
   validateBatchQuantity,
 } from '@/features/requisitions/lib/batch';
 import type { BatchLine, BatchRequisition } from '@/features/requisitions/lib/batch-types';
 import { formatCurrency } from '@/features/requisitions/lib/currency';
+import { requisitionProductName } from '@/features/requisitions/lib/malawi-product-name';
 
 export const batchFieldId = (recordId: string, lineId: string) => `batch-${recordId}-${lineId}`;
 export const BatchQuantity = memo(function BatchQuantity({
@@ -32,8 +33,10 @@ export const BatchQuantity = memo(function BatchQuantity({
   const [open, setOpen] = useState(false);
   if (line.skipped) return <span>{t('requisitions.batch.skipped')}</span>;
   const value = drafts.text(record.id, line);
+  if (record.status === 'IN_APPROVAL') return <span>{value}</span>;
   const error = validateBatchQuantity(value);
   const id = batchFieldId(record.id, line.id);
+  const productName = requisitionProductName(line.orderable);
   return (
     <Field spacing="tight" surface="background" data-invalid={!!error}>
       <div className="contents">
@@ -52,7 +55,9 @@ export const BatchQuantity = memo(function BatchQuantity({
             id={id}
             aria-label={t('requisitions.batch.quantity-label', {
               facility: batchLabel(record),
-              code: line.orderable.productCode,
+              code: productName
+                ? `${productName} (${line.orderable.productCode})`
+                : line.orderable.productCode,
             })}
             aria-invalid={!!error}
             aria-describedby={error ? `${id}-error` : undefined}
@@ -62,7 +67,7 @@ export const BatchQuantity = memo(function BatchQuantity({
             value={value}
             disabled={
               disabled ||
-              !batchApprovable(record) ||
+              !batchQuantityEditable(record) ||
               !drafts.ready() ||
               drafts.outdated(record.id) ||
               drafts.unresolved(record.id)

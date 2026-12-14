@@ -29,6 +29,7 @@ import fp from '@/features/requisitions/lib/fixtures/batch/retrieveall-fp.json';
 import * as savedBatches from '@/features/requisitions/lib/offline-batch';
 import * as copies from '@/features/requisitions/lib/offline-copies';
 import { getLocalDb } from '@/integrations/local-db';
+import * as featureFlags from '@/lib/feature-flags';
 import { IsolatingICU } from '@/lib/isolate-values';
 import * as requisitionAccess from '@/routes/-requisition-access';
 import { Route } from '@/routes/(protected)/_protected.requisitions.approve_.batch';
@@ -89,6 +90,7 @@ function renderRoute(ids = records.map((r) => r.id).join(','), state?: HistorySt
     getParentRoute: () => layout,
     path: 'requisitions/approve/batch',
     validateSearch: Route.options.validateSearch as never,
+    beforeLoad: Route.options.beforeLoad as never,
     loaderDeps: Route.options.loaderDeps as never,
     loader: Route.options.loader as never,
     staticData: Route.options.staticData,
@@ -130,6 +132,7 @@ beforeEach(() => {
   records = structuredClone(fp.requisitionDtos.slice(0, 2));
   vi.clearAllMocks();
   security.secure = true;
+  vi.spyOn(featureFlags, 'getFlag').mockReturnValue(true);
   sessionStorage.clear();
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
     width: 1200,
@@ -1087,9 +1090,8 @@ it('blocks a requisition moved to another node while still in approval', async (
     totalPages: 1,
   } as never);
   renderRoute(batch.map((r) => r.id).join(','));
-  const inputs = await screen.findAllByRole('textbox');
-  await waitFor(() => expect(inputs[0]).toBeEnabled());
-  expect(inputs[1]).toBeDisabled();
+  const authorizedQuantity = await screen.findByRole('textbox');
+  await waitFor(() => expect(authorizedQuantity).toBeEnabled());
   expect(screen.getByText('requisitions.batch.no-longer-awaiting')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'requisitions.batch.sync' }));
   expect(
@@ -1540,4 +1542,36 @@ it('retains membership verification when a record lacks timestamp protection', a
     expect(router.state.location.search).toMatchObject({ ids: records[1].id });
     expect(router.state.status).toBe('idle');
   });
+});
+
+it('shows In Approval quantities as text while keeping the batch approvable', async () => {
+  records = records.map((record) => ({ ...record, status: 'IN_APPROVAL' }));
+  records[0].requisitionLineItems[0].approvedQuantity = 137;
+  records[1].requisitionLineItems[0].approvedQuantity = 8;
+  vi.mocked(fetchBatchRequisitions).mockResolvedValue({
+    requisitionDtos: records,
+    requisitionErrors: [],
+  });
+  const { queryClient } = renderRoute();
+  const approve = await screen.findByRole('button', { name: 'requisitions.batch.approve' });
+  await waitFor(() => expect(approve).toBeEnabled());
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(screen.getByText('137')).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'requisitions.batch.revert' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByText('requisitions.prices-indicative')).toBeInTheDocument();
+  queryClient.clear();
+});
+
+it('redirects a bookmarked batch link before any retrieval when Batch Approve is disabled', async () => {
+  vi.mocked(featureFlags.getFlag).mockReturnValue(false);
+  const begin = vi.spyOn(copies, 'beginCopy');
+  const { router, queryClient } = renderRoute();
+  await screen.findByText('Approval List');
+  expect(router.state.location.pathname).toBe('/requisitions/approve');
+  expect(fetchBatchRequisitions).not.toHaveBeenCalled();
+  expect(fetchApprovalList).not.toHaveBeenCalled();
+  expect(begin).not.toHaveBeenCalled();
+  queryClient.clear();
 });

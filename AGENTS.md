@@ -163,9 +163,13 @@ Reasons do.
   trade item. Stock-card filters take `(cards, today)`; Unpack keeps expired kit lots.
 - Every event kind sets `columnFit`, `measuredFitKeep`, `products`, `print`, `newLots`,
   `download`, `drafts`, `contents`, `confirmation`, `scanning`, nullable `reasons` and nullable
-  `eventOrigin`.
-  Components read policies, never kind names. Unpack expands fresh kit contents, verifies
-  runtime reason ids against the reasons list, uses simple confirmation and omits
+  `eventOrigin`. `lockedDefaultReason` fixes the Issue and Receive reason. `stockCardPickerExpiry`
+  shows expiry for Issue, and `keepStockCardBatchField` keeps the Adjustments batch picker visible.
+  `reasonComments` enables reason remarks. `counterpartyCommentName` restricts comments to named
+  assignments that also allow free text.
+  Components read policies, never kind names. Unpack has no routes in this fork. Its retained code
+  expands fresh kit contents, verifies runtime reason ids against the reasons list,
+  uses simple confirmation and omits
   origin/signature. Other kinds keep signature confirmation; Issue and Receive retain printing
   and Receive retains new lots.
 - Picker and editor text comes from kind copy, including `noProducts`. Receive's empty unfiltered
@@ -182,7 +186,7 @@ Catalogs are runtime-fetched static assets in `public/locales/<lang>.json` using
   and `nsSeparator` are `false`. Use ICU MessageFormat for plurals/selects.
 - `src/types/i18next.d.ts` type-imports `public/locales/en.json` for key checking. Keep keys
   alphabetically sorted with `pnpm sort-messages`, enforced before commits.
-- A new language needs its catalog, a `SUPPORTED_LANGUAGES` entry with `dir` in
+- A new language needs its catalog, a `LANGUAGE_METADATA` entry with `dir` in
   `src/lib/config.ts`, and a `DATE_LOCALES` entry in `src/lib/date-locale.ts` (type-checked).
 - When `en.json` changes, use `sync-translations` to remove stale keys, translate missing
   keys and preserve existing translations across catalogs.
@@ -191,10 +195,11 @@ Catalogs are runtime-fetched static assets in `public/locales/<lang>.json` using
 
 ### Right-to-left support (RTL)
 
-**Every screen must work in both directions.** Arabic ships with the app.
+**Every screen must work in both directions.** The Malawi fork enables English only. Other
+locale catalogs and RTL support stay for core merges.
 `components.json` has `"rtl": true`, so `shadcn add` generates logical classes.
 
-Direction follows language, never a separate setting. `SUPPORTED_LANGUAGES` declares `dir`;
+Direction follows language, never a separate setting. `LANGUAGE_METADATA` declares `dir`;
 `getTextDirection()` handles region fallbacks (`ar-EG` is RTL). `TextDirectionProvider` in
 `src/components/i18n/text-direction.tsx`, mounted by `src/index.tsx`, sets HTML `lang`/`dir` in a
 layout effect before paint and supplies Base UI's `DirectionProvider`, including portals.
@@ -231,6 +236,7 @@ layout effect before paint and supplies Base UI's `DirectionProvider`, including
 
 #### Checking a change
 
+Temporarily enable Arabic in `SUPPORTED_LANGUAGES` without committing the override.
 Run `pnpm dev`, switch to العربية and walk the changed screen. Check padding, borders,
 directional icons and portalled popovers/tooltips.
 
@@ -281,7 +287,7 @@ edits, which have no prop for TypeScript to detect:
 | `dialog.tsx` | Keep the app `@/components/shared/page-visibility` dependency, hidden portal state, release after visible close and `useTopmostModal` wiring |
 | `sheet.tsx` / `dropdown-menu.tsx` / `popover.tsx` / `select.tsx` | Keep page-visibility gates and close transient overlays when the page hides |
 | `popover.tsx` | Pass the `anchor` and `collisionAvoidance` props to the positioner; keep auto-width content within the available height |
-| `alert-dialog.tsx` | Keep the page-visibility gate, retained close target and `useTopmostModal` wiring. DiscardChangesDialog opts out of the visibility gate so navigation and logout remain answerable. Preserve destructive media, the `lg` size and header/media/title `group-not-data-[size=sm]` classes so large dialogs retain the default layout |
+| `alert-dialog.tsx` | Keep the page-visibility gate, retained close target and `useTopmostModal` wiring. DiscardChangesDialog opts out of the visibility gate so navigation and logout remain answerable. Preserve the `destructive` and `warning` media variants, the `lg` size and header/media/title `group-not-data-[size=sm]` classes so large dialogs retain the default layout |
 | `breadcrumb.tsx` | Keep Breadcrumb `min-w-0`, BreadcrumbList `flex-nowrap whitespace-nowrap`, BreadcrumbPage `truncate`, BreadcrumbSeparator `shrink-0`, BreadcrumbItem `current` prop and no sr-only "More" in BreadcrumbEllipsis |
 | `dropdown-menu.tsx` | Preserve the warning item variant for Back To Legacy |
 | `command.tsx` | Keep disabled items muted without lowering their explanation opacity |

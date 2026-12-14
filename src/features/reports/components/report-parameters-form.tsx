@@ -24,9 +24,11 @@ import {
   emptyReportValues,
   REPORT_FORMATS,
   reportParametersSchema,
+  resolveReportFormats,
   serializeReportParams,
 } from '@/features/reports/lib/report-parameters';
 import type { ReportFormat, ReportTemplate } from '@/features/reports/lib/types';
+import { MALAWI_REPORT_MODULE } from '@/lib/malawi-reports';
 import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 type Props = { template: ReportTemplate; module: string; userId: string };
@@ -42,10 +44,16 @@ export function ReportParametersForm({ template, module, userId }: Props) {
   const generateRef = useRef<HTMLButtonElement>(null);
   const [invalidOpen, setInvalidOpen] = useState(false);
   const fields = useMemo(
-    () => classifyParameters(template.templateParameters, apiBase()),
-    [template.templateParameters],
+    () =>
+      classifyParameters(template.templateParameters, apiBase(), { module, name: template.name }),
+    [template.templateParameters, module, template.name],
   );
-  const schema = useMemo(() => reportParametersSchema(fields), [fields]);
+  const formats = useMemo(
+    () => resolveReportFormats(template.supportedFormats, module),
+    [template.supportedFormats, module],
+  );
+  const formatOptions = FORMAT_OPTIONS.filter(({ value }) => formats.includes(value));
+  const schema = useMemo(() => reportParametersSchema(fields, formats), [fields, formats]);
   const generation = useReportGeneration({
     userId,
     module,
@@ -53,7 +61,7 @@ export function ReportParametersForm({ template, module, userId }: Props) {
     reportName: template.name,
   });
   const form = useAppForm({
-    defaultValues: emptyReportValues(fields),
+    defaultValues: emptyReportValues(fields, formats),
     validationLogic: revalidateLogic({ mode: 'submit', modeAfterSubmission: 'change' }),
     validators: { onDynamic: schema },
     onSubmit: ({ value }) => {
@@ -96,7 +104,13 @@ export function ReportParametersForm({ template, module, userId }: Props) {
                   data-tour={index === 0 ? TOUR_ANCHORS.reportFirstOption : undefined}
                   key={field.key}
                 >
-                  <ReportParameterField form={form} field={field} fields={fields} userId={userId} />
+                  <ReportParameterField
+                    form={form}
+                    field={field}
+                    fields={fields}
+                    userId={userId}
+                    clearDescendants={module === MALAWI_REPORT_MODULE}
+                  />
                 </div>
               ))}
             </div>
@@ -108,7 +122,7 @@ export function ReportParametersForm({ template, module, userId }: Props) {
             {(field) => (
               <field.RadioGroupField
                 label={<FieldLabelText label={t('reports.generate.format')} required />}
-                options={FORMAT_OPTIONS}
+                options={formatOptions}
                 variant="tile"
               />
             )}

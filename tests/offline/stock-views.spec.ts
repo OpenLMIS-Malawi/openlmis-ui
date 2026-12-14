@@ -18,7 +18,7 @@ const withTime = (message: string) =>
   );
 const history = {
   id: 'card',
-  facility: { id: home, code: 'HOME', name: 'Fixture Clinic' },
+  facility: { id: home, code: 'HOME', name: 'Fixture Clinic', type: { code: 'HC' } },
   program: { id: program, code: 'P', name: 'Fixture Medicines' },
   orderable: {
     id: 'product',
@@ -43,7 +43,7 @@ const history = {
   ],
 };
 
-for (const language of ['en', 'ar']) {
+for (const language of ['en']) {
   test(`home stock and viewed history survive an offline browser restart (${language})`, {
     tag: '@offline-shell',
   }, async ({ persistentContext }) => {
@@ -53,6 +53,13 @@ for (const language of ['en', 'ar']) {
     try {
       await stub(context, async () => 'finish', { home, program });
       await context.route('**/api/stockCards/card', (route) => route.fulfill({ json: history }));
+      const thresholdRequests: Record<string, string>[] = [];
+      await context.route('**/api/facilityTypeApprovedProducts?*', (route) => {
+        thresholdRequests.push(Object.fromEntries(new URL(route.request().url()).searchParams));
+        return route.fulfill({
+          json: { content: [{ minPeriodsOfStock: 2, maxPeriodsOfStock: 4 }] },
+        });
+      });
       let page = context.pages()[0];
       await login(page);
       await expect
@@ -62,7 +69,14 @@ for (const language of ['en', 'ar']) {
         .toBe(true);
       await page.goto('./stock-management/stock-on-hand/card');
       await expect(page.getByText('SAVED-HISTORY-1', { exact: true })).toBeVisible();
-      await expect.poll(async () => (await records(page, 'stockCardHistory')).length).toBe(1);
+      await expect
+        .poll(async () => (await records(page, 'stockCardHistory'))[0])
+        .toMatchObject({ card: { stockPeriods: { minPeriodsOfStock: 2, maxPeriodsOfStock: 4 } } });
+      expect(thresholdRequests).toContainEqual({
+        orderableId: 'product',
+        facilityType: 'HC',
+        program: 'P',
+      });
       await waitForOfflineShell(page);
       await page.evaluate((language) => localStorage.setItem('i18nextLng', language), language);
       await context.close();
@@ -86,6 +100,12 @@ for (const language of ['en', 'ar']) {
       await page.goto('./stock-management/stock-on-hand/card');
       await expect(page.getByText('SAVED-HISTORY-1', { exact: true })).toBeVisible();
       await expect(page.getByText('Fixture Author', { exact: true })).toBeVisible();
+      await expect(
+        page.getByText(labels['stock-card.min-periods-of-stock'], { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(labels['stock-card.max-periods-of-stock'], { exact: true }),
+      ).toBeVisible();
       await expect(page.getByText('Fixture Warehouse', { exact: true })).toBeVisible();
       await expect(
         page.getByRole('note').getByText(withTime(labels['stock-card.offline-history'])),

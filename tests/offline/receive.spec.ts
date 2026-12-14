@@ -47,9 +47,9 @@ test('offline Receive queues a typed new lot inside the event without posting', 
     const product = page.getByRole('combobox', { name: 'Product', exact: true });
     await product.fill('Vacc');
     await page.getByRole('option', { name: /Fixture Vaccine/ }).click();
-    await page.getByRole('combobox', { name: 'Lot Code', exact: true }).click();
-    await page.getByRole('option', { name: 'Add New Lot', exact: true }).click();
-    await page.getByRole('textbox', { name: 'New Lot Code', exact: true }).fill('NEW-1');
+    await page.getByRole('combobox', { name: 'Batch Number', exact: true }).click();
+    await page.getByRole('option', { name: 'Add New Batch Number', exact: true }).click();
+    await page.getByRole('textbox', { name: 'New Batch Number', exact: true }).fill('NEW-1');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByRole('textbox', { name: /^Quantity, Fixture Vaccine/ }).fill('5');
     await page.getByRole('combobox', { name: /^Received From, Fixture Vaccine/ }).click();

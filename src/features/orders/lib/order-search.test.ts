@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   fulfillOrdersSearchSchema,
+  invalidDateRange,
   toOrderParams,
   viewOrdersSearchSchema,
 } from '@/features/orders/lib/order-search';
@@ -40,6 +41,33 @@ describe('order list requests from shared links', () => {
       periodStartDate: '2026-11-01',
       periodEndDate: '2026-11-09',
     });
+  });
+
+  it.each([
+    { start: undefined, expected: '2017-07-01' },
+    { start: '2017-06-30', expected: '2017-07-01' },
+    { start: '2017-07-01', expected: '2017-07-01' },
+    { start: '2017-07-02', expected: '2017-07-02' },
+  ])('uses the View Orders start floor for $start', ({ start, expected }) => {
+    const search = viewOrdersSearchSchema.parse({ periodStart: start, periodEnd: '2017-07-02' });
+    expect(toOrderParams(search)).toMatchObject({
+      periodStartDate: expected,
+      periodEndDate: '2017-07-02',
+    });
+    expect(search.periodStart).toBe(start);
+    expect(invalidDateRange(search)).toBe(false);
+  });
+
+  it('validates only the chosen dates and applies the floor only to View requests', () => {
+    expect(toOrderParams({ periodEnd: '2017-06-30' })).toMatchObject({
+      periodStartDate: '2017-07-01',
+      periodEndDate: '2017-06-30',
+    });
+    expect(invalidDateRange({ periodEnd: '2017-06-30' })).toBe(false);
+    expect(invalidDateRange({ periodStart: '2017-06-01', periodEnd: '2017-06-30' })).toBe(false);
+    expect(
+      toOrderParams(fulfillOrdersSearchSchema.parse({}), 'fulfill').periodStartDate,
+    ).toBeUndefined();
   });
 
   it('adds stable sort tiebreakers without repeating the chosen date field', () => {

@@ -91,6 +91,7 @@ export function RequisitionRowActions({
   return (
     <>
       <ViewRequisition
+        list="search"
         record={record}
         disabled={disabled}
         linkProps={{ search }}

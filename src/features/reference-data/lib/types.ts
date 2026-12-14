@@ -186,6 +186,11 @@ export type ValidReasonsFilter = { program: string; facilityType: string };
 
 export type TradeItem = { id: string; gtin?: string | null };
 
+export type StockPeriodThresholds = {
+  minPeriodsOfStock: number | null;
+  maxPeriodsOfStock: number | null;
+};
+
 export type ApprovedProduct = {
   id: string;
   orderable: Orderable;

@@ -141,7 +141,7 @@ it('does not read a duplicate draft under another session', async () => {
   );
   expect(client.get).not.toHaveBeenCalled();
 });
-it('uses the fulfillment endpoints and report language', async () => {
+it('uses the fulfillment endpoints and the Malawi pick pack template', async () => {
   vi.mocked(client.get).mockResolvedValue({ data: { content: [] } });
   vi.mocked(client.put).mockResolvedValue({ data: { id: 'draft' } });
   vi.mocked(client.post).mockResolvedValue({ data: { id: 'shipment' } });
@@ -153,14 +153,14 @@ it('uses the fulfillment endpoints and report language', async () => {
   const confirmation = { order: body.order, notes: body.notes, lineItems: body.lineItems };
   await confirmShipment(confirmation);
   await cancelOrder('o');
-  await fetchPickPackList('draft', 'ar');
+  await fetchPickPackList('draft');
   expect(client.put).toHaveBeenCalledWith('/shipmentDrafts/draft', body);
   expect(client.delete).toHaveBeenCalledWith('/shipmentDrafts/draft');
   expect(client.post).toHaveBeenCalledWith('/shipments', confirmation);
   expect(client.put).toHaveBeenCalledWith('/orders/o/cancel');
   expect(fetchReport).toHaveBeenCalledWith(
-    '/reports/templates/common/583ccc35-88b7-48a8-9193-6c4857d3ff60/pdf',
-    { shipmentDraftId: 'draft', lang: 'ar' },
+    '/reports/templates/malawi/583ccc35-88b7-48a8-9193-6c4857d3ff60/pdf',
+    { shipmentDraftId: 'draft' },
   );
 });
 

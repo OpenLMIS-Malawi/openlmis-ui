@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ErrorComponentProps, HistoryState } from '@tanstack/react-router';
-import { createFileRoute, useRouterState } from '@tanstack/react-router';
+import { createFileRoute, redirect, useRouterState } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ClipboardCheckIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -55,12 +55,15 @@ import {
   RequisitionCopyNotice,
 } from '@/features/requisitions/components/requisition-copy-notice';
 import { RequisitionOutdatedAlert } from '@/features/requisitions/components/requisition-outdated-alert';
+import { RequisitionPricesNotice } from '@/features/requisitions/components/requisition-prices-notice';
+import { SetAllApprovedZeroButton } from '@/features/requisitions/components/set-all-approved-zero-button';
 import { type BatchDrafts, useBatchDrafts } from '@/features/requisitions/hooks/use-batch-drafts';
 import { removeApprovedFromLists } from '@/features/requisitions/lib/approval-cache';
 import {
   batchApprovable,
   batchIds,
   batchLabel,
+  batchQuantityEditable,
   batchRows,
   batchSaveBody,
   lineInvalid,
@@ -95,6 +98,7 @@ import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { apiErrorText, isSilentApiError } from '@/lib/api-error';
 import { DraftConflictError } from '@/lib/draft-store';
+import { getFlag } from '@/lib/feature-flags';
 import { queryKeys } from '@/lib/key-factory';
 import { onlineOrDevice, requireOnline } from '@/lib/local-data';
 import { isOnline, useOnline } from '@/lib/online';
@@ -114,6 +118,10 @@ import {
 export const Route = createFileRoute('/(protected)/_protected/requisitions/approve_/batch')({
   validateSearch: z.object({ ids: z.string().catch(''), program: z.string().optional() }),
   loaderDeps: ({ search }) => ({ ids: batchIds(search.ids), program: search.program }),
+  beforeLoad: () => {
+    if (!getFlag('BATCH_APPROVE_SCREEN'))
+      throw redirect({ to: '/requisitions/approve', replace: true });
+  },
   preload: false,
   gcTime: 0,
   pendingMinMs: 0,
@@ -228,7 +236,10 @@ function BatchPending() {
       <Workspace width="wide">
         <BatchHeader />
         <WorkspaceContent>
-          <DraftStatusSkeleton />
+          <div className="flex flex-wrap justify-between gap-2">
+            <SetAllApprovedZeroButton disabled />
+            <DraftStatusSkeleton />
+          </div>
           <div className="h-128">
             <Skeleton fill />
           </div>
@@ -239,9 +250,6 @@ function BatchPending() {
           {t('dialog.cancel')}
         </Button>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button size="lg" variant="outline" disabled>
-            {t('requisitions.batch.revert')}
-          </Button>
           <Button size="lg" variant="outline" disabled>
             {t('requisitions.batch.sync')}
           </Button>
@@ -570,11 +578,13 @@ function BatchPage() {
       if (checkingMembership) membershipRevision.current++;
       const failures = new Map<string, string>();
       const eligible = records.filter((r) => {
-        const invalidNumber = r.requisitionLineItems.some(
-          (l) =>
-            lineInvalid(l, drafts.text(r.id, l)) &&
-            (kind === 'approve' || drafts.text(r.id, l).trim() !== ''),
-        );
+        const invalidNumber =
+          batchQuantityEditable(r) &&
+          r.requisitionLineItems.some(
+            (l) =>
+              lineInvalid(l, drafts.text(r.id, l)) &&
+              (kind === 'approve' || drafts.text(r.id, l).trim() !== ''),
+          );
         const reason = !batchApprovable(r)
           ? r.approvalAvailable === false
             ? 'requisitions.batch.no-longer-awaiting'
@@ -596,7 +606,9 @@ function BatchPage() {
       assertSessionScope(scope);
       let saveResponse: BatchResponse;
       try {
-        saveResponse = await saveBatchRequisitions(batchSaveBody(eligible, drafts.quantities()));
+        saveResponse = await saveBatchRequisitions(
+          batchSaveBody(eligible, drafts.quantities(), drafts.bulkZeroIds()),
+        );
         assertSessionScope(scope);
       } catch (error) {
         assertSessionScope(scope);
@@ -898,11 +910,13 @@ function BatchPage() {
   ).failed;
   const approve = () => {
     if (!membershipVerified) return;
-    const first = records.flatMap((record) =>
-      record.requisitionLineItems
-        .filter((line) => lineInvalid(line, drafts.text(record.id, line)))
-        .map((line) => batchFieldId(record.id, line.id)),
-    )[0];
+    const first = records
+      .filter(batchQuantityEditable)
+      .flatMap((record) =>
+        record.requisitionLineItems
+          .filter((line) => lineInvalid(line, drafts.text(record.id, line)))
+          .map((line) => batchFieldId(record.id, line.id)),
+      )[0];
     if (first) {
       invalidTarget.current = first;
       setInvalid(first);
@@ -946,7 +960,19 @@ function BatchPage() {
                 result={copyResult}
                 failure={copyFailure}
               />
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                {!!records.length && (
+                  <div className="me-auto">
+                    <SetAllApprovedZeroButton
+                      disabled={
+                        pending ||
+                        (online && !membershipVerified) ||
+                        !drafts.canSetAllApprovedZero()
+                      }
+                      apply={() => drafts.setAllApprovedZero()}
+                    />
+                  </div>
+                )}
                 <div
                   className="flex flex-wrap items-center justify-end gap-2"
                   data-tour={TOUR_ANCHORS.batchStatus}
@@ -1036,6 +1062,9 @@ function BatchPage() {
                 <BatchGrid ref={grid} />
               )}
             </BatchContext>
+            <div className="mt-4">
+              <RequisitionPricesNotice />
+            </div>
           </div>
         </WorkspaceContent>
       </Workspace>
@@ -1052,14 +1081,17 @@ function BatchPage() {
               {t('offline.action-description')}
             </p>
           )}
-          <Button
-            size="lg"
-            variant="outline"
-            disabled={pending || !records.length}
-            onClick={() => setAction('revert')}
-          >
-            {t('requisitions.batch.revert')}
-          </Button>
+          {(records.some((record) => record.status !== 'IN_APPROVAL') ||
+            drafts.bulkZeroIds().size > 0) && (
+            <Button
+              size="lg"
+              variant="outline"
+              disabled={pending || !records.length}
+              onClick={() => setAction('revert')}
+            >
+              {t('requisitions.batch.revert')}
+            </Button>
+          )}
           <Button
             size="lg"
             variant="outline"

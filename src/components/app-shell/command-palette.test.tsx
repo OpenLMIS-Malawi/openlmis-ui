@@ -35,7 +35,7 @@ function renderPalette(rights: string[], children?: ReactNode) {
       queryClient,
       routeStaticData: {
         '/settings': { rights: ['SYSTEM_SETTINGS_MANAGE'] },
-        '/stock-management/unpack': { rights: ['STOCK_ADJUST'] },
+        '/stock-management/transaction-history': { rights: ['STOCK_CARDS_VIEW'] },
       },
     },
   );
@@ -107,26 +107,51 @@ describe('CommandPalette', () => {
   });
 });
 
+it('searches and opens Contact Support in a new tab without route rights or a connection', async () => {
+  onlineManager.setOnline(false);
+  const open = vi.spyOn(window, 'open').mockReturnValue(null);
+  try {
+    renderPalette([]);
+    await userEvent.keyboard('{Control>}k{/Control}');
+    const input = await screen.findByRole('combobox');
+    await userEvent.type(input, 'contact-support');
+    const support = screen.getByRole('option', {
+      name: 'nav.contact-support nav.contact-support.new-tab',
+    });
+    expect(support).not.toHaveAttribute('data-unavailable');
+    await userEvent.click(support);
+
+    expect(open).toHaveBeenCalledWith(
+      'https://openlmis.atlassian.net/servicedesk/customer/portal/2',
+      '_blank',
+      'noopener,noreferrer',
+    );
+    await waitFor(() => expect(input).not.toBeVisible());
+  } finally {
+    open.mockRestore();
+  }
+});
+
 it('lets keyboard users reach an offline item and hear its reason without leaving the palette', async () => {
   onlineManager.setOnline(false);
-  renderPalette(['STOCK_ADJUST']);
+  renderPalette(['STOCK_CARDS_VIEW']);
   await userEvent.keyboard('{Control>}k{/Control}');
   const input = await screen.findByRole('combobox');
-  await userEvent.type(input, 'nav.stock-management.unpack');
+  await userEvent.type(input, 'nav.stock-management.transaction-history');
   await userEvent.keyboard('{ArrowDown}');
-  const unpack = screen.getByRole('option', { name: /nav.stock-management.unpack/ });
-  expect(unpack).toHaveTextContent('offline.connection-required');
-  expect(unpack).toHaveAccessibleName('nav.stock-management.unpack');
-  expect(unpack).toHaveAccessibleDescription('offline.connection-required');
-  expect(unpack).toHaveAttribute('data-unavailable');
-  expect(unpack).not.toHaveAttribute('aria-disabled', 'true');
-  await waitFor(() => expect(unpack).toHaveAttribute('data-selected', 'true'));
+  const history = screen.getByRole('option', { name: /nav.stock-management.transaction-history/ });
+  expect(history).toHaveTextContent('offline.connection-required');
+  expect(history).toHaveAccessibleName('nav.stock-management.transaction-history');
+  expect(history).toHaveAccessibleDescription('offline.connection-required');
+  expect(history).toHaveAttribute('data-unavailable');
+  expect(history).not.toHaveAttribute('aria-disabled', 'true');
+  await waitFor(() => expect(history).toHaveAttribute('data-selected', 'true'));
   await userEvent.keyboard('{Enter}');
-  expect(unpack).toHaveAttribute('aria-describedby');
+  expect(history).toHaveAttribute('aria-describedby');
   expect(await screen.findByRole('alertdialog')).toHaveTextContent(
     'offline.navigation-unavailable',
   );
   await userEvent.click(screen.getByRole('button', { name: 'dialog.close' }));
   await waitFor(() => expect(input).toHaveFocus());
-  expect(unpack).toHaveAttribute('data-selected', 'true');
+  expect(history).toHaveAttribute('data-selected', 'true');
 });

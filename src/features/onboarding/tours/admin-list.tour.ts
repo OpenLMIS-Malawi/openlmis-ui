@@ -33,7 +33,7 @@ const ADMIN_LISTS = [
   'supply-lines',
   'supply-partners',
   'system-notifications',
-  'users',
+  '_users/users',
   'valid-destinations',
   'valid-sources',
 ] as const;

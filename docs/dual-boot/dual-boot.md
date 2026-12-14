@@ -33,8 +33,10 @@ Today the new UI has these screens:
 | Screen | What you can do |
 | --- | --- |
 | Login | Sign in, and ask for an email to reset a forgotten password |
-| Home | See what needs your attention, based on your rights: requisitions to approve or convert, open orders, requisitions by month and by status, and cold chain equipment. If a dashboard report is set to show on Home and you have access to it, it appears below these cards |
+| Home | See what needs your attention, based on your rights: requisitions to approve or convert, open orders, requisitions by month and by status. If a dashboard report is set to show on Home and you have access to it, it appears below these cards |
 | Administration / Users | Find, add and edit users, reset their passwords, and give them roles, including copying another user's roles. Needs the Manage Users right; without it the menu leaves Users out and the page says so |
+| Administration / Users / Lockouts | Find locked accounts, unlock one or more users and review the results. Needs Manage Users |
+| Administration / DHIS2 Integration | Configure connections, schedule or run integrations and review the execution queue and history. Needs Manage DHIS2 Integration |
 | Administration / Roles | Find roles, see their rights, and create or edit them. Opening the page needs Manage Users, seeing a role's rights needs View Rights, and creating or editing needs Manage User Roles and View Rights |
 | Administration / Service Accounts | See the API keys other systems use, copy them, add a new one and delete one. Needs the Manage Service Accounts right; without it the menu leaves Service Accounts out and the page says so |
 | Administration / Reports | Find, add, edit and delete dashboard reports, and choose which one appears on Home. Needs the Manage Reports right |
@@ -43,11 +45,10 @@ Today the new UI has these screens:
 | Administration / System Notifications | Find, add and edit messages shown to users, and set when they appear and expire. Needs the Manage System Notifications right |
 | Administration / Facilities | Find facilities by name or zone, add one with its programs, and edit one. Needs the Manage Facilities right |
 | Administration / Facility Types | See facility types, and add or edit one. Needs the Manage Facilities right |
-| Administration / Lots | Find lots by product and expiry dates, and correct a lot's code or dates. Needs the Manage Lots right |
+| Administration / Batch Management | Find batches by product, batch number or expiry dates, and correct a batch number or dates. Needs the Manage Lots right |
 | Administration / Programs | Find programs, and add or edit one. Needs the Manage Programs right |
 | Administration / Processing Schedules | See processing schedules, add one, and view or add its reporting periods in the Edit dialog. Needs the Manage Processing Schedules right |
-| Administration / One Network Integration | Check whether the integration is enabled and turn it on or off. Needs the Manage System Settings right |
-| Administration / Products | Find products by code, name or program, add one, and edit its details, programs, facility types and kit contents. Needs the Manage Orderables right or the Manage Facility Approved Orderables right; adding needs Manage Orderables |
+| Administration / Products | Find products by code, name or program, add one, and edit its details, programs and facility types. Needs the Manage Orderables right or the Manage Facility Approved Orderables right; adding needs Manage Orderables |
 | Administration / Reasons | See the reasons stock moves for, add one, and edit one with its tags and the programs and facility types it is offered in. Needs the Manage Stock Card Line Item Reasons right |
 | Administration / Requisition Groups | Find requisition groups by name, zone or program, view their programs, schedules and member facilities, and add or edit a group. Needs the Manage Requisition Groups right |
 | Administration / Supervisory Nodes | Find supervisory nodes by name or zone, and edit one with its parent, child nodes and partner nodes. Needs the Manage Supervisory Nodes right |
@@ -59,19 +60,18 @@ Today the new UI has these screens:
 | Stock Management / Adjustments | Pick a program at your home facility, add products and lots, enter reasons, quantities and dates, then confirm and optionally sign. Needs the Adjust Stock right for that facility and program; adding products also needs View Stock Cards |
 | Stock Management / Issue | Pick a program at your home facility, add products and lots, choose a destination for each line, enter quantities and dates, then sign and submit. You can print the issue report afterwards. Needs the Adjust Stock and View Stock Cards rights for that facility and program |
 | Stock Management / Receive | Pick a program at your home facility, add the products and lots you received, choose where each line came from, enter quantities and dates, then sign and submit. Every product approved for your facility is offered, even with no stock yet. With the Manage Lots right you can add a new lot with its code and expiry date, and correct it before submitting. You can print the receive report afterwards. Needs the Adjust Stock and View Stock Cards rights for that facility and program |
-| Stock Management / Unpack | Pick a program at your home facility, add kits and lots, enter quantities and dates, then confirm. Unpacking reduces kit stock and adds the contents to stock. Needs the Adjust Stock and View Stock Cards rights for that facility and program |
 | Stock Management / Physical Inventory | Start or continue a draft at your home facility, count products and lots, record reasons for differences, save to the server, delete the draft or sign and submit it, then print the report. Changes are also saved on this device. Needs the Edit Physical Inventories and View Stock Cards rights for that facility and program; adding new lots needs Manage Lots |
 | Requisitions / View Requisitions | Pick a facility you may view, find its requisitions, filter by program, status and date initiated, and open one. Needs View Requisitions through a facility grant or supervision role |
 | Requisitions / Convert To Order | Select approved requisitions, choose supplying facilities and convert them to orders, or release them without orders. Needs the Edit Orders right |
 | Requisitions / Approve | Find requisitions awaiting your approval, open one or approve selected requisitions. Needs the Approve Requisitions right for the program and supervisory node |
-| Requisitions / Create Orders | Choose requesting facilities and a program, add products and quantities, save drafts and create orders. Needs the Create Orders right |
+| Requisitions / Create Orders | Choose requesting facilities and a program, add products and quantities, save drafts and create orders. Needs the Create Orders right and the Create Orders Without A Requisition feature flag |
 | Requisitions / Requisition | Read its products, patients when offered, comments, history and costs, show packs or doses, and print it. Creators and authorizers can edit products, patients and comments, save changes on this device, sync with the server, submit or authorize, skip and delete when permitted. Approvers can approve or reject in the new UI. The server checks access to each record |
 | Orders / View Orders | Choose a supplying facility, filter and sort its orders, print or download them, edit drafts and retry failed transfers when permitted. Needs View Orders or Manage Proof Of Delivery |
+| Orders / View Health Centre Orders | Choose a period and district to generate the health centre orders report. Needs View Orders |
 | Orders / Fulfill Orders | Find orders waiting for fulfillment and open one with Start Fulfillment or Continue Fulfillment. Needs View Shipments or Edit Shipments |
 | Orders / Shipment | See the order's products with the stock on hand of each lot, show packs or doses, and print the shipment. With Edit Shipments for the supplying facility, enter fill quantities, save a draft, delete it, or confirm the shipment. Cancelling the order needs Edit Orders |
 | Orders / Manage Proof Of Delivery | Choose a program and a requesting or supplying facility, then find shipped orders, open their proof of delivery or print it. Needs Manage Proof Of Delivery, View Proof Of Delivery or Edit Shipments |
 | Orders / Proof Of Delivery | Record accepted quantities, rejection reasons, VVM status and notes per lot, then who delivered and received the stock and when. Save it, print it, or confirm it, which adds the accepted stock to the receiving facility. Editing needs Manage Proof Of Delivery for the receiving facility and program |
-| CCE Management / CCE Inventory | Pick a facility and program you may view, see their cold chain equipment with its functional status and RTM alerts, filter by status, and export it as a CSV file. Add Equipment opens a dialog in two steps: first the facility, program, type and make/model from the catalog, then identification, history, installation and functional status. Viewing needs the View CCE Inventory right for that facility and program; adding needs Edit and View CCE Inventory for it. View opens the equipment's details in a dialog, where anyone with Edit CCE Inventory for its facility and program can correct them. Update Status, from the list or the details, sets the functional status and shows the RTM alerts, which can be dismissed, with their history report; it needs Edit and View CCE Inventory for its facility and program. Transfer moves the equipment to another facility for anyone with Transfer and View CCE Inventory for its facility and program and for the new one |
 | Profile | Open it from Account in the menu at the top right. Change your name, email and phone, see your roles, set up notification digests and change your password. Every signed-in user has one |
 | Settings | Open it from Settings in the menu at the top right. Change the app name and logo, the colour theme and default appearance, and turn optional features on or off for everyone. Needs the Manage System Settings right; without it the menu leaves Settings out and the page says so |
 
@@ -121,13 +121,11 @@ in, and handing it only a session token leaves it unable to open most of its pag
 Giving it a genuine login is better than giving it half of one.
 
 Signing out of the new UI signs you out everywhere, including in other browser tabs that
-are already open. Your language choice is kept.
+are already open.
 
 ## Languages and direction
 
-The new UI ships in English, Portuguese, Arabic, Spanish and French, and renders right to left in
-Arabic. The existing UI has its own language list and its own switcher. The two do
-not share a language setting yet, so you may need to set it in both.
+The Malawi UI is available in English.
 
 ## Reporting a problem
 

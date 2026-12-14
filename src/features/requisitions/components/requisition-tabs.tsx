@@ -14,6 +14,10 @@ import {
   type GridSearch,
   RequisitionGridView,
 } from '@/features/requisitions/components/requisition-grid';
+import {
+  RequisitionPricesNotice,
+  showsIndicativePrices,
+} from '@/features/requisitions/components/requisition-prices-notice';
 import { RequisitionTotals } from '@/features/requisitions/components/requisition-totals';
 import type { RequisitionEditor } from '@/features/requisitions/hooks/use-requisition-form';
 import { calculateLine, calculateTotals } from '@/features/requisitions/lib/calculations';
@@ -50,6 +54,7 @@ const RequisitionTabsView = memo(function RequisitionTabsView({
   record,
   editing,
   onAddProduct,
+  onSetAllApprovedZero,
   tab,
   onTabChange,
   search,
@@ -70,6 +75,7 @@ const RequisitionTabsView = memo(function RequisitionTabsView({
   editor?: RequisitionEditor;
   editing?: GridEditing;
   onAddProduct?: () => void;
+  onSetAllApprovedZero?: () => number;
   tab?: RequisitionTab;
   search: GridSearch;
   onSearchChange: SearchChange<GridSearch>;
@@ -300,6 +306,7 @@ const RequisitionTabsView = memo(function RequisitionTabsView({
             </TabsTrigger>
           ))}
         </TabsList>
+        {showsIndicativePrices(record.status) && <RequisitionPricesNotice />}
         {(layout.cards || active === 'patients') && (
           <div className="flex flex-wrap items-center justify-end gap-2 empty:hidden">
             {showDraft && editor ? (
@@ -327,6 +334,7 @@ const RequisitionTabsView = memo(function RequisitionTabsView({
                   editing={liveEditing}
                   errors={errors}
                   onAddProduct={onAddProduct}
+                  onSetAllApprovedZero={onSetAllApprovedZero}
                   models={models}
                   totals={totals}
                   currency={currency}

@@ -54,8 +54,17 @@ test('offline Issue retains its destination and queued event through persistent 
     await page.goto(`./stock-management/issue/${program}`);
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByRole('textbox', { name: /^Quantity, Fixture Product/ }).fill('5');
-    await page.getByRole('combobox', { name: /^Issue To, Fixture Product/ }).click();
+    const destination = page.getByRole('combobox', { name: /^Issue To, Fixture Product/ });
+    const reason = page.getByRole('combobox', { name: /^Reason, Fixture Product/ });
+    await expect(reason).toBeDisabled();
+    await expect(reason).toContainText('Issue');
+    await destination.click();
+    await page.getByRole('option', { name: 'Private', exact: true }).click();
+    const comments = page.getByRole('textbox', { name: /^Destination Comments, Fixture Product/ });
+    await comments.fill('Private drop-off');
+    await destination.click();
     await page.getByRole('option', { name: 'Fixture Ward', exact: true }).click();
+    await expect(comments).toHaveCount(0);
     await page.getByRole('button', { name: 'Submit Offline', exact: true }).click();
     await page.getByRole('textbox', { name: 'Signature', exact: true }).fill('Fixture User');
     await page.getByRole('button', { name: 'Confirm', exact: true }).dblclick();
@@ -89,9 +98,10 @@ test('offline Issue retains its destination and queued event through persistent 
     const [event] = await records(page, 'stockEventQueue');
     expect(event.payload).toMatchObject({
       eventOrigin: 'ISSUE',
-      lineItems: [{ destinationId: 'ward-node', quantity: 5 }],
+      lineItems: [{ destinationId: 'ward-node', quantity: 5, reasonId: 'issue-reason' }],
     });
     expect(event.payload).not.toHaveProperty('documentNumber');
+    expect(event.payload).not.toHaveProperty('lineItems.0.destinationFreeText');
     expect(posts).toBe(0);
   } finally {
     await context.close();

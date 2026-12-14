@@ -3,7 +3,11 @@ import type { ParseKeys } from 'i18next';
 import { type LucideIcon, SearchIcon, WifiOffIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAccountLinks, useNavGroups } from '@/components/app-shell/nav-access';
+import {
+  useAccountLinks,
+  useContactSupportLink,
+  useNavGroups,
+} from '@/components/app-shell/nav-access';
 import { useOfflineNavigation } from '@/components/app-shell/offline-navigation';
 import {
   Command,
@@ -46,6 +50,8 @@ export function CommandPalette() {
   const paletteRef = useRef<HTMLDivElement>(null);
   const navGroups = useNavGroups();
   const accountLinks = useAccountLinks();
+  const supportLink = useContactSupportLink();
+  const supportTitle = t(supportLink.titleKey);
   const accountHeading = t('nav-user.account-menu');
   const sections = useMemo(
     () => toSections(navGroups.flatMap((group) => group.items)),
@@ -167,6 +173,19 @@ export function CommandPalette() {
                   </CommandItem>
                 );
               })}
+            </CommandGroup>
+            <CommandGroup>
+              <CommandItem
+                onSelect={() => {
+                  window.open(supportLink.href, '_blank', 'noopener,noreferrer');
+                  setOpen(false);
+                }}
+                value={supportTitle}
+              >
+                <supportLink.icon />
+                <span>{supportTitle}</span>
+                <span className="sr-only">{t('nav.contact-support.new-tab')}</span>
+              </CommandItem>
             </CommandGroup>
           </CommandList>
         </Command>

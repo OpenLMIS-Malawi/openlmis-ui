@@ -5,69 +5,37 @@ import {
   type DigestSubscription,
   NOTIFICATION_CHANNELS,
 } from '@/features/profile/lib/types';
+import {
+  type CronSchedule,
+  cronScheduleSchema,
+  invalidScheduleFields,
+  parseSchedule,
+  toCron,
+} from '@/lib/cron-schedule';
 
-// Messages are translation keys so they follow a language switch, resolved at render.
-const errorKey = (key: ParseKeys) => key;
+const DEFAULT_SCHEDULE: CronSchedule = {
+  frequency: 'daily',
+  weekday: '0',
+  dayOfMonth: '1',
+  time: '08:00',
+  cron: '',
+};
 
-export const FREQUENCIES = ['daily', 'weekly', 'custom'] as const;
-
-/** A schedule as the form edits it; `weekday` is Sunday 0 to Saturday 6, as in cron. */
-const scheduleSchema = z.object({
-  frequency: z.enum(FREQUENCIES),
-  weekday: z.string(),
-  time: z.string(),
-  cron: z.string(),
-});
+const SCHEDULE_ERRORS = {
+  cron: 'profile.notifications.cron-invalid',
+  dayOfMonth: 'cron.invalid-day-of-month',
+  time: 'profile.notifications.time-required',
+} satisfies Record<string, ParseKeys>;
 
 const rowFields = z.object({
   configurationId: z.string(),
   tag: z.string(),
   channel: z.enum(NOTIFICATION_CHANNELS),
   useDigest: z.boolean(),
-  schedule: scheduleSchema,
+  schedule: cronScheduleSchema,
 });
 
-export type Frequency = (typeof FREQUENCIES)[number];
-
-type Schedule = z.infer<typeof scheduleSchema>;
-
 export type DigestRow = z.infer<typeof rowFields>;
-
-export const WEEKDAYS = ['0', '1', '2', '3', '4', '5', '6'] as const;
-
-// Seconds, minutes, hours, day of month, month, day of week: the Spring cron the server reads.
-const SIMPLE_CRON = /^0 (\d{1,2}) (\d{1,2}) \* \* (\*|[0-6])$/;
-const CRON_FIELD = /^[\dA-Za-z*?/,#-]+$/;
-const TIME = /^(\d{2}):(\d{2})$/;
-
-const pad = (value: number) => String(value).padStart(2, '0');
-
-/** Daily or weekly at a time when the expression is that simple, otherwise custom. */
-export function parseSchedule(cron: string | null | undefined): Schedule {
-  if (!cron) return { frequency: 'daily', weekday: '0', time: '08:00', cron: '' };
-  const [, minute, hour, weekday] = SIMPLE_CRON.exec(cron) ?? [];
-  if (!minute || !hour || !weekday || Number(minute) > 59 || Number(hour) > 23) {
-    return { frequency: 'custom', weekday: '0', time: '08:00', cron };
-  }
-  return {
-    frequency: weekday === '*' ? 'daily' : 'weekly',
-    weekday: weekday === '*' ? '0' : weekday,
-    time: `${pad(Number(hour))}:${pad(Number(minute))}`,
-    cron,
-  };
-}
-
-export function toCron({ frequency, weekday, time, cron }: Schedule): string {
-  if (frequency === 'custom') return cron.trim();
-  const [, hour = '0', minute = '0'] = TIME.exec(time) ?? [];
-  return `0 ${Number(minute)} ${Number(hour)} * * ${frequency === 'daily' ? '*' : weekday}`;
-}
-
-/** Six fields of cron characters; the server checks the values themselves. */
-export function isValidCron(cron: string): boolean {
-  const fields = cron.trim().split(/\s+/);
-  return fields.length === 6 && fields.every((field) => CRON_FIELD.test(field));
-}
 
 /** `requisition-actionRequired` as "Requisition - Action Required". */
 export function tagLabel(tag: string): string {
@@ -89,54 +57,66 @@ export function toDigestRows(
   const byId = new Map(subscriptions.map((item) => [item.digestConfiguration.id, item]));
   return configurations.map(({ id, tag }) => {
     const subscription = byId.get(id);
+    const parsed = subscription?.cronExpression && parseSchedule(subscription.cronExpression);
     return {
       configurationId: id,
       tag,
       channel: subscription?.preferredChannel ?? 'EMAIL',
       useDigest: subscription?.useDigest ?? false,
-      schedule: parseSchedule(subscription?.cronExpression),
+      schedule: parsed
+        ? { ...parsed, time: parsed.time || DEFAULT_SCHEDULE.time }
+        : { ...DEFAULT_SCHEDULE },
     };
   });
 }
 
-export function toSubscriptions(rows: DigestRow[]): DigestSubscription[] {
-  return rows.map(({ configurationId, channel, useDigest, schedule }) => ({
+function emailSubscription({
+  configurationId,
+  useDigest,
+  schedule,
+}: DigestRow): DigestSubscription {
+  return {
     digestConfiguration: { id: configurationId },
-    preferredChannel: channel,
+    preferredChannel: 'EMAIL',
     useDigest,
     ...(useDigest && { cronExpression: toCron(schedule) }),
-  }));
+  };
 }
 
-/** How many notifications would save differently from how they were loaded. */
+export function toSubscriptions(
+  rows: DigestRow[],
+  saved: DigestSubscription[],
+): DigestSubscription[] {
+  const sms: DigestSubscription[] = [];
+  for (const { digestConfiguration, preferredChannel, useDigest, cronExpression } of saved) {
+    if (preferredChannel === 'SMS') {
+      sms.push({
+        digestConfiguration: { id: digestConfiguration.id },
+        preferredChannel,
+        useDigest,
+        ...(cronExpression !== undefined && { cronExpression }),
+      });
+    }
+  }
+  return [...sms, ...rows.filter((row) => row.channel === 'EMAIL').map(emailSubscription)];
+}
+
+/** How many editable notifications would save differently from how they were loaded. */
 export function countDigestChanges(saved: DigestRow[], rows: DigestRow[]): number {
-  const before = toSubscriptions(saved).map((item) => JSON.stringify(item));
-  return toSubscriptions(rows).filter((item, index) => JSON.stringify(item) !== before[index])
-    .length;
+  return rows.filter(
+    (row, index) =>
+      row.channel === 'EMAIL' &&
+      JSON.stringify(emailSubscription(row)) !== JSON.stringify(emailSubscription(saved[index])),
+  ).length;
 }
 
 const rowSchema = rowFields.superRefine(({ useDigest, channel, schedule }, context) => {
-  if (!useDigest) return;
-  if (channel !== 'EMAIL') {
+  if (!useDigest || channel === 'SMS') return;
+  for (const field of invalidScheduleFields(schedule)) {
     context.addIssue({
       code: 'custom',
-      path: ['channel'],
-      message: errorKey('profile.notifications.digest-email-only'),
-    });
-  }
-  if (schedule.frequency === 'custom') {
-    if (!isValidCron(schedule.cron)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['schedule', 'cron'],
-        message: errorKey('profile.notifications.cron-invalid'),
-      });
-    }
-  } else if (!TIME.test(schedule.time)) {
-    context.addIssue({
-      code: 'custom',
-      path: ['schedule', 'time'],
-      message: errorKey('profile.notifications.time-required'),
+      path: ['schedule', field],
+      message: SCHEDULE_ERRORS[field],
     });
   }
 });

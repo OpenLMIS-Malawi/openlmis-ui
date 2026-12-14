@@ -7,7 +7,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { requireRouteRights } from '@/features/auth/lib/access';
@@ -34,14 +34,14 @@ vi.mock('@/features/reference-data/api/api', () => ({
 const supplier = '11111111-1111-4111-8111-111111111111';
 const other = '22222222-2222-4222-8222-222222222222';
 const requester = '33333333-3333-4333-8333-333333333333';
-const permissions = parsePermissions([`ORDERS_VIEW|${supplier}`, `ORDERS_VIEW|${other}`]);
+const defaultPermissions = parsePermissions([`ORDERS_VIEW|${supplier}`, `ORDERS_VIEW|${other}`]);
 beforeEach(() => {
-  vi.mocked(requireRouteRights).mockResolvedValue(permissions);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
     width: 1440,
   } as DOMRect);
 });
-function setup(failedPrograms = false, page?: number) {
+function setup(failedPrograms = false, page?: number, permissions = defaultPermissions) {
+  vi.mocked(requireRouteRights).mockResolvedValue(permissions);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -147,4 +147,22 @@ it('returns the same supplier to a fresh page one without refetching the old pag
   expect(invalidate).toHaveBeenCalledWith(
     expect.objectContaining({ queryKey: ['orders', 'list'], refetchType: 'none' }),
   );
+});
+
+it.each([
+  ['ORDERS_VIEW', true],
+  ['PODS_MANAGE', false],
+  ['PODS_MANAGE with REPORTS_VIEW', true],
+])('gates order reports on their own rights for %s', async (role, canReport) => {
+  const grants =
+    role === 'ORDERS_VIEW'
+      ? [`ORDERS_VIEW|${supplier}`]
+      : [`PODS_MANAGE|${supplier}|program`, ...(canReport ? ['REPORTS_VIEW'] : [])];
+  setup(false, undefined, parsePermissions(grants));
+  await screen.findByText('ORDER-A');
+  const actions = screen.queryByRole('group', { name: 'card-actions.actions-for' });
+  if (canReport) {
+    expect(actions).toBeInTheDocument();
+    expect(within(actions as HTMLElement).getAllByRole('button')).toHaveLength(2);
+  } else expect(actions).not.toBeInTheDocument();
 });

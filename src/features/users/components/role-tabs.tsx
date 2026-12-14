@@ -7,19 +7,23 @@ import { LoadError } from '@/components/app-shell/load-error';
 import { QueryBoundary } from '@/components/app-shell/query-boundary';
 import { Block } from '@/components/app-shell/skeleton-block';
 import { DataTableToolbar } from '@/components/data-table/data-table';
+import { DataTableSelectFilter } from '@/components/data-table/data-table-filters';
+import { DataTableFilters } from '@/components/data-table/data-table-filters-popover';
 import { DataTableSearch } from '@/components/data-table/data-table-search';
 import { DataTableViewOptions } from '@/components/data-table/data-table-view-options';
 import { ErrorAlert, RetryButton } from '@/components/display/dialog-parts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { rolesOptions } from '@/features/reference-data/api/queries';
+import { programsOptions, rolesOptions } from '@/features/reference-data/api/queries';
+import { programName } from '@/features/reference-data/lib/programs';
 import {
   RoleAssignmentsTable,
   RoleAssignmentsTableSkeleton,
 } from '@/features/users/components/role-assignments-table';
 import {
   assignmentKey,
+  assignmentType,
   countByType,
   ROLE_TABS,
   type RoleRow,
@@ -29,6 +33,7 @@ import {
 import {
   DEFAULT_ROLES_SORT,
   type RolesTableSearch,
+  supportsRoleBulkRemoval,
   TAB_RESET,
 } from '@/features/users/lib/roles-search';
 import { useRoleLookups } from '@/features/users/lib/use-role-lookups';
@@ -48,6 +53,7 @@ type RoleTabsProps = {
   /** Both left out where the roles are only shown, e.g. on the user's own profile. */
   onAdd?: () => void;
   onRemove?: (row: RoleRow) => void;
+  onRemoveSelected?: (keys: ReadonlySet<string>) => void;
 };
 
 const SORT_COLUMNS: Record<RoleTab['type'], readonly { id: string; labelKey: ParseKeys }[]> = {
@@ -72,10 +78,31 @@ export function RoleTabs({ tab, draft, search, onSearchChange, ...props }: RoleT
   const { t } = useTranslation();
   const { measure, cards } = useCardLayout<HTMLDivElement>();
   // Counted once the roles are known, since a role's type decides its tab.
-  const { data: counts } = useQuery({
-    ...rolesOptions(),
-    select: (roles) => countByType(draft, new Map(roles.map((role) => [role.id, role]))),
-  });
+  const { data: roles } = useQuery(rolesOptions());
+  const rolesById = useMemo(() => new Map(roles?.map((role) => [role.id, role])), [roles]);
+  const counts = useMemo(() => roles && countByType(draft, rolesById), [draft, roles, rolesById]);
+  const filterable = !!props.onRemoveSelected && supportsRoleBulkRemoval(tab);
+  const filterPrograms = filterable && tab.type === 'SUPERVISION';
+  const { data: programs } = useQuery({ ...programsOptions(), enabled: filterPrograms });
+  const roleOptions = useMemo(() => {
+    if (!filterable) return [];
+    const ids = new Set(
+      draft
+        .filter((assignment) => assignmentType(assignment, rolesById) === tab.type)
+        .map(({ roleId }) => roleId),
+    );
+    if (search.roleId) ids.add(search.roleId);
+    return [...ids]
+      .map((value) => ({ value, label: rolesById.get(value)?.name ?? value }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [draft, filterable, rolesById, search.roleId, tab.type]);
+  const programOptions = useMemo(
+    () =>
+      (programs ?? [])
+        .map((program) => ({ value: program.id, label: programName(program) }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [programs],
+  );
 
   return (
     <div ref={measure}>
@@ -116,6 +143,44 @@ export function RoleTabs({ tab, draft, search, onSearchChange, ...props }: RoleT
                       value={search.q ?? ''}
                     />
                   </div>
+                  {filterable && (
+                    <div className="flex-1 @2xl/main:flex-none">
+                      <DataTableFilters
+                        size="lg"
+                        activeCount={
+                          Number(!!search.roleId) + Number(filterPrograms && !!search.programId)
+                        }
+                        onClear={() =>
+                          onSearchChange(
+                            { roleId: undefined, programId: undefined, page: undefined },
+                            true,
+                          )
+                        }
+                      >
+                        <DataTableSelectFilter
+                          label={t('users.roles.column.role')}
+                          onValueChange={(roleId) =>
+                            onSearchChange({ roleId: roleId || undefined, page: undefined }, true)
+                          }
+                          options={roleOptions}
+                          value={search.roleId ?? ''}
+                        />
+                        {filterPrograms && (
+                          <DataTableSelectFilter
+                            label={t('users.roles.column.program')}
+                            onValueChange={(programId) =>
+                              onSearchChange(
+                                { programId: programId || undefined, page: undefined },
+                                true,
+                              )
+                            }
+                            options={programOptions}
+                            value={search.programId ?? ''}
+                          />
+                        )}
+                      </DataTableFilters>
+                    </div>
+                  )}
                   {cards && (
                     <div className="ms-auto">
                       <DataTableViewOptions
@@ -160,6 +225,7 @@ export function RoleTabs({ tab, draft, search, onSearchChange, ...props }: RoleT
                     <RoleAssignmentsTableSkeleton
                       cards={cards}
                       onRemove={props.onRemove}
+                      onRemoveSelected={props.onRemoveSelected}
                       search={search}
                       tab={item}
                     />
@@ -211,12 +277,14 @@ export function RoleTabsSkeleton({ tab, search, editable = false }: RoleTabsSkel
               <div className={cards ? 'w-full' : SEARCH_WIDTH}>
                 <Block className="h-9 w-full" />
               </div>
+              {editable && supportsRoleBulkRemoval(tab) && <Block className="h-9 w-20" />}
               {cards && <Block className="ms-auto h-9 w-20" />}
               {editable && <Block className={cn('h-9 w-28', !cards && 'ms-auto')} />}
             </DataTableToolbar>
             <RoleAssignmentsTableSkeleton
               cards={cards}
               onRemove={editable ? noop : undefined}
+              onRemoveSelected={editable ? noop : undefined}
               search={search}
               tab={tab}
             />

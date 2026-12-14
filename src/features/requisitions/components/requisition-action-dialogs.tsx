@@ -1,4 +1,5 @@
-import { Loader2Icon, Trash2Icon, Undo2Icon } from 'lucide-react';
+import type { ParseKeys } from 'i18next';
+import { Loader2Icon, Trash2Icon, TriangleAlertIcon, Undo2Icon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InvalidSubmitDialog } from '@/components/display/invalid-submit-dialog';
@@ -29,12 +30,14 @@ type ConfirmAction =
   | 'update';
 type RequisitionActionDialogProps = {
   action: ConfirmAction;
+  warningKey?: ParseKeys;
   pending?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 };
 export function RequisitionActionDialog({
   action,
+  warningKey,
   pending = false,
   onConfirm,
   onClose,
@@ -52,6 +55,11 @@ export function RequisitionActionDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
+          {warningKey && (
+            <AlertDialogMedia variant="warning">
+              <TriangleAlertIcon />
+            </AlertDialogMedia>
+          )}
           {(action === 'delete' || action === 'reject') && (
             <AlertDialogMedia variant="destructive">
               {action === 'reject' ? <Undo2Icon /> : <Trash2Icon />}
@@ -60,7 +68,8 @@ export function RequisitionActionDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
             {t(
-              `requisitions.edit.actions.${action === 'submitAndAuthorize' ? 'submit' : action}-confirm`,
+              warningKey ??
+                `requisitions.edit.actions.${action === 'submitAndAuthorize' ? 'submit' : action}-confirm`,
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>

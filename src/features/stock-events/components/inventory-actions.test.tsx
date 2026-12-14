@@ -108,7 +108,6 @@ function setup(
           displayed={lines}
           userId="user"
           username="user"
-          showInDoses
           disabled={false}
           flush={vi.fn().mockResolvedValue(true)}
           clearLocal={clearInventoryLocal}
@@ -408,7 +407,7 @@ it.each([
     'duplicate lot',
     createPhysicalInventoryLot,
     httpError(400, { messageKey: 'referenceData.error.lot.lotCode.mustBeUnique' }),
-    'Lot code must be unique: NEW.',
+    'Batch number must be unique: NEW.',
   ],
   [
     'lot write timeout',
@@ -417,19 +416,19 @@ it.each([
       method: 'post',
       headers: new AxiosHeaders(),
     }),
-    'Could not create lots: NEW. The server did not answer in time, so the lot may have been created. Keep this page open and try again. If the lot code is then reported as already used, pick that lot from the list instead of adding it.',
+    'Could not create batch numbers: NEW. The server did not answer in time, so the batch may have been created. Keep this page open and try again. If the batch number is then reported as already used, pick that batch from the list instead of adding it.',
   ],
   [
     'unkeyed lot failure',
     createPhysicalInventoryLot,
     httpError(500, { message: 'Internal error' }),
-    'Could not create lots: NEW. Keep this page open and try saving again.',
+    'Could not create batch numbers: NEW. Keep this page open and try saving again.',
   ],
   [
     'keyed lot refusal',
     createPhysicalInventoryLot,
     httpError(400, { messageKey: 'lot.refused', message: 'This trade item is inactive.' }),
-    'Could not create lots: NEW. This trade item is inactive. Your latest counts are only on this page, so keep it open.',
+    'Could not create batch numbers: NEW. This trade item is inactive. Your latest counts are only on this page, so keep it open.',
   ],
   [
     'submitted inventory',
@@ -567,7 +566,7 @@ it('explains how to retry a lot POST timeout after a successful device flush', a
 
   const alert = await screen.findByRole('alertdialog');
   expect(alert).toHaveAccessibleDescription(
-    'Could not create lots: NEW. The server did not answer in time, so the lot may have been created. Try again. If the lot code is then reported as already used, pick that lot from the list instead of adding it.',
+    'Could not create batch numbers: NEW. The server did not answer in time, so the batch may have been created. Try again. If the batch number is then reported as already used, pick that batch from the list instead of adding it.',
   );
   expect(savePhysicalInventory).not.toHaveBeenCalled();
 });
@@ -597,7 +596,7 @@ it('asks users to keep the page open after a lot POST timeout on Submit without 
 
   const alert = await screen.findByRole('alertdialog');
   expect(alert).toHaveAccessibleDescription(
-    `Could not create lots: NEW. ${en['physical-inventory.lot-timeout-keep-open']}`,
+    `Could not create batch numbers: NEW. ${en['physical-inventory.lot-timeout-keep-open']}`,
   );
   expect(submitPhysicalInventory).not.toHaveBeenCalled();
 });

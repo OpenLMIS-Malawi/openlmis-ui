@@ -8,6 +8,7 @@ import {
   createShipmentDraftOnce,
   deleteShipmentDraft,
   fetchOrder,
+  fetchPickPackList,
   fetchShipmentSummaries,
   findShipmentDraft,
   saveShipmentDraft,
@@ -34,6 +35,7 @@ vi.mock('@/features/orders/api/api', async (original) => ({
   createShipmentDraftOnce: vi.fn(),
   deleteShipmentDraft: vi.fn(),
   fetchOrder: vi.fn(),
+  fetchPickPackList: vi.fn(),
   fetchShipmentSummaries: vi.fn(),
   findShipmentDraft: vi.fn(),
   saveShipmentDraft: vi.fn(),
@@ -45,14 +47,21 @@ vi.mock('@/features/reference-data/api/api', async (original) => ({
 vi.mock('@/hooks/use-quantity-unit', () => ({
   useQuantityUnit: () => ({ unit: 'PACKS', canSwitch: false, setUnit: vi.fn() }),
 }));
-const print = vi.hoisted(() => ({ before: undefined as undefined | (() => Promise<boolean>) }));
+const print = vi.hoisted(() => ({
+  options: undefined as
+    | undefined
+    | { beforeRequest: () => Promise<boolean>; request: () => Promise<Blob> },
+}));
 vi.mock('@/hooks/use-print-report', () => ({
-  usePrintReport: (options: { beforeRequest: () => Promise<boolean> }) => {
-    print.before = options.beforeRequest;
+  usePrintReport: (options: NonNullable<typeof print.options>) => {
+    print.options = options;
     return { isPending: false, print: vi.fn() };
   },
 }));
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  print.options = undefined;
+});
 const refusalMessage =
   'You do not have permission STOCK_CARDS_VIEW for program Family Planning facility Ntcheu District Warehouse to perform this action.';
 function stockRefusal() {
@@ -73,7 +82,7 @@ function stockRefusal() {
     },
   );
 }
-function fixture(status: string, edit = false, onReturn = vi.fn()) {
+function fixture(status: string, edit = false, onReturn = vi.fn(), canPrint = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
@@ -113,8 +122,7 @@ function fixture(status: string, edit = false, onReturn = vi.fn()) {
     <StrictMode>
       <ShipmentScreen
         orderId={order.id}
-        cceStatus="Unknown"
-        access={{ canEdit: edit, canCancel: false, canPrint: false }}
+        access={{ canEdit: edit, canCancel: false, canPrint }}
         onReturn={onReturn}
       />
     </StrictMode>
@@ -206,9 +214,13 @@ it('does not recreate a draft while returning after Delete Draft', async () => {
   expect(createShipmentDraftOnce).not.toHaveBeenCalled();
 });
 it('gives a view-only user read-only lines and no shipment actions', async () => {
-  const { client, page } = fixture('FULFILLING');
+  const { client, page, order } = fixture('FULFILLING');
   renderPage(page, { queryClient: client });
   await screen.findByText(/Medicine/);
+  const summary = screen.getByRole('region', { name: 'orders.shipment.crumb' });
+  expect(
+    within(summary).getByText(order.requestingFacility.name ?? order.requestingFacility.id),
+  ).toBeInTheDocument();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   expect(screen.queryByText('orders.shipment.save')).not.toBeInTheDocument();
   expect(createShipmentDraftOnce).not.toHaveBeenCalled();
@@ -410,26 +422,73 @@ it('offers recovery when a Fulfilling draft disappeared after the order lookup',
   expect(reload).toHaveBeenCalledOnce();
 });
 
-it('saves the latest fills before allowing the pick pack list to print', async () => {
+it.each(['ORDERED', 'FULFILLING'])(
+  'saves the latest fills before printing a %s shipment draft',
+  async (status) => {
+    const { client, page, record, order } = fixture(status, true, vi.fn(), true);
+    const pendingSave = Promise.withResolvers<typeof record>();
+    vi.mocked(createShipmentDraftOnce).mockResolvedValue(record);
+    vi.mocked(fetchOrder).mockResolvedValue({ ...order, status: 'FULFILLING' });
+    vi.mocked(findShipmentDraft).mockResolvedValue(record);
+    vi.mocked(saveShipmentDraft).mockReturnValue(pendingSave.promise);
+    renderPage(page, { queryClient: client });
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: '5' } });
+    expect(screen.getByRole('button', { name: 'orders.shipment.print' })).toBeVisible();
+
+    const options = print.options;
+    if (!options) throw new Error('Expected shipment print options');
+    const printing = options.beforeRequest().then(async (ready) => {
+      if (ready) await options.request();
+    });
+    await waitFor(() => expect(saveShipmentDraft).toHaveBeenCalledOnce());
+    expect(saveShipmentDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ lineItems: [expect.objectContaining({ quantityShipped: 5 })] }),
+    );
+    expect(fetchPickPackList).not.toHaveBeenCalled();
+    await act(async () =>
+      pendingSave.resolve({
+        ...record,
+        lineItems: [{ ...record.lineItems[0], quantityShipped: 5 }],
+      }),
+    );
+    await printing;
+    expect(fetchPickPackList).toHaveBeenCalledWith(record.id);
+  },
+);
+
+it('hides Pick Pack and checks access before saving a draft for print', async () => {
   const { client, page, record } = fixture('FULFILLING', true);
-  const request = Promise.withResolvers<typeof record>();
   vi.mocked(findShipmentDraft).mockResolvedValue(record);
-  vi.mocked(saveShipmentDraft).mockReturnValue(request.promise);
+  vi.mocked(saveShipmentDraft).mockResolvedValue(record);
   renderPage(page, { queryClient: client });
-  fireEvent.change(await screen.findByRole('textbox'), { target: { value: '5' } });
-  let ready = false;
-  const printing = print.before?.().then((result) => {
-    ready = result;
-    return result;
+  await screen.findByRole('textbox');
+  expect(screen.queryByRole('button', { name: 'orders.shipment.print' })).not.toBeInTheDocument();
+
+  await act(async () => {
+    expect(await print.options?.beforeRequest()).toBe(false);
   });
-  await waitFor(() => expect(saveShipmentDraft).toHaveBeenCalledOnce());
-  expect(vi.mocked(saveShipmentDraft).mock.calls[0][0].lineItems[0].quantityShipped).toBe(5);
-  expect(ready).toBe(false);
-  await act(async () =>
-    request.resolve({ ...record, lineItems: [{ ...record.lineItems[0], quantityShipped: 5 }] }),
-  );
-  expect(await printing).toBe(true);
+  expect(findShipmentDraft).not.toHaveBeenCalled();
+  expect(saveShipmentDraft).not.toHaveBeenCalled();
 });
+
+it('leaves fills editable when saving for Pick Pack fails', async () => {
+  const { client, page, record } = fixture('FULFILLING', true, vi.fn(), true);
+  vi.mocked(findShipmentDraft).mockResolvedValue(record);
+  vi.mocked(saveShipmentDraft).mockRejectedValue(new Error('Save failed'));
+  renderPage(page, { queryClient: client });
+  const fill = await screen.findByRole('textbox');
+  fireEvent.change(fill, { target: { value: '5' } });
+
+  await act(async () => {
+    expect(await print.options?.beforeRequest()).toBe(false);
+  });
+
+  expect(await screen.findByText('orders.shipment.save-failed')).toBeVisible();
+  expect(fill).toBeEnabled();
+  expect(fill).toHaveValue('5');
+  expect(fetchPickPackList).not.toHaveBeenCalled();
+});
+
 it('reveals the first visible invalid lot rather than the saved line order', async () => {
   const { client, page, record, summaries: original, order } = fixture('FULFILLING', true);
   const cards = ['later', 'earlier'].map((id) => ({

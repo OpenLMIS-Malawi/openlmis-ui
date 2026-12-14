@@ -19,6 +19,7 @@ import {
   fetchRequisition,
   releaseRequisitions,
 } from '@/features/requisitions/api/api';
+import { savedDepotChoices } from '@/features/requisitions/lib/malawi-convert-depots';
 import { getLocalDb, LOCAL_TABLES } from '@/integrations/local-db';
 import { queryKeys } from '@/lib/key-factory';
 import { LocalDataUnavailableError, requireOnline } from '@/lib/local-data';
@@ -89,6 +90,7 @@ function renderRoute(path: string) {
 }
 
 beforeEach(() => {
+  sessionStorage.clear();
   vi.clearAllMocks();
   vi.mocked(requireOnline).mockReset();
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
@@ -709,4 +711,40 @@ it('clears a definite refused selection and restores list focus after closing it
     ),
   );
   queryClient.clear();
+});
+
+it('restores a changed depot when the route reloads and clears it after Convert', async () => {
+  rows([
+    row('March', [
+      { id: 'a', name: 'Depot A' },
+      { id: 'b', name: 'Depot B' },
+    ]),
+  ]);
+  vi.mocked(releaseRequisitions).mockResolvedValue(undefined);
+  const first = renderRoute('/requisitions/convert');
+  const label = 'requisitions.convert.depot-label';
+  await userEvent.click(await screen.findByRole('combobox', { name: label }));
+  await userEvent.click(await screen.findByRole('option', { name: 'Depot B' }));
+  expect(savedDepotChoices('u', [])).toHaveProperty('March', 'b');
+  cleanup();
+  first.queryClient.clear();
+
+  const reopened = renderRoute('/requisitions/convert');
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: label })).toHaveTextContent('Depot B'),
+  );
+  await selectRow();
+  await action();
+  await confirm();
+  await waitFor(() =>
+    expect(releaseRequisitions).toHaveBeenCalledWith({
+      createOrder: true,
+      requisitionsToRelease: [{ requisitionId: 'March', supplyingDepotId: 'b' }],
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: label })).not.toHaveTextContent('Depot B'),
+  );
+  expect(savedDepotChoices('u', [])).not.toHaveProperty('March');
+  reopened.queryClient.clear();
 });

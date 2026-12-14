@@ -13,7 +13,7 @@ import {
   fetchSubscriptions,
   saveSubscriptions,
 } from '@/features/profile/api/api';
-import { subscriptionsOptions } from '@/features/profile/api/queries';
+import { digestConfigurationsOptions, subscriptionsOptions } from '@/features/profile/api/queries';
 import { NotificationSettings } from '@/features/profile/components/notification-settings';
 import { ProfileWorkspace } from '@/features/profile/components/profile-workspace';
 import type { DigestSubscription } from '@/features/profile/lib/types';
@@ -35,7 +35,9 @@ beforeEach(() => {
   vi.mocked(fetchDigestConfigurations)
     .mockReset()
     .mockResolvedValue([{ id: 'd1', tag: 'requisition-actionRequired' }]);
-  vi.mocked(fetchSubscriptions).mockReset().mockResolvedValue([sms]);
+  vi.mocked(fetchSubscriptions)
+    .mockReset()
+    .mockResolvedValue([{ ...sms, preferredChannel: 'EMAIL' }]);
   vi.mocked(saveSubscriptions).mockReset().mockResolvedValue();
 });
 
@@ -62,25 +64,50 @@ async function renderSettings() {
 }
 
 const digestSwitch = () => screen.getByRole('switch', { name: /use-digest/ });
-const channel = () => screen.getByRole('combobox', { name: /profile.notifications.channel/ });
 
 describe('NotificationSettings', () => {
-  it('switches a digest to email, the only channel digests go by', async () => {
+  it('preserves a saved SMS subscription when editing email settings', async () => {
+    const savedSms = { ...sms, useDigest: true, cronExpression: '0 05 09 * * 1' };
+    const savedEmail: DigestSubscription = {
+      digestConfiguration: { id: 'd2' },
+      preferredChannel: 'EMAIL',
+      useDigest: false,
+    };
+    vi.mocked(fetchDigestConfigurations).mockResolvedValue([
+      { id: 'd1', tag: 'requisition-actionRequired' },
+      { id: 'd2', tag: 'order-shipped' },
+      { id: 'd3', tag: 'new-notice' },
+    ]);
+    vi.mocked(fetchSubscriptions).mockResolvedValue([savedSms, savedEmail]);
     const { user } = await renderSettings();
-    expect(channel()).toHaveTextContent('profile.notifications.sms');
+    const save = screen.getByRole('button', { name: 'profile.notifications.save' });
+    expect(screen.getByText('profile.notifications.sms')).toBeInTheDocument();
+    expect(screen.getAllByText('profile.notifications.email')).toHaveLength(2);
+    expect(screen.queryByRole('combobox', { name: /profile.notifications.channel/ })).toBeNull();
+    expect(save).toBeDisabled();
+    expect(saveSubscriptions).not.toHaveBeenCalled();
 
-    await user.click(digestSwitch());
-
-    expect(channel()).toHaveTextContent('profile.notifications.email');
-    expect(screen.getByText('profile.notifications.digest-email-only')).toBeInTheDocument();
-    expect(screen.queryByText('profile.notifications.digest-hint')).not.toBeInTheDocument();
+    const smsDigest = screen.getByRole('switch', { name: /Requisition.*use-digest/ });
+    expect(smsDigest).toHaveAttribute('aria-checked', 'true');
+    expect(smsDigest).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('switch', { name: /New - Notice.*use-digest/ }));
+    await user.click(save);
+    await waitFor(() =>
+      expect(saveSubscriptions).toHaveBeenCalledWith('u1', [
+        savedSms,
+        savedEmail,
+        {
+          digestConfiguration: { id: 'd3' },
+          preferredChannel: 'EMAIL',
+          useDigest: true,
+          cronExpression: '0 0 8 * * *',
+        },
+      ]),
+    );
   });
 
   it('starts a custom schedule from the simple one it replaces', async () => {
     const { user } = await renderSettings();
-    expect(channel()).toHaveAccessibleName(
-      'Requisition - Action Required profile.notifications.channel',
-    );
     await user.click(digestSwitch());
 
     await user.click(screen.getByRole('combobox', { name: /profile.notifications.frequency/ }));
@@ -94,6 +121,44 @@ describe('NotificationSettings', () => {
     ).toHaveAccessibleDescription('profile.notifications.cron-description');
     expect(screen.getByText('profile.notifications.digest-hint')).toBeInTheDocument();
     expect(screen.queryByText('profile.notifications.digest-email-only')).not.toBeInTheDocument();
+  });
+
+  it('edits a saved monthly digest and omits the schedule when off', async () => {
+    const monthly: DigestSubscription = {
+      digestConfiguration: { id: 'd1' },
+      preferredChannel: 'EMAIL',
+      useDigest: true,
+      cronExpression: '0 5 17 1 * *',
+    };
+    vi.mocked(fetchSubscriptions).mockResolvedValue([monthly]);
+    const { user, queryClient } = await renderSettings();
+    const day = screen.getByRole('textbox', {
+      name: 'Requisition - Action Required cron.day-of-month',
+    });
+    const save = screen.getByRole('button', { name: 'profile.notifications.save' });
+    expect(day).toHaveValue('1');
+    expect(save).toBeDisabled();
+
+    await user.clear(day);
+    await user.type(day, '31');
+    const changed = { ...monthly, cronExpression: '0 5 17 31 * *' };
+    vi.mocked(fetchSubscriptions).mockResolvedValue([changed]);
+    await user.click(save);
+    await waitFor(() => {
+      expect(saveSubscriptions).toHaveBeenLastCalledWith('u1', [changed]);
+      expect(queryClient.isMutating()).toBe(0);
+    });
+
+    await user.click(digestSwitch());
+    expect(screen.queryByRole('textbox', { name: /cron.day-of-month/ })).toBeNull();
+    const off: DigestSubscription = {
+      digestConfiguration: { id: 'd1' },
+      preferredChannel: 'EMAIL',
+      useDigest: false,
+    };
+    vi.mocked(fetchSubscriptions).mockResolvedValue([off]);
+    await user.click(save);
+    await waitFor(() => expect(saveSubscriptions).toHaveBeenLastCalledWith('u1', [off]));
   });
 
   it('keeps what was saved on screen when the refresh after a save fails', async () => {
@@ -151,6 +216,32 @@ describe('NotificationSettings', () => {
 
     await waitFor(() => expect(cron).toHaveFocus());
     expect(saveSubscriptions).not.toHaveBeenCalled();
+  });
+
+  it('requires contact details even when the route has prefetched subscriptions', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(digestConfigurationsOptions().queryKey, [
+      { id: 'd1', tag: 'requisition-actionRequired' },
+    ]);
+    queryClient.setQueryData(subscriptionsOptions('u1').queryKey, [sms]);
+    const root = createRootRoute({
+      component: () => (
+        <ProfileWorkspace username="ada">
+          <NotificationSettings hasContactDetails={false} userId="u1" />
+        </ProfileWorkspace>
+      ),
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider
+          router={createRouter({ routeTree: root, history: createMemoryHistory() })}
+        />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('heading', { name: 'profile.title' });
+
+    expect(screen.getByText('profile.notifications.no-contact-title')).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /use-digest/ })).toBeNull();
   });
 
   it('offers no Save or Cancel when there is nothing to set up', async () => {

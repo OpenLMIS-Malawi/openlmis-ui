@@ -169,10 +169,10 @@ describe('SessionExpiredDialog', () => {
     expect(screen.getByText('/users')).toBeInTheDocument();
     expect(screen.queryByLabelText('login.username')).not.toBeInTheDocument();
     expect(
-      within(screen.getByRole('dialog')).getByRole('button', {
+      within(screen.getByRole('dialog')).queryByRole('button', {
         name: 'sidebar.change-language',
       }),
-    ).toBeVisible();
+    ).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();

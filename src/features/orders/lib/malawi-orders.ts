@@ -1,0 +1,1 @@
+export const ORDER_PERIOD_START_FLOOR = '2017-07-01';

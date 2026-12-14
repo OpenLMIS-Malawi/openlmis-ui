@@ -1,14 +1,18 @@
 import { expect, it } from 'vitest';
+import { requisitionCapabilities } from '@/features/requisitions/lib/capabilities';
 import {
   applyRequisitionDraft,
   buildRequisitionDraft,
   canRemoveLine,
   canSkipLine,
+  draftForPermittedFields,
   rebaseRequisitionDraft,
 } from '@/features/requisitions/lib/draft';
 import { draftBaseValues, mergeRequisitionDraft } from '@/features/requisitions/lib/draft-merge';
 import { column, line, record } from '@/features/requisitions/lib/fixtures/builders';
+import { malawiLineDefaults } from '@/features/requisitions/lib/malawi-line-defaults';
 import { parsePatients } from '@/features/requisitions/lib/patients';
+import { transformRequisition } from '@/features/requisitions/lib/transform';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 
 function recordLine(values: Parameters<typeof line>[0] = {}) {
@@ -171,6 +175,15 @@ it('uses only the compiled columns for skip eligibility in the current tab and s
     canSkipLine(values, template, { tab: 'fullSupply', status: 'INITIATED', emergency: true }),
   ).toBe(true);
   expect(canSkipLine(values, template, { tab: 'nonFullSupply', status: 'AUTHORIZED' })).toBe(false);
+  expect(
+    canSkipLine({ beginningBalance: 5, requestedQuantity: 1 }, template, {
+      tab: 'fullSupply',
+      status: 'INITIATED',
+      emergency: true,
+    }),
+  ).toBe(false);
+  for (const status of ['AUTHORIZED', 'IN_APPROVAL', 'APPROVED', 'RELEASED'] as const)
+    expect(canSkipLine({}, template, { tab: 'fullSupply', status })).toBe(false);
 });
 
 it('does not resurrect an unsaved added line removed before Sync', () => {
@@ -459,4 +472,81 @@ it('removes Non-Full Supply lines only up to Submitted, as legacy', () => {
   for (const status of ['AUTHORIZED', 'IN_APPROVAL'])
     expect(canRemoveLine(false, true, status)).toBe(false);
   expect(canRemoveLine(true, true, 'INITIATED')).toBe(false);
+});
+
+const defaultsTemplate = {
+  columnsMap: {
+    beginningBalance: column('beginningBalance', 0, { source: 'USER_INPUT' }),
+    approvedQuantity: column('approvedQuantity', 1, { source: 'USER_INPUT' }),
+  },
+};
+
+it.each([
+  ['CHAM', 'ess', false, 7, undefined, 0, 0],
+  ['CHAM', 'ess', false, undefined, null, 0, null],
+  ['CHAM', 'ess', true, 7, 4, 7, 4],
+  ['CHAM', 'tb', false, 7, 4, 7, 4],
+  [undefined, 'ess', false, 7, undefined, 7, 0],
+] as const)(
+  'applies Malawi defaults for operator %s, program %s, skipped=%s',
+  (operator, program, skipped, approvedQuantity, beginningBalance, approved, balance) => {
+    const raw = recordLine({ skipped, approvedQuantity, beginningBalance });
+    const req = { ...base, template: defaultsTemplate, requisitionLineItems: [raw] };
+    const draft = buildRequisitionDraft(req);
+    const defaults = malawiLineDefaults(operator, program);
+    const working = applyRequisitionDraft(req, draft, undefined, defaults);
+    expect(working.requisitionLineItems[0]).toMatchObject({
+      approvedQuantity: approved,
+      beginningBalance: balance,
+    });
+    expect(raw).toMatchObject({ approvedQuantity, beginningBalance });
+    expect(rebaseRequisitionDraft(req, draft, undefined, defaults)).toEqual(draft);
+  },
+);
+
+it('keeps an explicit edit back to the raw CHAM quantity across a concurrent refresh', () => {
+  const raw = {
+    ...base,
+    template: defaultsTemplate,
+    status: 'AUTHORIZED' as const,
+    eTag: 'original',
+    requisitionLineItems: [recordLine({ id: 'a', approvedQuantity: 7 })],
+  };
+  const defaults = malawiLineDefaults('CHAM', 'ess');
+  const draft = buildRequisitionDraft(raw);
+  expect(
+    applyRequisitionDraft(raw, draft, undefined, defaults).requisitionLineItems[0].approvedQuantity,
+  ).toBe(0);
+  draft.lines.a = { approvedQuantity: '7' };
+  const fresh = { ...raw, eTag: 'refreshed' };
+  const values = draftBaseValues(raw, draft);
+  expect(values['lines/a/approvedQuantity']).toBe(7);
+  const refreshed = mergeRequisitionDraft(fresh, draft, values, raw, {}, undefined, defaults);
+  expect(refreshed.conflicts).toEqual([]);
+  expect(refreshed.draft.lines.a).toEqual({ approvedQuantity: '7' });
+  const working = applyRequisitionDraft(fresh, refreshed.draft, undefined, defaults);
+  expect(working.eTag).toBe('refreshed');
+  expect(transformRequisition(working).requisitionLineItems[0].approvedQuantity).toBe(7);
+});
+
+it('keeps comments and discards older product changes before saving a read-only approval', () => {
+  const draft = buildRequisitionDraft(base);
+  draft.draftStatusMessage = 'Review complete';
+  draft.lines.a = { approvedQuantity: '14', remarks: 'old', skipped: true, stockAdjustments: [] };
+  draft.addedLines = [recordLine({ id: 'added' })];
+  draft.removedLineIds = ['b'];
+  const policy = requisitionCapabilities({
+    ...base,
+    status: 'IN_APPROVAL',
+    currentNodeId: 'node',
+    approvalNodes: ['node'],
+    grants: [],
+  });
+  const forSave = draftForPermittedFields(draft, policy);
+  expect(forSave.lines.a).toEqual({});
+  expect(forSave.addedLines).toEqual([]);
+  expect(forSave.removedLineIds).toEqual([]);
+  expect(forSave.draftStatusMessage).toBe('Review complete');
+  expect(policy.actions).toContain('approve');
+  expect(draft.lines.a.approvedQuantity).toBe('14');
 });

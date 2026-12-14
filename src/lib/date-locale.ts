@@ -1,7 +1,7 @@
 import type { Locale } from 'react-day-picker';
-import type { SUPPORTED_LANGUAGES } from '@/lib/config';
+import type { LANGUAGE_METADATA } from '@/lib/config';
 
-type LanguageCode = (typeof SUPPORTED_LANGUAGES)[number]['code'];
+type LanguageCode = (typeof LANGUAGE_METADATA)[number]['code'];
 
 const loadEnglish = () => import('react-day-picker/locale/en-US').then((module) => module.enUS);
 

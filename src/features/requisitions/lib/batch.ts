@@ -19,8 +19,11 @@ export const batchIds = (value: string) => [
 ];
 export const batchLabel = (record: BatchRequisition) =>
   `${record.facilityName} - ${record.periodName}`;
-export const batchText = (line: BatchLine, changes: Readonly<Record<string, string>> = {}) =>
-  changes[line.id] ?? String(line.approvedQuantity ?? 0);
+export const batchText = (
+  line: BatchLine,
+  changes: Readonly<Record<string, string>> = {},
+  zero = false,
+) => changes[line.id] ?? (zero ? '0' : String(line.approvedQuantity ?? 0));
 export function batchCost(line: BatchLine, text = batchText(line)) {
   const quantity = toWholeNumber(text);
   const { netContent, packRoundingThreshold, roundToZero } = line.orderable;
@@ -82,13 +85,20 @@ export function validateBatchQuantity(text: string): ParseKeys | undefined {
 export function batchSaveBody(
   records: readonly BatchRequisition[],
   quantities: BatchQuantities = {},
+  bulkZeroIds?: ReadonlySet<string>,
 ) {
   return records.map((record) => ({
     id: record.id,
     modifiedDate: record.modifiedDate,
     requisitionLineItems: record.requisitionLineItems.map((line) => ({
       id: line.id,
-      approvedQuantity: toWholeNumber(batchText(line, quantities[record.id])),
+      approvedQuantity: toWholeNumber(
+        batchText(
+          line,
+          batchQuantityEditable(record) ? quantities[record.id] : undefined,
+          bulkZeroIds?.has(record.id),
+        ),
+      ),
     })),
   }));
 }
@@ -159,3 +169,6 @@ export function matchesBaseline(
 
 export const batchApprovable = (record: BatchRequisition) =>
   record.approvalAvailable !== false && ['AUTHORIZED', 'IN_APPROVAL'].includes(record.status);
+
+export const batchQuantityEditable = (record: BatchRequisition) =>
+  batchApprovable(record) && record.status === 'AUTHORIZED';

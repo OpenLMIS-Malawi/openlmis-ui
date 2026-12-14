@@ -1,20 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { UsersIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListError } from '@/components/app-shell/list-error';
 import { QueryBoundary } from '@/components/app-shell/query-boundary';
-import {
-  Workspace,
-  WorkspaceContent,
-  WorkspaceDescription,
-  WorkspaceHeader,
-  WorkspaceHeading,
-  WorkspaceIcon,
-  WorkspaceTitle,
-} from '@/components/workspace/workspace';
-import { requireRouteRights } from '@/features/auth/lib/access';
-import { RIGHTS } from '@/features/auth/lib/rights';
+import { Button } from '@/components/ui/button';
+import { WorkspaceActionsPortal } from '@/components/workspace/workspace-tabs';
 import { minimalFacilitiesOptions } from '@/features/reference-data/api/queries';
 import { userDetailsOptions, usersListOptions } from '@/features/users/api/queries';
 import { UsersTable, UsersTableSkeleton } from '@/features/users/components/users-table';
@@ -27,7 +18,7 @@ import {
 } from '@/features/users/lib/search';
 import { useCardView } from '@/hooks/use-card-view';
 import { useSearchNavigation } from '@/hooks/use-search-navigation';
-import { useAppName } from '@/lib/app-configuration';
+import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 
 // Their own chunk: the list paints without the forms, and the chunk is fetched right after.
 const loadUserDialogs = () => import('@/features/users/components/user-dialogs');
@@ -52,17 +43,14 @@ declare module '@tanstack/react-router' {
 
 const usePageCardView = () => useCardView(USER_HIDEABLE_COLUMNS, 'users.column-visibility');
 
-export const Route = createFileRoute('/(protected)/_protected/administration/users')({
-  staticData: { rights: [RIGHTS.usersManage] },
+export const Route = createFileRoute('/(protected)/_protected/administration/_users/users')({
   validateSearch: usersSearchSchema,
   loaderDeps: ({ search }) => ({
     query: toUsersQuery(search),
     user: search.user,
     password: search.password,
   }),
-  // Managing users takes a right; checked before anything loads, since the list would only fail.
-  loader: async ({ route, context: { queryClient }, deps }) => {
-    await requireRouteRights(queryClient, route);
+  loader: ({ context: { queryClient }, deps }) => {
     queryClient.prefetchQuery(usersListOptions(deps.query));
     // A dialog's data starts with the navigation, not once the dialog has rendered.
     if (deps.user) queryClient.prefetchQuery(minimalFacilitiesOptions());
@@ -75,7 +63,6 @@ export const Route = createFileRoute('/(protected)/_protected/administration/use
 
 function UsersPage() {
   const { t } = useTranslation();
-  const appName = useAppName();
   // Without the dialogs' params, and shared structurally, so opening a dialog leaves the table alone.
   const search = Route.useSearch({
     select: ({ user: _user, password: _password, created: _created, ...list }): UsersSearch => list,
@@ -120,91 +107,73 @@ function UsersPage() {
   }, []);
 
   return (
-    <Workspace>
-      <WorkspaceHeader>
-        <WorkspaceHeading>
-          <WorkspaceIcon>
-            <UsersIcon />
-          </WorkspaceIcon>
-          <WorkspaceTitle>{t('users.title')}</WorkspaceTitle>
-          <WorkspaceDescription>{t('users.description', { appName })}</WorkspaceDescription>
-        </WorkspaceHeading>
-      </WorkspaceHeader>
-      <WorkspaceContent>
-        {/* Measured, because the room for columns depends on the sidebar as well as the window. */}
-        <div className="flex flex-col gap-4 lg:gap-6" ref={measure}>
-          <UsersToolbar
-            columnView={columnView}
-            layout={layout}
-            onAdd={() => openDialog({ user: 'new' })}
-            onFilterChange={(patch) => updateSearch(patch, true)}
-            onSortChange={updateSearch}
-            search={search}
-          />
-          <QueryBoundary
-            errorComponent={({ error, reset }) => (
-              <ListError
-                description={t('users.error-description')}
-                error={error}
-                reset={reset}
-                title={t('users.error-title')}
-              />
-            )}
-            pendingFallback={
-              <UsersTableSkeleton
-                cards={cards}
-                columnVisibility={columnView.visibility}
-                search={search}
-              />
-            }
-            resetKey={JSON.stringify(query)}
-          >
-            <UsersTable
+    <>
+      <WorkspaceActionsPortal>
+        <Button
+          data-tour={TOUR_ANCHORS.listCreate}
+          size="lg"
+          onClick={() => openDialog({ user: 'new' })}
+        >
+          <PlusIcon data-icon="inline-start" />
+          {t('users.add')}
+        </Button>
+      </WorkspaceActionsPortal>
+      {/* Measured, because the room for columns depends on the sidebar as well as the window. */}
+      <div className="flex flex-col gap-4 lg:gap-6" ref={measure}>
+        <UsersToolbar
+          columnView={columnView}
+          layout={layout}
+          onFilterChange={(patch) => updateSearch(patch, true)}
+          onSortChange={updateSearch}
+          search={search}
+        />
+        <QueryBoundary
+          errorComponent={({ error, reset }) => (
+            <ListError
+              description={t('users.error-description')}
+              error={error}
+              reset={reset}
+              title={t('users.error-title')}
+            />
+          )}
+          pendingFallback={
+            <UsersTableSkeleton
               cards={cards}
               columnVisibility={columnView.visibility}
-              onEdit={editUser}
-              onResetPassword={resetPassword}
-              onSearchChange={updateSearch}
               search={search}
             />
-          </QueryBoundary>
-        </div>
-        {dialogsMounted && (
-          <Suspense fallback={null}>
-            <UserDialogs
-              onClose={closeDialog}
-              onCreated={setNewUserPassword}
-              password={dialogs.password}
-              user={dialogs.user}
-            />
-          </Suspense>
-        )}
-      </WorkspaceContent>
-    </Workspace>
+          }
+          resetKey={JSON.stringify(query)}
+        >
+          <UsersTable
+            cards={cards}
+            columnVisibility={columnView.visibility}
+            onEdit={editUser}
+            onResetPassword={resetPassword}
+            onSearchChange={updateSearch}
+            search={search}
+          />
+        </QueryBoundary>
+      </div>
+      {dialogsMounted && (
+        <Suspense fallback={null}>
+          <UserDialogs
+            onClose={closeDialog}
+            onCreated={setNewUserPassword}
+            password={dialogs.password}
+            user={dialogs.user}
+          />
+        </Suspense>
+      )}
+    </>
   );
 }
 
-/** While the rights check runs on a first visit: the page's header over a table skeleton. */
 function UsersPagePending() {
-  const { t } = useTranslation();
-  const appName = useAppName();
   const { measure, cards, columnView } = usePageCardView();
   return (
-    <Workspace>
-      <WorkspaceHeader>
-        <WorkspaceHeading>
-          <WorkspaceIcon>
-            <UsersIcon />
-          </WorkspaceIcon>
-          <WorkspaceTitle>{t('users.title')}</WorkspaceTitle>
-          <WorkspaceDescription>{t('users.description', { appName })}</WorkspaceDescription>
-        </WorkspaceHeading>
-      </WorkspaceHeader>
-      <WorkspaceContent>
-        <div ref={measure}>
-          <UsersTableSkeleton cards={cards} columnVisibility={columnView.visibility} search={{}} />
-        </div>
-      </WorkspaceContent>
-    </Workspace>
+    <div ref={measure}>
+      <UsersTableSkeleton cards={cards} columnVisibility={columnView.visibility} search={{}} />
+    </div>
   );
 }

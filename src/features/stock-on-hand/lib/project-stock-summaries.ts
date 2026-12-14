@@ -1,13 +1,13 @@
 import { latestOrderableVersions } from '@/features/reference-data/lib/latest-orderable-versions';
 import type { LotSummary, Orderable } from '@/features/reference-data/lib/types';
-import type { StockCardSummariesQuery, StockCardSummary } from '@/features/stock-on-hand/lib/types';
+import type { StockCardSummary, StockSummaryProjection } from '@/features/stock-on-hand/lib/types';
 import { pageLocally } from '@/lib/table-search';
 
 export function projectStockSummaries(
   sourceSummaries: StockCardSummary[],
   sourceProducts: Orderable[],
   lots: LotSummary[],
-  query: StockCardSummariesQuery,
+  query: StockSummaryProjection,
 ) {
   const latestProducts = latestOrderableVersions(sourceProducts);
   const products = new Map(latestProducts.map((product) => [product.id, product]));
@@ -21,8 +21,10 @@ export function projectStockSummaries(
       !matches(product?.productCode, query.orderableCode)
     )
       return [];
-    const entries = summary.canFulfillForMe.filter((entry) =>
-      matches(entry.lot ? byLot.get(entry.lot.id)?.lotCode : undefined, query.lotCode),
+    const entries = summary.canFulfillForMe.filter(
+      (entry) =>
+        (query.includeInactive !== false || entry.active === true) &&
+        matches(entry.lot ? byLot.get(entry.lot.id)?.lotCode : undefined, query.lotCode),
     );
     const balances = entries.flatMap((entry) =>
       entry.stockOnHand === null ? [] : [entry.stockOnHand],

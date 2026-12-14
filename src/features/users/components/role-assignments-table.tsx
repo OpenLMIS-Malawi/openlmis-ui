@@ -1,4 +1,9 @@
-import { createColumnHelper, useTable } from '@tanstack/react-table';
+import {
+  createColumnHelper,
+  type OnChangeFn,
+  type RowSelectionState,
+  useTable,
+} from '@tanstack/react-table';
 import type { TFunction } from 'i18next';
 import {
   InfoIcon,
@@ -8,7 +13,7 @@ import {
   Trash2Icon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DataTable,
@@ -20,11 +25,28 @@ import {
   dataTableFeatures,
 } from '@/components/data-table/data-table';
 import { DataTablePagination } from '@/components/data-table/data-table-pagination';
+import {
+  DataTableSelectionBar,
+  SelectionBarLabel,
+  selectionColumn,
+} from '@/components/data-table/data-table-selection';
 import { CardActions, useInCards } from '@/components/display/card-actions';
 import { TableCards, TableCardsSkeleton } from '@/components/display/table-cards';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useFilterScoped } from '@/components/valid-assignments/selection';
 import { RoleRightsPopover } from '@/features/users/components/role-rights-popover';
 import {
   compareRows,
@@ -36,6 +58,7 @@ import {
 import {
   DEFAULT_ROLES_SORT,
   type RolesTableSearch,
+  supportsRoleBulkRemoval,
   TAB_RESET,
 } from '@/features/users/lib/roles-search';
 import type { LookupStatus } from '@/features/users/lib/use-role-lookups';
@@ -48,9 +71,11 @@ const columnHelper = createColumnHelper<DataTableFeatures, RoleRow>();
 type RowActions = {
   /** Left out where the roles are only shown, e.g. on the user's own profile. */
   onRemove?: (row: RoleRow) => void;
+  onRemoveSelected?: (keys: ReadonlySet<string>) => void;
 };
 
-type ColumnOptions = RowActions & {
+type ColumnOptions = Pick<RowActions, 'onRemove'> & {
+  bulk: boolean;
   t: TFunction;
   tab: RoleTab;
   status: LookupStatus;
@@ -128,7 +153,7 @@ function RoleCell({ row }: { row: RoleRow }) {
 }
 
 function createColumns(options: ColumnOptions) {
-  const { t, tab, status, onRemove } = options;
+  const { t, tab, status, onRemove, bulk } = options;
   const role = columnHelper.accessor('role', {
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title={t('users.roles.column.role')} />
@@ -142,21 +167,18 @@ function createColumns(options: ColumnOptions) {
     cell: ({ row }) => (
       <RoleActions
         onRemove={() => onRemove?.(row.original)}
-        role={[
-          row.original.program,
-          row.original.node,
-          row.original.facility,
-          row.original.role ?? t('users.roles.unknown'),
-        ]
-          .filter(Boolean)
-          .join(' - ')}
+        role={roleRowLabel(row.original, t('users.roles.unknown'))}
       />
     ),
   });
-  const withActions = onRemove ? [actions] : [];
+  const withActions = onRemove && !supportsRoleBulkRemoval(tab) ? [actions] : [];
+  const selection = bulk
+    ? [selectionColumn<RoleRow>((row) => roleRowLabel(row, t('users.roles.unknown')))]
+    : [];
 
   if (tab.type === 'SUPERVISION') {
     return columnHelper.columns([
+      ...selection,
       columnHelper.accessor('program', {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('users.roles.column.program')} />
@@ -177,6 +199,7 @@ function createColumns(options: ColumnOptions) {
   }
   if (tab.type === 'ORDER_FULFILLMENT') {
     return columnHelper.columns([
+      ...selection,
       columnHelper.accessor('facility', {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('users.roles.column.facility')} />
@@ -189,6 +212,10 @@ function createColumns(options: ColumnOptions) {
     ]);
   }
   return columnHelper.columns([role, ...withActions]);
+}
+
+function roleRowLabel(row: RoleRow, unknown: string) {
+  return [row.program, row.node, row.facility, row.role ?? unknown].filter(Boolean).join(' - ');
 }
 
 function removeAndRefocus(trigger: HTMLButtonElement, onRemove: () => void) {
@@ -265,11 +292,18 @@ function useRoleTable({
   search,
   onSearchChange,
   onRemove,
-}: Omit<RoleAssignmentsTableProps, 'onAdd'>) {
+  bulk,
+  rowSelection,
+  onRowSelectionChange,
+}: Omit<RoleAssignmentsTableProps, 'onAdd' | 'onRemoveSelected'> & {
+  bulk: boolean;
+  rowSelection?: RowSelectionState;
+  onRowSelectionChange?: OnChangeFn<RowSelectionState>;
+}) {
   const { t } = useTranslation();
   const columns = useMemo(
-    () => createColumns({ t, tab, status, onRemove }),
-    [t, tab, status, onRemove],
+    () => createColumns({ t, tab, status, onRemove, bulk }),
+    [t, tab, status, onRemove, bulk],
   );
   const { pageIndex, pageSize } = toPaginationState(search);
   const { pageStart, searchState } = usePagedTableSearch({
@@ -282,9 +316,18 @@ function useRoleTable({
   const [{ id, desc }] = toSortingState(search, DEFAULT_ROLES_SORT) as [
     { id: RoleSortField; desc: boolean },
   ];
+  const roleId = bulk ? search.roleId : undefined;
+  const programId = bulk && tab.type === 'SUPERVISION' ? search.programId : undefined;
   const matching = useMemo(
-    () => filterRows(rows, search.q).sort(compareRows(id, desc)),
-    [rows, search.q, id, desc],
+    () =>
+      filterRows(rows, search.q)
+        .filter(
+          ({ assignment }) =>
+            (!roleId || assignment.roleId === roleId) &&
+            (!programId || assignment.programId === programId),
+        )
+        .sort(compareRows(id, desc)),
+    [rows, search.q, roleId, programId, id, desc],
   );
   const data = useMemo(
     () => matching.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize),
@@ -300,7 +343,10 @@ function useRoleTable({
     manualPagination: true,
     manualSorting: true,
     enableSortingRemoval: false,
+    enableRowSelection: bulk,
+    onRowSelectionChange,
     ...searchState,
+    state: { ...searchState.state, rowSelection },
   });
 
   return { table, matching: matching.length, pageStart };
@@ -311,7 +357,8 @@ export function RoleAssignmentsTableSkeleton({
   cards,
   search,
   onRemove,
-}: Pick<RoleAssignmentsTableProps, 'tab' | 'cards' | 'search' | 'onRemove'>) {
+  onRemoveSelected,
+}: Pick<RoleAssignmentsTableProps, 'tab' | 'cards' | 'search' | 'onRemove' | 'onRemoveSelected'>) {
   const { table } = useRoleTable({
     rows: [],
     tab,
@@ -320,15 +367,40 @@ export function RoleAssignmentsTableSkeleton({
     search,
     onSearchChange: noop,
     onRemove,
+    bulk: !!onRemoveSelected && supportsRoleBulkRemoval(tab),
   });
-  if (cards) return <TableCardsSkeleton rowCount={5} table={table} title="role" />;
+  if (cards)
+    return (
+      <TableCardsSkeleton
+        rowCount={5}
+        table={table}
+        title="role"
+        actions={onRemove && !supportsRoleBulkRemoval(tab) ? 1 : 0}
+      />
+    );
   return <DataTableSkeleton rowCount={5} table={table} />;
 }
 
-export function RoleAssignmentsTable({ onAdd, ...props }: RoleAssignmentsTableProps) {
+const NO_SELECTION: RowSelectionState = {};
+
+export function RoleAssignmentsTable({
+  onAdd,
+  onRemoveSelected,
+  ...props
+}: RoleAssignmentsTableProps) {
   const { t } = useTranslation();
-  const { rows, tab, cards, onSearchChange } = props;
-  const { table, matching, pageStart } = useRoleTable(props);
+  const { rows, tab, cards, search, onSearchChange } = props;
+  const bulk = !!onRemoveSelected && supportsRoleBulkRemoval(tab);
+  const scope = JSON.stringify([tab.id, search.q, search.roleId, search.programId]);
+  const [picked, setPicked] = useFilterScoped(scope, NO_SELECTION);
+  const [confirmation, setConfirmation] = useFilterScoped<ReadonlySet<string> | null>(scope, null);
+  const { table, matching, pageStart } = useRoleTable({
+    ...props,
+    bulk,
+    rowSelection: picked,
+    onRowSelectionChange: (update) =>
+      setPicked(typeof update === 'function' ? update(picked) : update, scope),
+  });
   const pageCount = table.getPageCount();
   const isPastLastPage = table.getRowModel().rows.length === 0 && matching > 0;
 
@@ -366,16 +438,81 @@ export function RoleAssignmentsTable({ onAdd, ...props }: RoleAssignmentsTablePr
     );
 
   const footer = matching > 0 && <DataTablePagination table={table} />;
-  if (cards) {
-    return (
-      <TableCards
-        empty={!isPastLastPage && empty}
-        footer={footer}
-        listRef={pageStart.ref}
-        table={table}
-        title="role"
-      />
-    );
-  }
-  return <DataTable empty={!isPastLastPage && empty} footer={footer} table={table} />;
+  const list = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const count = Object.keys(picked).length;
+  return (
+    <>
+      <section className="outline-none" ref={list} aria-label={t(tab.labelKey)} tabIndex={-1}>
+        {cards ? (
+          <TableCards
+            empty={!isPastLastPage && empty}
+            footer={footer}
+            listRef={pageStart.ref}
+            table={table}
+            title="role"
+          />
+        ) : (
+          <DataTable empty={!isPastLastPage && empty} footer={footer} table={table} />
+        )}
+      </section>
+      {bulk && (
+        <>
+          <DataTableSelectionBar count={count} onClear={() => setPicked(NO_SELECTION, scope)}>
+            <Button
+              ref={trigger}
+              aria-label={t('users.roles.delete-selected')}
+              size="sm"
+              variant="destructive"
+              onClick={() => setConfirmation(new Set(Object.keys(picked)), scope)}
+            >
+              <Trash2Icon data-icon="inline-start" />
+              <SelectionBarLabel
+                full={t('users.roles.delete-selected')}
+                short={t('users.roles.delete-selected-short')}
+              />
+            </Button>
+          </DataTableSelectionBar>
+          <AlertDialog
+            open={confirmation !== null}
+            onOpenChange={(open) => {
+              if (!open) setConfirmation(null, scope);
+            }}
+          >
+            <AlertDialogContent
+              finalFocus={() => {
+                if (trigger.current) return trigger.current;
+                list.current?.focus();
+                return false;
+              }}
+            >
+              <AlertDialogHeader>
+                <AlertDialogMedia variant="destructive">
+                  <Trash2Icon />
+                </AlertDialogMedia>
+                <AlertDialogTitle>{t('users.roles.delete-selected')}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t('users.roles.delete-selected-description', { count: confirmation?.size ?? 0 })}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t('dialog.cancel')}</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={() => {
+                    if (!confirmation) return;
+                    onRemoveSelected(confirmation);
+                    setPicked(NO_SELECTION, scope);
+                    setConfirmation(null, scope);
+                  }}
+                >
+                  {t('users.roles.delete-selected')}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
+      )}
+    </>
+  );
 }

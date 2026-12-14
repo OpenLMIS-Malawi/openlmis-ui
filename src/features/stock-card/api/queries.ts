@@ -11,16 +11,17 @@ async function fetchViewedStockCard(id: string, access?: () => Promise<HomeStock
   const scope = getSessionScope();
   const card = await fetchStockCard(id);
   assertSessionScope(scope);
+  let historyGeneration: string | undefined;
   try {
     const verifiedAccess = access ? await access() : undefined;
     assertSessionScope(scope);
-    await saveStockCardHistory(card, verifiedAccess);
+    historyGeneration = await saveStockCardHistory(card, verifiedAccess);
   } catch (error) {
     assertSessionScope(scope);
     reportCaughtError(error, {});
   }
   assertSessionScope(scope);
-  return card;
+  return historyGeneration ? { ...card, historyGeneration } : card;
 }
 
 export const stockCardOptions = (

@@ -30,6 +30,11 @@ import {
   seedDepots,
   uncertainRelease,
 } from '@/features/requisitions/lib/convert-search';
+import {
+  forgetDepotChoices,
+  rememberDepotChoice,
+  savedDepotChoices,
+} from '@/features/requisitions/lib/malawi-convert-depots';
 import { beginCopy, retireCopy } from '@/features/requisitions/lib/offline-copies';
 import type { ConvertListRow } from '@/features/requisitions/lib/types';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
@@ -40,7 +45,12 @@ import { invalidateOrderLists } from '@/lib/order-queries';
 import { reportApiError } from '@/lib/report-error';
 import { revealField } from '@/lib/reveal-field';
 import { isSecureOrigin } from '@/lib/secure-context';
-import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
+import {
+  assertSessionScope,
+  getSessionScope,
+  getSessionUserId,
+  useSessionScope,
+} from '@/lib/session-scope';
 import { settleFew } from '@/lib/settle-few';
 
 type Problem =
@@ -53,7 +63,14 @@ export function useConvertActions(search: ConvertSearch, cards: boolean) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [picked, setPicked] = useState<ConvertSelection>(new Map());
+  const owner = getSessionUserId();
+  const scope = useSessionScope();
+  const [depotScope, setDepotScope] = useState(scope);
   const [depots, setDepots] = useState<DepotMap>({});
+  if (scope !== depotScope) {
+    setDepotScope(scope);
+    setDepots({});
+  }
   const [hasRows, setHasRows] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [unresolved, setUnresolved] = useState<ReadonlySet<string>>(new Set());
@@ -65,14 +82,37 @@ export function useConvertActions(search: ConvertSearch, cards: boolean) {
   if (confirmation !== null) confirmationKind.current = confirmation;
   const sending = useRef(false);
   const invalidTarget = useRef<HTMLElement | null>(null);
-  const onRows = useCallback((rows: ConvertListRow[]) => {
-    setHasRows(rows.length > 0);
-    setDepots((previous) => seedDepots(previous, rows));
-  }, []);
-  const onDepot = useCallback(
-    (id: string, depot: string) => setDepots((previous) => ({ ...previous, [id]: depot })),
-    [],
+  const shownRows = useRef<readonly ConvertListRow[]>([]);
+  const onRows = useCallback(
+    (rows: ConvertListRow[]) => {
+      if (getSessionScope() !== scope) return;
+      shownRows.current = rows;
+      const saved = savedDepotChoices(owner, rows);
+      setHasRows(rows.length > 0);
+      setDepots((previous) => seedDepots({ ...previous, ...saved }, rows));
+    },
+    [owner, scope],
   );
+  const onDepot = useCallback(
+    (id: string, depot: string) => {
+      if (getSessionScope() !== scope) return;
+      rememberDepotChoice(owner, id, depot);
+      setDepots((previous) => ({ ...previous, [id]: depot }));
+    },
+    [owner, scope],
+  );
+  const clearDepots = (ids: readonly string[]) => {
+    if (!ids.length) return;
+    forgetDepotChoices(owner, ids);
+    const removed = new Set(ids);
+    const stillOffered = shownRows.current.filter(({ requisition }) => removed.has(requisition.id));
+    setDepots((previous) =>
+      seedDepots(
+        Object.fromEntries(Object.entries(previous).filter(([id]) => !removed.has(id))),
+        stillOffered,
+      ),
+    );
+  };
   const focusList = () => requestAnimationFrame(() => listRef.current?.focus());
   const refresh = async () => {
     await Promise.allSettled([
@@ -121,6 +161,7 @@ export function useConvertActions(search: ConvertSearch, cards: boolean) {
     },
     onSuccess: async (_, body) => {
       const ids = body.requisitionsToRelease.map(({ requisitionId }) => requisitionId);
+      clearDepots(ids);
       setPicked((previous) => withoutIds(previous, ids));
       setUnresolved((previous) => new Set([...previous].filter((id) => !ids.includes(id))));
       setInvalid(false);
@@ -155,6 +196,7 @@ export function useConvertActions(search: ConvertSearch, cards: boolean) {
         });
         if (!mutation.isCurrent()) return;
         const done = new Set(results.done.filter((result) => result.done).map(({ id }) => id));
+        clearDepots([...done]);
         setUnresolved((previous) => new Set([...previous].filter((id) => !done.has(id))));
       } else {
         let message = apiErrorText(error, 'error.description', t, {

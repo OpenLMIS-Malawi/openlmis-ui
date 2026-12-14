@@ -9,9 +9,10 @@ const navPages = LIVE_NAV_GROUPS.flatMap((group) => group.items)
 const guidedPages = [
   ...navPages.filter(
     (to) =>
-      to.startsWith('/administration/') ||
-      to.startsWith('/requisitions/') ||
-      to.startsWith('/orders/'),
+      to !== '/administration/dhis2-integration' &&
+      (to.startsWith('/administration/') ||
+        to.startsWith('/requisitions/') ||
+        to.startsWith('/orders/')),
   ),
   '/requisitions/approve_/batch',
   '/requisitions/create-orders_/$orderIds',
@@ -22,7 +23,6 @@ const guidedPages = [
   '/administration/products_/$id/general',
   '/administration/products_/$id/programs',
   '/administration/products_/$id/facility-types',
-  '/administration/products_/$id/kit-unpack-list',
   '/administration/requisition-templates_/$id',
   '/administration/users_/$id/roles',
   '/administration/reasons_/new',
@@ -33,7 +33,6 @@ const guidedPages = [
   '/administration/supervisory-nodes_/$id',
   '/administration/supply-partners_/$id',
   '/stock-management/transaction-history_/$eventId_/reverse',
-  '/cce/inventory',
   '/reports',
   '/reports_/$module/$reportId/generate',
   '/profile/',
@@ -46,6 +45,7 @@ const guidedPages = [
 
 describe('tourForRoute', () => {
   it.each(guidedPages)('gives %s a guide', (to) => {
-    expect(tourForRoute(`/(protected)/_protected${to}`)).toBeDefined();
+    const routePath = to === '/administration/users' ? '/administration/_users/users' : to;
+    expect(tourForRoute(`/(protected)/_protected${routePath}`)).toBeDefined();
   });
 });

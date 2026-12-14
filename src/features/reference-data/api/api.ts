@@ -32,6 +32,7 @@ import type {
   ReportCategory,
   RequisitionGroup,
   Role,
+  StockPeriodThresholds,
   SupervisoryNode,
   TradeItem,
   ValidReasonAssignment,
@@ -114,6 +115,27 @@ export async function fetchFacilityTypeApprovedOrderables({
     paramsSerializer: { indexes: null },
   });
   return latestOrderableVersions(data.content.map(({ orderable }) => orderable));
+}
+
+export type FacilityTypeStockThresholdsFilter = {
+  orderableId: string;
+  facilityType: string;
+  program: string;
+};
+
+export async function fetchFacilityTypeStockThresholds(
+  params: FacilityTypeStockThresholdsFilter,
+  signal?: AbortSignal,
+): Promise<StockPeriodThresholds> {
+  const { data } = await client.get<Page<Partial<StockPeriodThresholds> & { active?: boolean }>>(
+    '/facilityTypeApprovedProducts',
+    { params, signal },
+  );
+  const approval = data.content.find((item) => item.active !== false);
+  return {
+    minPeriodsOfStock: approval?.minPeriodsOfStock ?? null,
+    maxPeriodsOfStock: approval?.maxPeriodsOfStock ?? null,
+  };
 }
 
 export async function fetchFacilityTypes(

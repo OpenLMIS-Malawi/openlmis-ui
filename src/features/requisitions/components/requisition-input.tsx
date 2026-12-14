@@ -1,4 +1,4 @@
-import type { ParseKeys } from 'i18next';
+import type { ParseKeys, TFunction } from 'i18next';
 import { Fragment, memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { quantityValue, updateQuantityValue } from '@/components/form/quantity-value';
@@ -7,6 +7,14 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { QuantityUnit } from '@/lib/quantity';
+
+export function requisitionErrorMessage(t: TFunction, error?: ParseKeys, difference?: number) {
+  if (!error) return '';
+  const message = t(error);
+  return difference
+    ? `${message} ${t('requisitions.edit.validation.calculation-difference', { difference })}`
+    : message;
+}
 
 export function RequisitionInput({
   name,
@@ -18,6 +26,7 @@ export function RequisitionInput({
   cards,
   disabled,
   error,
+  difference,
   maxLength,
   onChange,
 }: {
@@ -30,6 +39,7 @@ export function RequisitionInput({
   cards?: boolean;
   disabled: boolean;
   error?: ParseKeys;
+  difference?: number;
   maxLength?: number;
   onChange: (value: string) => void;
 }) {
@@ -41,7 +51,7 @@ export function RequisitionInput({
     setPrevious(value);
     if (quantity.doses !== value) setQuantity(quantityValue(value, netContent));
   }
-  const message = error ? t(error) : '';
+  const message = requisitionErrorMessage(t, error, difference);
   const shared = {
     'aria-invalid': !!error,
     'aria-describedby': error ? `${name}-error` : undefined,

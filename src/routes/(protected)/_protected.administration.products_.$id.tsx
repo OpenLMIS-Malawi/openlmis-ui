@@ -27,7 +27,6 @@ import { RIGHTS } from '@/features/auth/lib/rights';
 import { productDetailOptions } from '@/features/products/api/queries';
 import {
   ApprovalsSkeleton,
-  KitUnpackListSkeleton,
   ProductGeneralFormSkeleton,
   ProgramLinksSkeleton,
 } from '@/features/products/components/product-tab-skeletons';
@@ -89,8 +88,6 @@ function ProductEditPending() {
         <ProgramLinksSkeleton />
       ) : tab === 'facility-types' ? (
         <ApprovalsSkeleton />
-      ) : tab === 'kit-unpack-list' ? (
-        <KitUnpackListSkeleton />
       ) : (
         <ProductGeneralFormSkeleton />
       )}

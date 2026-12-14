@@ -145,10 +145,10 @@ it('shows an issue line as a card with its details and a Remove action', async (
     </I18nextProvider>,
   );
   const card = await screen.findByRole('listitem');
-  const row = 'Product 0 Product Has No Lots, Line 1';
+  const row = 'Product 0 No Batch Defined, Line 1';
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(within(card).getByText('Product 0 - tablet (C0)')).toBeInTheDocument();
-  for (const label of ['Pack Size', 'Lot Code', 'Stock On Hand', 'Total Quantity'])
+  for (const label of ['Pack Size', 'Batch Number', 'Stock On Hand', 'Total Quantity'])
     expect(within(card).getByText(label)).toBeInTheDocument();
   expect(within(card).getByRole('combobox', { name: `Issue To, ${row}` })).toBeInTheDocument();
   expect(within(card).getByRole('combobox', { name: `Reason, ${row}` })).toBeInTheDocument();
@@ -232,7 +232,7 @@ it.each([false, true])(
         <Fixture />
       </I18nextProvider>,
     );
-    const message = hasProductLots ? 'No Lot Defined' : 'Product Has No Lots';
+    const message = 'No Batch Defined';
     for (const position of [11, 12]) {
       const input = await screen.findByRole('combobox', {
         name: `Issue To, HUMATROPE ${message}, Line ${position}`,

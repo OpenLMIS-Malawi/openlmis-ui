@@ -57,7 +57,11 @@ import { RequisitionDraftStatus } from '@/features/requisitions/components/requi
 import { RequisitionEditCards } from '@/features/requisitions/components/requisition-edit-cards';
 import { RequisitionGridHeader } from '@/features/requisitions/components/requisition-grid-header';
 import { RequisitionGridToolbar } from '@/features/requisitions/components/requisition-grid-toolbar';
-import { RequisitionInput } from '@/features/requisitions/components/requisition-input';
+import {
+  RequisitionInput,
+  requisitionErrorMessage,
+} from '@/features/requisitions/components/requisition-input';
+import { SetAllApprovedZeroButton } from '@/features/requisitions/components/set-all-approved-zero-button';
 import { SkipControls } from '@/features/requisitions/components/skip-controls';
 import { SupplyingStockNote } from '@/features/requisitions/components/supplying-stock-note';
 import { useGridWidths } from '@/features/requisitions/hooks/use-grid-widths';
@@ -69,6 +73,7 @@ import { formatCurrency } from '@/features/requisitions/lib/currency';
 import { canRemoveLine, type LineDraft } from '@/features/requisitions/lib/draft';
 import { gridRowTone } from '@/features/requisitions/lib/grid-row-tone';
 import { filterLines, type RequisitionLine } from '@/features/requisitions/lib/lines';
+import { requisitionProductName } from '@/features/requisitions/lib/malawi-product-name';
 import type { PatientsData } from '@/features/requisitions/lib/patients';
 import { PATIENT_QUANTITY_COLUMNS } from '@/features/requisitions/lib/patients';
 import type { RequisitionLineItem } from '@/features/requisitions/lib/requisition';
@@ -79,6 +84,7 @@ import {
   hidesSkipped,
 } from '@/features/requisitions/lib/template';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
+import { balanceDifference } from '@/features/requisitions/lib/validation';
 import { useCardView } from '@/hooks/use-card-view';
 import { usePageStart } from '@/hooks/use-page-start';
 import { EMPTY_VALUE, tableValue } from '@/lib/empty-value';
@@ -107,6 +113,7 @@ type Props = {
   editing?: GridEditing;
   errors?: Record<string, Record<string, ParseKeys>>;
   onAddProduct?: () => void;
+  onSetAllApprovedZero?: () => number;
   tab: 'fullSupply' | 'nonFullSupply';
   search: GridSearch;
   onSearchChange: SearchChange<GridSearch>;
@@ -123,6 +130,7 @@ export function RequisitionGridView({
   editing,
   errors = {},
   onAddProduct,
+  onSetAllApprovedZero,
   tab,
   search,
   onSearchChange,
@@ -502,7 +510,7 @@ export function RequisitionGridView({
         values: baselineModels.map((model) =>
           String(
             column.name === 'orderable.fullProductName'
-              ? (model.product?.fullProductName ?? '')
+              ? (requisitionProductName(model.product) ?? '')
               : column.name === 'orderable.productCode'
                 ? (model.product?.productCode ?? '')
                 : column.kind === 'unit'
@@ -549,8 +557,9 @@ export function RequisitionGridView({
           )
         }
         extra={
-          editing?.editable
-            ? editing.skipLines &&
+          <>
+            {editing?.editable &&
+              editing.skipLines &&
               tab === 'fullSupply' &&
               !record.emergency && (
                 <SkipControls
@@ -558,8 +567,14 @@ export function RequisitionGridView({
                   all={selected}
                   page={data.flatMap((row) => (row.model ? [row.model] : []))}
                 />
-              )
-            : undefined
+              )}
+            {onSetAllApprovedZero && (
+              <SetAllApprovedZeroButton
+                disabled={!!editing?.pending}
+                apply={onSetAllApprovedZero}
+              />
+            )}
+          </>
         }
         status={
           !view.cards && (
@@ -864,7 +879,7 @@ const RequisitionProductRowView = memo(function RequisitionProductRowView({
               variant="destructive-ghost"
               size="icon-sm"
               aria-label={t('requisitions.edit.remove-product-label', {
-                product: model.product?.fullProductName ?? '',
+                product: requisitionProductName(model.product) ?? '',
               })}
               data-requisition-remove={model.line.id}
               disabled={editing?.pending}
@@ -1003,12 +1018,12 @@ function renderValue(
         (product?.productCode ?? null)
       ) : product ? (
         <bdi
-          title={product?.fullProductName ?? undefined}
+          title={requisitionProductName(product) ?? undefined}
           className={context.cards ? undefined : 'line-clamp-3 max-w-96 whitespace-normal'}
         >
           {context.cards
-            ? `${productLabel(product)} (${product.productCode})`
-            : product.fullProductName}
+            ? `${requisitionProductName(product) || productLabel(product)} (${product.productCode})`
+            : requisitionProductName(product)}
         </bdi>
       ) : null;
     case 'packSize':
@@ -1023,7 +1038,7 @@ function renderValue(
           <SkipCheckbox
             disabled
             checked={!!line.skipped}
-            aria-label={`${column.label}: ${product?.fullProductName ?? product?.productCode ?? ''}`}
+            aria-label={`${column.label}: ${requisitionProductName(product) ?? product?.productCode ?? ''}`}
           />
         </div>
       );
@@ -1051,7 +1066,7 @@ function renderValue(
         <AdjustmentsCell
           mode="view"
           cards={context.cards}
-          name={`${column.label}: ${text}, ${product?.fullProductName ?? product?.productCode ?? ''}`}
+          name={`${column.label}: ${text}, ${requisitionProductName(product) ?? product?.productCode ?? ''}`}
           onOpen={() => context.onAdjustments(line.id)}
         >
           {quantity}
@@ -1108,8 +1123,13 @@ function RequisitionEditCell({
 }) {
   const { editor } = editing;
   const id = model.line.id;
-  const rowLabel = `${model.product?.fullProductName ?? ''} (${model.product?.productCode ?? id})`;
+  const rowLabel = `${requisitionProductName(model.product) ?? ''} (${model.product?.productCode ?? id})`;
   const label = `${column.label}: ${rowLabel}`;
+  const difference =
+    error === 'requisitions.edit.validation.balance' &&
+    (column.name === 'stockOnHand' || column.name === 'totalConsumedQuantity')
+      ? balanceDifference(model.line)
+      : undefined;
   const field = column.name as keyof LineDraft;
   const draft = editor.draft.lines[id];
   const value = String(
@@ -1146,6 +1166,7 @@ function RequisitionEditCell({
           cards={cards}
           disabled={editing.pending || !!model.line.skipped}
           error={error}
+          difference={difference}
           maxLength={
             column.name === 'requestedQuantityExplanation'
               ? 255
@@ -1175,7 +1196,9 @@ function RequisitionEditCell({
       </AdjustmentsCell>
     );
   return (
-    <CalculatedError error={error}>{children ?? (cards ? EMPTY_VALUE : null)}</CalculatedError>
+    <CalculatedError error={error} difference={difference}>
+      {children ?? (cards ? EMPTY_VALUE : null)}
+    </CalculatedError>
   );
 }
 function AdjustmentsCell({
@@ -1219,17 +1242,26 @@ function AdjustmentsCell({
     </Tooltip>
   );
 }
-function CalculatedError({ error, children }: { error?: ParseKeys; children?: ReactNode }) {
+function CalculatedError({
+  error,
+  difference,
+  children,
+}: {
+  error?: ParseKeys;
+  difference?: number;
+  children?: ReactNode;
+}) {
   const { t } = useTranslation();
   if (!error) return children;
+  const message = requisitionErrorMessage(t, error, difference);
   return (
     <span className="inline-flex items-center gap-1 text-destructive">
       {children}
       <Tooltip>
-        <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={t(error)} />}>
+        <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={message} />}>
           <CircleAlertIcon className="size-4" aria-hidden />
         </TooltipTrigger>
-        <TooltipContent>{t(error)}</TooltipContent>
+        <TooltipContent>{message}</TooltipContent>
       </Tooltip>
     </span>
   );

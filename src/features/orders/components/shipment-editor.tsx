@@ -76,15 +76,7 @@ import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 import { toOptionalWholeNumber } from '@/lib/whole-number';
 
 export type ShipmentAccess = { canEdit: boolean; canCancel: boolean; canPrint: boolean };
-export function ShipmentFrame({
-  order,
-  cceStatus,
-  children,
-}: {
-  order: Order;
-  cceStatus: ReactNode;
-  children: ReactNode;
-}) {
+export function ShipmentFrame({ order, children }: { order: Order; children: ReactNode }) {
   const { t } = useTranslation();
   return (
     <Workspace>
@@ -99,7 +91,7 @@ export function ShipmentFrame({
       <WorkspaceContent>
         <div className="flex flex-col gap-4">
           <div data-tour={TOUR_ANCHORS.orderSummary}>
-            <OrderHeader order={order} cceStatus={cceStatus} />
+            <OrderHeader order={order} kind="shipment" />
           </div>
           {children}
         </div>
@@ -109,34 +101,22 @@ export function ShipmentFrame({
 }
 export function ShipmentScreen({
   orderId,
-  cceStatus,
   access,
   onReturn,
 }: {
   orderId: string;
-  cceStatus: ReactNode;
   access: ShipmentAccess;
   onReturn: () => Promise<unknown>;
 }) {
   const order = useSuspenseQuery(orderOptions(orderId)).data;
-  return (
-    <ShipmentData
-      key={orderId}
-      order={order}
-      cceStatus={cceStatus}
-      access={access}
-      onReturn={onReturn}
-    />
-  );
+  return <ShipmentData key={orderId} order={order} access={access} onReturn={onReturn} />;
 }
 function ShipmentData({
   order,
-  cceStatus,
   access,
   onReturn,
 }: {
   order: Order;
-  cceStatus: ReactNode;
   access: ShipmentAccess;
   onReturn: () => Promise<unknown>;
 }) {
@@ -234,7 +214,7 @@ function ShipmentData({
     if (!loading && !error) setOpened(true);
   }, [loading, error]);
   const notice = (message: string) => (
-    <ShipmentFrame order={order} cceStatus={cceStatus}>
+    <ShipmentFrame order={order}>
       <Alert>
         <AlertDescription>{message}</AlertDescription>
       </Alert>
@@ -287,16 +267,11 @@ function ShipmentData({
       </>
     ) : null;
   if (!opened)
-    return (
-      <ShipmentFrame order={order} cceStatus={cceStatus}>
-        {failure ?? <OrderLinesSkeleton />}
-      </ShipmentFrame>
-    );
+    return <ShipmentFrame order={order}>{failure ?? <OrderLinesSkeleton />}</ShipmentFrame>;
 
   return (
     <ShipmentEditor
       order={order}
-      cceStatus={cceStatus}
       lines={lines}
       loadFailure={failure}
       blocked={!!error || loading}
@@ -311,7 +286,6 @@ function ShipmentData({
 }
 function ShipmentEditor({
   order,
-  cceStatus,
   lines,
   record,
   access,
@@ -322,7 +296,6 @@ function ShipmentEditor({
 }: {
   onClosed: () => void;
   order: Order;
-  cceStatus: ReactNode;
   lines: ShipmentLine[];
   record: ShipmentRecord | null;
   loadFailure: ReactNode;
@@ -424,18 +397,21 @@ function ShipmentEditor({
     },
     onError: (error) => fail(error, 'save'),
   });
+  const printedDraftId = useRef('');
   const print = usePrintReport({
     serverAuthorized: true,
     userId: getSessionUserId() ?? '',
     beforeRequest: async () => {
+      if (!access.canPrint) return false;
       try {
-        await save.mutateAsync();
+        const { response } = await save.mutateAsync();
+        printedDraftId.current = response.id;
         return true;
       } catch {
         return false;
       }
     },
-    request: (language) => fetchPickPackList(record?.id ?? '', language),
+    request: () => fetchPickPackList(printedDraftId.current),
     onReport: () => openReport(`${order.orderCode ?? order.id}.pdf`, t('orders.shipment.print')),
     successTitle: t('orders.shipment.printed'),
     successDescription: t('orders.shipment.printed-description'),
@@ -485,7 +461,7 @@ function ShipmentEditor({
   });
   return (
     <>
-      <ShipmentFrame order={order} cceStatus={cceStatus}>
+      <ShipmentFrame order={order}>
         {loadFailure}
         <form
           ref={region}

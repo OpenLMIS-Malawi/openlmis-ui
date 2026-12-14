@@ -21,7 +21,10 @@ const reportsTour: Tour = {
 
 const reportGenerateTour: Tour = {
   id: 'report-generate',
-  routeIds: ['/(protected)/_protected/reports_/$module/$reportId/generate'],
+  routeIds: [
+    '/(protected)/_protected/reports_/$module/$reportId/generate',
+    '/(protected)/_protected/orders/health-centre-orders',
+  ],
   steps: [
     {
       // A long form leaves no room below it, so the tooltip hangs from the first option.
