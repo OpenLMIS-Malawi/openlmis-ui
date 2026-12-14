@@ -77,7 +77,7 @@ async function integrationRequest<T>(request: () => Promise<T>): Promise<T> {
 }
 
 function stripLogin(targetUrl: string) {
-  return targetUrl.replace(/^(https?:\/\/)[^/?#]*@/i, '$1');
+  return targetUrl.trim().replace(/^(https?:\/\/)[^/?#]*@/i, '$1');
 }
 
 function executionSummary(execution: Execution) {

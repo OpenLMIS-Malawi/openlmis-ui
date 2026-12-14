@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 it('projects direct and nested configuration records before lists reach the query cache', async () => {
-  const stored = { ...basic, targetUrl: 'https://operator:private@dhis2.example.invalid/api' };
+  const stored = { ...basic, targetUrl: '  https://operator:private@dhis2.example.invalid/api' };
   vi.mocked(client.get)
     .mockResolvedValueOnce({ data: { content: [stored] } })
     .mockResolvedValueOnce({
@@ -152,7 +152,10 @@ it('posts only the schedule configuration ID and enqueues with period and option
 });
 
 it('removes URL logins from execution history and response detail', async () => {
-  const execution = { id: 'log', targetUrl: 'https://operator:private@dhis2.example.invalid/api' };
+  const execution = {
+    id: 'log',
+    targetUrl: '  https://operator:private@dhis2.example.invalid/api',
+  };
   vi.mocked(client.get)
     .mockResolvedValueOnce({ data: { content: [execution] } })
     .mockResolvedValueOnce({ data: execution });
