@@ -153,13 +153,15 @@ export function ManagementPanel({ tab, dialogKey, onLogs, ...props }: Props) {
     <>
       <div className="flex flex-col gap-4" ref={measure}>
         <DataTableToolbar align="end">
-          <div>
-            <DataTableViewOptions
-              size="lg"
-              layout={cards ? 'cards' : 'table'}
-              sort={{ ...searchSort(search, DHIS2_SORT[tab], onSearchChange), columns }}
-            />
-          </div>
+          {cards && (
+            <div>
+              <DataTableViewOptions
+                size="lg"
+                layout="cards"
+                sort={{ ...searchSort(search, DHIS2_SORT[tab], onSearchChange), columns }}
+              />
+            </div>
+          )}
           <div>
             <Button
               size="lg"

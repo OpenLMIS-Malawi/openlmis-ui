@@ -15,6 +15,7 @@ import en from '../../../../public/locales/en.json';
 vi.mock('@/integrations/axios', () => ({ client: { get: vi.fn(), post: vi.fn() } }));
 
 it('unlocks a cross-page selection and shows mixed results before clearing it', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(390);
   const people = [
     { id: 'a', username: 'ada', firstName: 'Ada', lastName: 'Lovelace', lockedOut: true },
     { id: 'b', username: 'alan', firstName: 'Alan', lastName: 'Turing', lockedOut: true },

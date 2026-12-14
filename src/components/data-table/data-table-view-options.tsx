@@ -56,7 +56,7 @@ export function DataTableViewOptions({
 }: DataTableViewOptionsProps) {
   const labels = useDataTableLabels();
   const isVisible = (id: string) => visibility[id] !== false;
-  const sorting = sort?.columns.length ? sort : undefined;
+  const sorting = layout === 'cards' && sort && sort.columns.length > 0 ? sort : undefined;
 
   return (
     <DropdownMenu>
