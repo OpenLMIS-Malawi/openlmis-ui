@@ -2,8 +2,7 @@
 
 Adjustments, Issue and Receive can use downloaded data, save drafts and submit events without a
 connection. Home, Offline Events, downloaded home-facility Stock On Hand, saved Stock Cards and
-Physical Inventory drafts opened online on this device also open offline. Unpack needs a
-connection. The old UI cannot open Unpack offline, though an already-open editor can queue.
+Physical Inventory drafts opened online on this device also open offline.
 Saved requisitions and saved approval batches also reopen offline. Transaction History, other
 stock pages, administration, printing and PDF downloads need a connection.
 
