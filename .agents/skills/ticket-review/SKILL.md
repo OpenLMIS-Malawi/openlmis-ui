@@ -1,6 +1,6 @@
 ---
 name: ticket-review
-description: Verify whether an OpenLMIS Jira Story, Task, Subtask or Bug has shipped. A status question or review is read-only. Comment and move to Done only when the user explicitly requests Jira closeout and the criteria are met.
+description: Close out an OpenLMIS Jira Story, Task, Subtask or Bug (FM-*) once its work has shipped - find every PR behind it, check each acceptance criterion against the merged code, then post one closing comment with a plain summary and the PR links and move it to Done. Epics are never touched. Use whenever the user says "close FM-127", "review the ticket", "mark it as done", "is FM-14 finished", "wrap up the ticket", "tidy up Jira" or "update Jira after the merge", or after a PR merges and the ticket is still open, even if they don't name the skill.
 ---
 
 # Ticket review
@@ -26,11 +26,8 @@ Read it back before posting. If it reads like a log, rewrite it.
 
 ## Choose scope and Jira access
 
-- A status question or ticket review authorizes reading Jira, PRs and code, running
-  relevant local checks, and reporting the result.
-- An explicit request to close or mark Done authorizes the agreed Jira comment and
-  transition after verification. Assign a ticket or change other fields only when
-  the user includes that action.
+- Asking for this skill is the go-ahead to comment on and close a ticket that passes.
+  A ticket that does not pass is left as it is, with the gaps reported.
 - Follow the [Jira access and delegation settings](../plan-implementation/references/jira-access.md)
   for every Jira read and any authorized closeout.
 
@@ -122,7 +119,7 @@ evidence. Create a follow-up PR or a `Relates` task only when requested.
 
 For each ticket, children before their parent:
 
-1. **Assignee.** Update it only when expressly included in the requested closeout.
+1. **Assignee**: if it has none, assign it to the user.
 2. **Comment**: one comment from us per ticket, as few as possible. If we already
    commented on it (a `PR:` line or anything else by the signed-in user), rewrite our latest
    comment in place with `commentId`, carrying over whatever in it still matters, rather

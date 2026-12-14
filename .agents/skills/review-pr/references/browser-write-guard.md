@@ -1,7 +1,8 @@
 # Browser write guard
 
-Use this for planning and reviews of both OpenLMIS UIs. Use an authorized headless
-preview or a disposable browser. One agent drives a shared browser at a time. Install
+Use this for planning and reviews of both OpenLMIS UIs. Every browser runs headless;
+never open a visible window. Use an authorized headless preview or a disposable
+headless browser. One agent drives a shared browser at a time. Install
 the guard on the context before opening the app or legacy pages, including popups.
 
 Record the app, legacy and separate API origins for the review. Apply the guard

@@ -1,6 +1,6 @@
 ---
 name: new-ui-rollout
-description: Plan or carry out an authorized server rollout of the OpenLMIS UI container, including add, update, removal, rollback and related deployment PRs. Use for actual deployment work through Consul and openlmis/nginx. For local base-path handling, image verification or application changes use the project configuration guide.
+description: Add, update or remove the new OpenLMIS UI (openlmis/openlmis-ui under /v2) on any OpenLMIS server that routes through Consul and openlmis/nginx, without downtime, and prepare the matching deployment and configuration PRs. Use whenever the user mentions rolling out the new UI, /v2, a no-downtime deploy, a new UI version on a server, or production, even if they don't name the skill.
 ---
 
 # New UI rollout

@@ -124,7 +124,7 @@ lock protocol recorded for the work before running a full suite or Docker Verify
   (no nesting) syntax.
 - **`type` over `interface`**, enforced by Biome.
 - **`@/*` imports**, mapping to `src/*`.
-- **Logical CSS only**, subject to the physical-side exceptions in RTL above.
+- **Logical CSS only**, subject to the physical-side exceptions in [RTL](docs/rules/i18n-and-rtl.md).
 - **Colocated tests**, such as `use-mobile.test.ts` beside `use-mobile.ts`.
 - **Tests earn their place**: protect a meaningful, plausible regression in our code that
   existing tests or static checks do not adequately cover. Choose the cheapest useful
@@ -179,9 +179,9 @@ Read the applicable skill before using it.
 | Skill | Use for |
 |---|---|
 | `plan-implementation` | Research legacy/ticket and write `plans/<KEY>.md` before code |
-| `review-pr` | Review correctness, simplification, conventions, React/shadcn and legacy parity in parallel when warranted and authorized. Give Structure and Tests verdicts and fix verified findings within scope |
+| `review-pr` | Review correctness, simplification, conventions, React/shadcn and legacy parity in parallel when warranted and authorized. Give Structure and Tests verdicts and fix verified findings |
 | `structure-audit` | Review ownership, dependencies and composition in a diff or an area |
-| `ticket-review` | Verify shipped criteria. Comment and mark Done only when explicitly requested. Never close Epics |
+| `ticket-review` | Verify shipped acceptance criteria, comment and mark Done; never Epics |
 | `new-ui-rollout` | Add, update or remove the UI on a server without downtime and prepare deployment PRs |
 | `sync-translations` | Sync all catalogs after `en.json` changes |
 | `test-audit` | Audit test value, redundancy and feedback cost |

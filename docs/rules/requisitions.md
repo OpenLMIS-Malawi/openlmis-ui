@@ -5,7 +5,7 @@ See [Routing and data](routing-and-data.md) for query patterns and [Workspace an
 ## Reference cache and readiness
 
 - The [sign-in preload](../../src/routes/-requisition-preload.ts) uses foreground requests
-  after checking requisition rights or supervision eligibility. Warm user, roles, minimal
+  after checking requisition rights or supervision eligibility. Warm only user, roles, minimal
   facilities, programs and user programs, including on insecure origins. Leave node
   and group reads to their page or the gated download. Sibling reads continue after a
   failed lookup. Warm chunks on idle without running route loaders.

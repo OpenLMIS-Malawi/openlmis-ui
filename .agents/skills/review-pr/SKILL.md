@@ -82,7 +82,7 @@ A small change can report no relevant boundary or behavioral test impact. Cite t
 changed scope and explain that result. Include the overall verdict, verified findings
 by severity, gate results and remaining coverage limits.
 
-For a review-only request, return the report. When fixes are authorized, reproduce
+Fix verified findings unless the user asked for a report only. Reproduce
 behavior regressions before changing source where practicable. Make the smallest
 verified fix, preserve adequate tests and update any affected plan or guide. Rerun
 the relevant gates and browser checks, and re-review the new SHA with the appropriate

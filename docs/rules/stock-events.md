@@ -4,7 +4,7 @@ See [Workspace and lists](workspace-and-lists.md) for stock event editor layout 
 
 - Stock event screens choose products through `EventKindConfig.products`: Adjustments, Issue and
   Unpack read legacy's v2 stock list and resolve its cards' products and lots through the id
-  lookups above; Receive pages approved products and offers every lot of the picked product's
+  lookups in [reference data](reference-data.md); Receive pages approved products and offers every lot of the picked product's
   trade item. Stock-card filters take `(cards, today)`; Unpack keeps expired kit lots.
 - Every event kind sets `columnFit`, `measuredFitKeep`, `products`, `print`, `newLots`,
   `download`, `drafts`, `contents`, `confirmation`, `scanning`, nullable `reasons` and nullable
