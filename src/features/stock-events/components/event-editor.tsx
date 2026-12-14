@@ -91,6 +91,7 @@ import { useDeviceSubmission } from '@/features/stock-events/hooks/use-device-su
 import { useEventForm } from '@/features/stock-events/hooks/use-event-form';
 import { applyScanCount } from '@/features/stock-events/lib/apply-scan';
 import {
+  allowsEventCounterpartyComments,
   changeEventLot,
   changeEventReason,
   type EventLine,
@@ -291,7 +292,7 @@ export function EventEditor({
   );
   const lockedReasonId = lockedEventReasonId(kind, reasons, defaultReasonId);
   const reasonUnavailable =
-    !!config.lockedDefaultReason && reasonsQuery.data !== undefined && !lockedReasonId;
+    config.lockedDefaultReason && reasonsQuery.data !== undefined && !lockedReasonId;
   const [reasonChanged, setReasonChanged] = useState(false);
   const reasonRequired = eventReasonRequired(kind, reasons, defaultReasonId);
   const quantityUnit = useQuantityUnit();
@@ -464,7 +465,7 @@ export function EventEditor({
   const fitLineKeys = lines.map((line) => line.key).join(',');
   const hasCounterpartyComments = lines.some((line) =>
     assignments.some(
-      (item) => item.id === line.counterparty && config.counterpartyCommentName?.(item.name),
+      (item) => item.id === line.counterparty && allowsEventCounterpartyComments(config, item),
     ),
   );
   const fitContent = useMemo(

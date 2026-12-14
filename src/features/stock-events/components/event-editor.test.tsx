@@ -1538,6 +1538,19 @@ describe('Issue editor', () => {
     expect(destination).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('omits the comments column for Other when free text is disabled', async () => {
+    const { user } = issueSetup((client) =>
+      client.setQueryData(
+        validDestinationsOptions({ facilityId: 'facility', programId: 'program' }).queryKey,
+        [{ ...destinations[0], isFreeTextAllowed: false }, destinations[1]],
+      ),
+    );
+    await add(user, 'OTHER');
+    await user.click(screen.getByRole('combobox', { name: /^Issue To, Aspirin OTHER/ }));
+    await user.click(await screen.findByRole('option', { name: 'Other' }));
+    expect(screen.queryByText('Destination Comments')).toBeNull();
+  });
+
   it('limits destination comments to eligible rows and drops the column after the last one is removed', async () => {
     const { user, onSubmitted } = issueSetup();
     await add(user, 'OTHER');

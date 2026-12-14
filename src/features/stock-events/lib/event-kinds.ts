@@ -48,7 +48,7 @@ export const COUNTERPARTY = {
     resource: 'validSources',
     column: 'stock-events.received-from',
     comments: 'stock-events.source-comments',
-    editorComments: 'stock-events.source-comments',
+    editorComments: 'stock-receive.remarks',
     noLookupTitle: 'stock-events.no-sources-title',
     noLookupDescription: 'stock-events.no-sources-description',
     lookupErrorTitle: 'stock-events.sources-error-title',
