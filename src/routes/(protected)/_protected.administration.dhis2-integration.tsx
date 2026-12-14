@@ -30,6 +30,7 @@ import {
   dhis2ListParams,
   dhis2SearchSchema,
 } from '@/features/dhis2-integration/lib/search';
+import { deploymentTimeZoneOptions } from '@/features/reference-data/api/queries';
 import { useSearchNavigation } from '@/hooks/use-search-navigation';
 import { RIGHTS } from '@/lib/rights';
 import { useSessionScope } from '@/lib/session-scope';
@@ -42,6 +43,7 @@ export const Route = createFileRoute('/(protected)/_protected/administration/dhi
     const permissions = await requireRouteRights(queryClient, route);
     switch (tab) {
       case 'logs':
+        void queryClient.prefetchQuery(deploymentTimeZoneOptions());
         void queryClient.prefetchQuery(queueOptions());
         void queryClient.prefetchQuery(historyOptions(params));
         break;

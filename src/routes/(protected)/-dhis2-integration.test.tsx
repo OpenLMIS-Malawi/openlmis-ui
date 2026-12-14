@@ -73,6 +73,7 @@ const page = <Row,>(content: Row[], number = 0, totalPages = 1) => ({
 });
 const history = historyOptions({ page: 0, size: 10, sort: 'startDate,desc' });
 
+let queue: { executionTime: string; description: string }[] = [];
 let configuration: typeof config | Omit<typeof config, 'authenticationDetails'>;
 let get: ReturnType<typeof mockReads>;
 
@@ -94,7 +95,7 @@ function mockReads() {
       case `${EXECUTION}/${scheduledId}`:
         return { data: scheduled };
       case QUEUE:
-        return { data: [] };
+        return { data: queue };
       case '/programs':
         return { data: [] };
       case '/processingPeriods':
@@ -141,6 +142,7 @@ beforeEach(() => {
     username: 'admin',
     accessToken: 'fixture-token',
   });
+  queue = [];
   configuration = config;
   get = mockReads();
   vi.spyOn(client, 'post').mockRejectedValue(new Error('Unexpected fixture POST'));
@@ -188,6 +190,7 @@ async function renderDhis2(search = '', rights: string[] = [RIGHTS.dhis2Manageme
     keySeparator: false,
     nsSeparator: false,
   });
+  const prefetch = vi.spyOn(queryClient, 'prefetchQuery');
   await router.load();
   render(
     <I18nextProvider i18n={i18n}>
@@ -198,8 +201,20 @@ async function renderDhis2(search = '', rights: string[] = [RIGHTS.dhis2Manageme
       </QueryClientProvider>
     </I18nextProvider>,
   );
-  return { router, queryClient };
+  return { router, queryClient, prefetch };
 }
+
+it('shows queued executions as cards on narrow screens', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(480);
+  queue = [{ executionTime: '2026-09-10T09:00:00Z', description: 'Queued import' }];
+  const { prefetch } = await renderDhis2();
+  expect(prefetch).toHaveBeenCalledWith(
+    expect.objectContaining({ queryKey: deploymentTimeZoneOptions().queryKey }),
+  );
+  const item = await screen.findByText('Queued import');
+  expect(item.closest('table')).toBeNull();
+  expect(item.closest('li')).not.toBeNull();
+});
 
 it('denies a direct link before making a DHIS2 read when the user lacks the right', async () => {
   await renderDhis2('?tab=configuration', [RIGHTS.usersManage]);

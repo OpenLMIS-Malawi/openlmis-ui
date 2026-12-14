@@ -1,5 +1,5 @@
 import { useIsFetching, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { createColumnHelper } from '@tanstack/react-table';
+import { createColumnHelper, useTable } from '@tanstack/react-table';
 import type { ParseKeys, TFunction } from 'i18next';
 import {
   CheckCircleIcon,
@@ -18,14 +18,17 @@ import { z } from 'zod';
 import { ListError } from '@/components/app-shell/list-error';
 import { QueryBoundary } from '@/components/app-shell/query-boundary';
 import {
+  DataTable,
   DataTableColumnHeader,
   DataTableEmpty,
   type DataTableFeatures,
   DataTableHeaderLabel,
+  DataTableSkeleton,
+  dataTableFeatures,
 } from '@/components/data-table/data-table';
 import { SecondaryRowActions } from '@/components/display/card-actions';
 import { DialogLoadError, DialogNotFound, SkeletonLine } from '@/components/display/dialog-parts';
-import { CellText } from '@/components/display/table-cards';
+import { CellText, TableCards, TableCardsSkeleton } from '@/components/display/table-cards';
 import { formatTimestamp } from '@/components/form/date-value';
 import {
   FormDialog,
@@ -37,17 +40,7 @@ import {
 } from '@/components/form-dialog/form-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { WorkspaceActionsPortal } from '@/components/workspace/workspace-tabs';
 import { fetchRequest } from '@/features/dhis2-integration/api/api';
 import {
@@ -78,12 +71,7 @@ import type { Page } from '@/lib/types';
 
 const executionColumn = createColumnHelper<DataTableFeatures, Execution>();
 
-const QUEUE_COLUMNS = [
-  'dhis2.logs.execution-time',
-  'dhis2.period',
-  'dhis2.logs.requested-by',
-  'dhis2.record-description',
-] as const;
+const queueColumn = createColumnHelper<DataTableFeatures, QueueEntry>();
 
 const STATUS = {
   SUCCESS: { variant: 'success', icon: CheckCircleIcon, key: 'dhis2.logs.success' },
@@ -171,9 +159,9 @@ export function LogsPanel(props: LogsProps) {
         <QueryBoundary
           resetKey={refresh}
           errorComponent={errorComponent}
-          pendingFallback={<QueueTable />}
+          pendingFallback={<QueueTable cards={cards} />}
         >
-          <Queue canReadActors={props.canReadActors} />
+          <Queue cards={cards} canReadActors={props.canReadActors} />
         </QueryBoundary>
       </section>
       <section className="flex flex-col gap-2" aria-labelledby={historyHeading}>
@@ -201,98 +189,78 @@ export function LogsPanel(props: LogsProps) {
   );
 }
 
-function Queue({ canReadActors }: { canReadActors: boolean }) {
+function Queue({ canReadActors, cards }: { canReadActors: boolean; cards: boolean }) {
   const { data } = useSuspenseQuery(queueOptions());
-  return <QueueTable rows={data} canReadActors={canReadActors} />;
+  const timeZone = useDeploymentTimeZone();
+  return <QueueTable rows={data} cards={cards} canReadActors={canReadActors} timeZone={timeZone} />;
 }
 
 const EMPTY_QUEUE: QueueEntry[] = [];
 
 function QueueTable({
   rows,
+  cards,
   canReadActors = false,
+  timeZone = 'UTC',
 }: {
   rows?: QueueEntry[];
+  cards: boolean;
   canReadActors?: boolean;
-}) {
-  const { t } = useTranslation();
-  const references = useLogReferences(rows ?? EMPTY_QUEUE, canReadActors);
-  if (rows?.length === 0)
-    return <DataTableEmpty title={t('dhis2.logs.queue-empty')} icon={<ClockIcon />} />;
-  return rows ? <QueueRows rows={rows} references={references} /> : <QueueFrame />;
-}
-
-function QueueFrame({ children }: { children?: React.ReactNode }) {
-  const { t } = useTranslation();
-  return (
-    <Card>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {QUEUE_COLUMNS.map((key) => (
-                <TableHead key={key}>
-                  <DataTableHeaderLabel>{t(key)}</DataTableHeaderLabel>
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {children ?? (
-              <TableRow>
-                {QUEUE_COLUMNS.map((key) => (
-                  <TableCell key={key}>
-                    <div className="h-4 w-20">
-                      <Skeleton fill />
-                    </div>
-                  </TableCell>
-                ))}
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
-  );
-}
-
-function QueueRows({
-  rows,
-  references,
-}: {
-  rows: QueueEntry[];
-  references: ReturnType<typeof useLogReferences>;
+  timeZone?: string;
 }) {
   const { t, i18n } = useTranslation();
-  const timeZone = useDeploymentTimeZone();
-  const repeats = new Map<string, number>();
-  return (
-    <QueueFrame>
-      {rows.map((entry) => {
-        const key = JSON.stringify([
-          entry.executionTime,
-          entry.processingPeriodId,
-          entry.userId,
-          entry.description,
-        ]);
-        const occurrence = (repeats.get(key) ?? 0) + 1;
-        repeats.set(key, occurrence);
-        return (
-          <TableRow key={`${key}:${occurrence}`}>
-            <TableCell>
-              {formatTimestamp(entry.executionTime, i18n.language, { time: true, timeZone })}
-            </TableCell>
-            <TableCell>
-              <CellText overflow="wrap">{references.period(entry.processingPeriodId)}</CellText>
-            </TableCell>
-            <TableCell>{actorLabel(t, !entry.userId, references.user(entry.userId))}</TableCell>
-            <TableCell>
-              <CellText overflow="wrap">{entry.description}</CellText>
-            </TableCell>
-          </TableRow>
-        );
-      })}
-    </QueueFrame>
+  const references = useLogReferences(rows ?? EMPTY_QUEUE, canReadActors);
+  const time = t('dhis2.logs.execution-time');
+  const period = t('dhis2.period');
+  const actor = t('dhis2.logs.requested-by');
+  const description = t('dhis2.record-description');
+  const columns = queueColumn.columns([
+    queueColumn.accessor('executionTime', {
+      header: () => <DataTableHeaderLabel>{time}</DataTableHeaderLabel>,
+      meta: { label: time },
+      cell: ({ getValue }) => formatTimestamp(getValue(), i18n.language, { time: true, timeZone }),
+    }),
+    queueColumn.accessor('processingPeriodId', {
+      header: () => <DataTableHeaderLabel>{period}</DataTableHeaderLabel>,
+      meta: { label: period },
+      cell: ({ getValue }) => <CellText overflow="wrap">{references.period(getValue())}</CellText>,
+    }),
+    queueColumn.accessor('userId', {
+      header: () => <DataTableHeaderLabel>{actor}</DataTableHeaderLabel>,
+      meta: { label: actor },
+      cell: ({ getValue }) => actorLabel(t, !getValue(), references.user(getValue())),
+    }),
+    queueColumn.accessor('description', {
+      header: () => <DataTableHeaderLabel>{description}</DataTableHeaderLabel>,
+      meta: { label: description },
+      cell: ({ getValue }) => <CellText overflow="wrap">{getValue()}</CellText>,
+    }),
+  ]);
+  const table = useTable({
+    features: dataTableFeatures,
+    columns,
+    data: rows ?? EMPTY_QUEUE,
+    manualPagination: true,
+    manualSorting: true,
+  });
+  if (!rows)
+    return cards ? (
+      <TableCardsSkeleton
+        table={table}
+        title="executionTime"
+        actions={0}
+        rowCount={1}
+        pagination={false}
+      />
+    ) : (
+      <DataTableSkeleton table={table} rowCount={1} layout="auto" pagination="none" />
+    );
+  if (!rows.length)
+    return <DataTableEmpty title={t('dhis2.logs.queue-empty')} icon={<ClockIcon />} />;
+  return cards ? (
+    <TableCards table={table} title="executionTime" />
+  ) : (
+    <DataTable table={table} layout="auto" />
   );
 }
 
@@ -336,8 +304,10 @@ function HistoryTable({
     })),
     canReadActors,
   );
-  const date = (value?: string | null) =>
-    formatTimestamp(value, i18n.language, { time: true, timeZone });
+  const date = (value?: string | null) => {
+    const text = formatTimestamp(value, i18n.language, { time: true, timeZone });
+    return text ? <CellText overflow="wrap">{text}</CellText> : null;
+  };
   const start = t('dhis2.logs.start');
   const end = t('dhis2.logs.end');
   const period = t('dhis2.period');
@@ -348,36 +318,36 @@ function HistoryTable({
   const columns = executionColumn.columns([
     executionColumn.accessor('startDate', {
       header: ({ column }) => <DataTableColumnHeader column={column} title={start} />,
-      meta: { label: start },
+      meta: { label: start, className: 'w-52' },
       cell: ({ getValue }) => date(getValue()),
     }),
     executionColumn.accessor('endDate', {
       header: ({ column }) => <DataTableColumnHeader column={column} title={end} />,
-      meta: { label: end },
+      meta: { label: end, className: 'w-52' },
       cell: ({ getValue }) => date(getValue()),
     }),
     executionColumn.accessor('processingPeriodId', {
       header: () => <DataTableHeaderLabel>{period}</DataTableHeaderLabel>,
-      meta: { label: period },
+      meta: { label: period, className: 'w-36' },
       enableSorting: false,
       cell: ({ getValue }) => <CellText overflow="wrap">{references.period(getValue())}</CellText>,
     }),
     executionColumn.accessor('userId', {
       header: () => <DataTableHeaderLabel>{actor}</DataTableHeaderLabel>,
-      meta: { label: actor },
+      meta: { label: actor, className: 'w-36' },
       enableSorting: false,
       cell: ({ row }) =>
         actorLabel(t, !row.original.manualExecution, references.user(historyActorId(row.original))),
     }),
     executionColumn.accessor('description', {
       header: () => <DataTableHeaderLabel>{description}</DataTableHeaderLabel>,
-      meta: { label: description },
+      meta: { label: description, className: 'w-48' },
       enableSorting: false,
       cell: ({ getValue }) => <CellText overflow="wrap">{getValue()}</CellText>,
     }),
     executionColumn.accessor('status', {
       header: () => <DataTableHeaderLabel>{result}</DataTableHeaderLabel>,
-      meta: { label: result },
+      meta: { label: result, className: 'w-36' },
       enableSorting: false,
       cell: ({ getValue }) => {
         const status = getValue();
