@@ -622,6 +622,7 @@
   "dhis2.configuration.hide-token": "Hide Token",
   "dhis2.configuration.in-use": "Configuration In Use",
   "dhis2.configuration.in-use-description": "Delete or change the schedules that use this configuration first.",
+  "dhis2.configuration.keep-credential": "Leave blank to keep the saved value.",
   "dhis2.configuration.password": "Password",
   "dhis2.configuration.saved": "Configuration Saved",
   "dhis2.configuration.show-token": "Show Token",

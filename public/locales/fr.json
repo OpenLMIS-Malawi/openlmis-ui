@@ -622,6 +622,7 @@
   "dhis2.configuration.hide-token": "Masquer le jeton",
   "dhis2.configuration.in-use": "Configuration en cours d’utilisation",
   "dhis2.configuration.in-use-description": "Supprimez ou modifiez d’abord les planifications qui utilisent cette configuration.",
+  "dhis2.configuration.keep-credential": "Laissez ce champ vide pour conserver la valeur enregistrée.",
   "dhis2.configuration.password": "Mot de passe",
   "dhis2.configuration.saved": "Configuration enregistrée",
   "dhis2.configuration.show-token": "Afficher le jeton",

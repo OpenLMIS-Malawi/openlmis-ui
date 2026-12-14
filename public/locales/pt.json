@@ -622,6 +622,7 @@
   "dhis2.configuration.hide-token": "Ocultar token",
   "dhis2.configuration.in-use": "Configuração em uso",
   "dhis2.configuration.in-use-description": "Elimine ou altere primeiro os agendamentos que utilizam esta configuração.",
+  "dhis2.configuration.keep-credential": "Deixe este campo em branco para manter o valor guardado.",
   "dhis2.configuration.password": "Palavra-passe",
   "dhis2.configuration.saved": "Configuração guardada",
   "dhis2.configuration.show-token": "Mostrar token",

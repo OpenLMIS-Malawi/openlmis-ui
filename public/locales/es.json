@@ -622,6 +622,7 @@
   "dhis2.configuration.hide-token": "Ocultar token",
   "dhis2.configuration.in-use": "Configuración en uso",
   "dhis2.configuration.in-use-description": "Elimine o modifique primero las programaciones que utilizan esta configuración.",
+  "dhis2.configuration.keep-credential": "Deje este campo en blanco para conservar el valor guardado.",
   "dhis2.configuration.password": "Contraseña",
   "dhis2.configuration.saved": "Configuración guardada",
   "dhis2.configuration.show-token": "Mostrar token",

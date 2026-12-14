@@ -622,6 +622,7 @@
   "dhis2.configuration.hide-token": "إخفاء الرمز",
   "dhis2.configuration.in-use": "الإعداد قيد الاستخدام",
   "dhis2.configuration.in-use-description": "احذف الجداول التي تستخدم هذا الإعداد أو عدّلها أولًا.",
+  "dhis2.configuration.keep-credential": "اترك هذا الحقل فارغًا للاحتفاظ بالقيمة المحفوظة.",
   "dhis2.configuration.password": "كلمة المرور",
   "dhis2.configuration.saved": "تم حفظ الإعداد",
   "dhis2.configuration.show-token": "إظهار الرمز",

@@ -9,40 +9,42 @@ import {
 
 export const AUTH_TYPES = ['NONE', 'BASIC', 'BEARER'] as const;
 
-export const configurationSchema = z
-  .object({
-    name: z.string().trim().min(1, 'dhis2.validation.name'),
-    targetUrl: z
-      .string()
-      .trim()
-      .refine((value) => {
-        try {
-          if (!/^https?:\/\//i.test(value)) return false;
-          const url = new URL(value);
-          return (
-            (url.protocol === 'https:' || url.protocol === 'http:') &&
-            !url.username &&
-            !url.password
-          );
-        } catch {
-          return false;
-        }
-      }, 'dhis2.validation.url'),
-    auth: z.enum(AUTH_TYPES),
-    username: z.string(),
-    password: z.string(),
-    token: z.string(),
-  })
-  .superRefine(({ auth, username, password, token }, ctx) => {
-    if (auth === 'BASIC' && !username.trim())
-      ctx.addIssue({ code: 'custom', path: ['username'], message: 'dhis2.validation.username' });
-    if (auth === 'BASIC' && !password.trim())
-      ctx.addIssue({ code: 'custom', path: ['password'], message: 'dhis2.validation.password' });
-    if (auth === 'BEARER' && !token.trim())
-      ctx.addIssue({ code: 'custom', path: ['token'], message: 'dhis2.validation.token' });
-  });
+export const configurationSchema = (initialAuth?: (typeof AUTH_TYPES)[number]) =>
+  z
+    .object({
+      name: z.string().trim().min(1, 'dhis2.validation.name'),
+      targetUrl: z
+        .string()
+        .trim()
+        .refine((value) => {
+          try {
+            if (!/^https?:\/\//i.test(value)) return false;
+            const url = new URL(value);
+            return (
+              (url.protocol === 'https:' || url.protocol === 'http:') &&
+              !url.username &&
+              !url.password
+            );
+          } catch {
+            return false;
+          }
+        }, 'dhis2.validation.url'),
+      auth: z.enum(AUTH_TYPES),
+      username: z.string(),
+      password: z.string(),
+      token: z.string(),
+    })
+    .superRefine(({ auth, username, password, token }, ctx) => {
+      if (auth === 'BASIC' && !username.trim())
+        ctx.addIssue({ code: 'custom', path: ['username'], message: 'dhis2.validation.username' });
+      if (auth === initialAuth) return;
+      if (auth === 'BASIC' && !password.trim())
+        ctx.addIssue({ code: 'custom', path: ['password'], message: 'dhis2.validation.password' });
+      if (auth === 'BEARER' && !token.trim())
+        ctx.addIssue({ code: 'custom', path: ['token'], message: 'dhis2.validation.token' });
+    });
 
-export type ConfigurationValues = z.infer<typeof configurationSchema>;
+export type ConfigurationValues = z.infer<ReturnType<typeof configurationSchema>>;
 
 export const EMPTY_CONFIGURATION: ConfigurationValues = {
   name: '',
@@ -60,9 +62,22 @@ export function configurationValues(detail: ConfigurationDetail): ConfigurationV
     targetUrl,
     auth: auth?.type ?? 'NONE',
     username: auth?.type === 'BASIC' ? (auth.username ?? '') : '',
-    password: auth?.type === 'BASIC' ? (auth.password ?? '') : '',
-    token: auth?.type === 'BEARER' ? (auth.token ?? '') : '',
+    password: '',
+    token: '',
   };
+}
+
+export function credentialsForUpdate(values: ConfigurationValues, detail: ConfigurationDetail) {
+  const saved = detail.authenticationDetails;
+  if (values.auth === 'BASIC' && !values.password.trim()) {
+    if (saved?.type !== 'BASIC' || !saved.password) throw new Error('Saved password unavailable');
+    return { ...values, password: saved.password };
+  }
+  if (values.auth === 'BEARER' && !values.token.trim()) {
+    if (saved?.type !== 'BEARER' || !saved.token) throw new Error('Saved token unavailable');
+    return { ...values, token: saved.token };
+  }
+  return values;
 }
 
 export function configurationBody(values: ConfigurationValues, creating: boolean) {

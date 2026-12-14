@@ -8,7 +8,6 @@ import { useAppForm } from '@/components/form/form';
 import {
   CONFIGURATION_FIELD_ERRORS,
   createConfiguration,
-  fetchConfiguration,
   fetchConfigurationDetail,
   updateConfiguration,
 } from '@/features/dhis2-integration/api/api';
@@ -23,6 +22,7 @@ import {
   type ConfigurationValues,
   configurationSchema,
   configurationValues,
+  credentialsForUpdate,
   EMPTY_CONFIGURATION,
 } from '@/features/dhis2-integration/lib/forms';
 import { useOpening } from '@/hooks/use-opening';
@@ -108,11 +108,11 @@ function ConfigurationForm({
       const session = getSessionScope();
       requireOnline();
       if (target === 'new') return createConfiguration(current.values);
-      await fetchConfiguration(target, current.signal);
+      const detail = await fetchConfigurationDetail(target, current.signal);
       assertSessionScope(session);
       if (current.signal.aborted) throw new SessionEndedError();
       requireOnline();
-      return updateConfiguration(target, current.values);
+      return updateConfiguration(target, credentialsForUpdate(current.values, detail));
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: configurationKey });
@@ -127,7 +127,7 @@ function ConfigurationForm({
   const form = useAppForm({
     defaultValues: initial,
     validationLogic: revalidateLogic({ mode: 'submit', modeAfterSubmission: 'change' }),
-    validators: { onDynamic: configurationSchema },
+    validators: { onDynamic: configurationSchema(target === 'new' ? undefined : initial.auth) },
     onSubmit: ({ value }) => {
       if (submitting.current || !online || !save.isCurrent()) return;
       submitting.current = true;
@@ -137,6 +137,8 @@ function ConfigurationForm({
     },
   });
   const auth = useStore(form.store, (state) => state.values.auth);
+  const keepCredential = target !== 'new' && auth === initial.auth;
+  const credentialHint = keepCredential ? t('dhis2.configuration.keep-credential') : undefined;
   const dirty = useStore(form.store, (state) => state.isDirty);
   const refusal = fieldErrorFor(save.error, CONFIGURATION_FIELD_ERRORS);
   useEffect(() => {
@@ -236,7 +238,8 @@ function ConfigurationForm({
                 showLabel={t('users.password.show')}
                 hideLabel={t('users.password.hide')}
                 autoComplete="new-password"
-                required
+                required={!keepCredential}
+                description={credentialHint}
                 disabled={save.isPending}
               />
             )}
@@ -251,7 +254,8 @@ function ConfigurationForm({
               showLabel={t('dhis2.configuration.show-token')}
               hideLabel={t('dhis2.configuration.hide-token')}
               autoComplete="new-password"
-              required
+              required={!keepCredential}
+              description={credentialHint}
               disabled={save.isPending}
             />
           )}

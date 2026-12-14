@@ -218,13 +218,36 @@ it('closes a refused delete and shows the configuration-in-use toast', async () 
   expect(get.mock.calls.map(([url]) => url)).not.toContain(QUEUE);
 });
 
+it('leaves the password empty and uses the latest password only when saving', async () => {
+  const { queryClient } = await renderDhis2(`?tab=configuration&edit=${CONFIG_ID}`);
+  const password = await screen.findByLabelText('Password', { exact: false, selector: 'input' });
+  expect(password).toHaveValue('');
+  const authenticationDetails = { ...config.authenticationDetails, password: 'rotated-secret' };
+  configuration = { ...config, authenticationDetails };
+  vi.mocked(client.put).mockResolvedValueOnce({ data: configuration });
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(client.put).toHaveBeenCalledWith(`${CONFIG}/${CONFIG_ID}`, {
+    name: config.name,
+    targetUrl: config.targetUrl,
+    authenticationDetails,
+  });
+  expect(
+    JSON.stringify(
+      queryClient
+        .getMutationCache()
+        .getAll()
+        .map((m) => m.state),
+    ),
+  ).not.toContain('rotated-secret');
+});
+
 it('keeps entered and echoed credentials out of caches, then reopens and saves a no-auth record', async () => {
   const { router, queryClient } = await renderDhis2(`?tab=configuration&edit=${CONFIG_ID}`);
   const user = userEvent.setup();
   const password = await screen.findByLabelText('Password', { exact: false, selector: 'input' });
   const dialog = within(screen.getByRole('dialog', { name: 'Edit Configuration' }));
-  expect(password).toHaveValue('stored-secret');
-  await user.clear(password);
+  expect(password).toHaveValue('');
   await user.type(password, 'replacement-secret');
   vi.mocked(client.put).mockRejectedValueOnce(failure(400));
   await user.click(dialog.getByRole('button', { name: 'Save' }));
