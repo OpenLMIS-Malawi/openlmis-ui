@@ -3,6 +3,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import {
   createConfiguration,
   fetchConfigurations,
+  fetchExecution,
+  fetchExecutions,
+  fetchQueue,
+  fetchRequest,
   fetchSchedules,
   runIntegration,
   saveSchedule,
@@ -74,6 +78,29 @@ it('sends only active credentials and discards echoed secrets on both success an
   expect(error).not.toHaveProperty('config');
   expect(error).not.toHaveProperty('request');
   expect(error).toMatchObject({ response: { status: 400, data: undefined } });
+});
+
+it('strips request and response data from log read failures while retaining status', async () => {
+  const failure = Object.assign(new AxiosError('private response'), {
+    config: { headers: { Authorization: 'private token' } },
+    request: { body: 'private body' },
+    response: { status: 403, data: { message: 'private response' } },
+  });
+  vi.mocked(client.get).mockRejectedValue(failure);
+  for (const read of [
+    () => fetchQueue(),
+    () => fetchExecutions(page),
+    () => fetchExecution('id'),
+    () => fetchRequest('id'),
+  ]) {
+    const request: Promise<unknown> = read();
+    const error = await request.catch((error: AxiosError) => error);
+    expect(error).toBeInstanceOf(AxiosError);
+    expect(error).not.toHaveProperty('config');
+    expect(error).not.toHaveProperty('request');
+    expect(error).toMatchObject({ response: { status: 403, data: undefined } });
+    expect(String(error)).not.toContain('private');
+  }
 });
 
 it('posts only the schedule configuration ID and enqueues with period and optional description', async () => {

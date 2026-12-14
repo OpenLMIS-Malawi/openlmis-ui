@@ -45,11 +45,11 @@ const SAFE_REFUSALS = new Set([
   'integration.dhis2.error.cronExpression.invalid',
 ]);
 
-function sanitizedConfigurationError(error: unknown) {
+function sanitizedIntegrationError(error: unknown) {
   if (error instanceof SessionEndedError) return error;
-  if (!isAxiosError(error)) return new Error('Configuration request failed');
+  if (!isAxiosError(error)) return new Error('Integration request failed');
   const { status, code, response } = error;
-  const safe = new AxiosError('Configuration request failed', code);
+  const safe = new AxiosError('Integration request failed', code);
   const messageKey: unknown = response?.data?.messageKey;
   const safeKey =
     typeof messageKey === 'string' &&
@@ -67,11 +67,11 @@ function sanitizedConfigurationError(error: unknown) {
   return safe;
 }
 
-async function configurationRequest<T>(request: () => Promise<T>): Promise<T> {
+async function integrationRequest<T>(request: () => Promise<T>): Promise<T> {
   try {
     return await request();
   } catch (error) {
-    throw sanitizedConfigurationError(error);
+    throw sanitizedIntegrationError(error);
   }
 }
 
@@ -89,7 +89,7 @@ function configurationSummary({
 }
 
 export function fetchConfigurations(params: ListParams, signal?: AbortSignal) {
-  return configurationRequest(async () => {
+  return integrationRequest(async () => {
     const { data } = await client.get<Page<ConfigurationDetail>>(CONFIGURATIONS, {
       params,
       signal,
@@ -99,7 +99,7 @@ export function fetchConfigurations(params: ListParams, signal?: AbortSignal) {
 }
 
 export function fetchConfigurationDetail(id: string, signal?: AbortSignal) {
-  return configurationRequest(async () => {
+  return integrationRequest(async () => {
     const { data } = await client.get<ConfigurationDetail>(`${CONFIGURATIONS}/${id}`, { signal });
     return data;
   });
@@ -110,7 +110,7 @@ export async function fetchConfiguration(id: string, signal?: AbortSignal) {
 }
 
 export function createConfiguration(values: ConfigurationValues) {
-  return configurationRequest(async () => {
+  return integrationRequest(async () => {
     const { data } = await client.post<ConfigurationDetail>(
       CONFIGURATIONS,
       configurationBody(values, true),
@@ -120,7 +120,7 @@ export function createConfiguration(values: ConfigurationValues) {
 }
 
 export function updateConfiguration(id: string, values: ConfigurationValues) {
-  return configurationRequest(async () => {
+  return integrationRequest(async () => {
     const { data } = await client.put<ConfigurationDetail>(
       `${CONFIGURATIONS}/${id}`,
       configurationBody(values, false),
@@ -130,7 +130,7 @@ export function updateConfiguration(id: string, values: ConfigurationValues) {
 }
 
 export function deleteConfiguration(id: string) {
-  return configurationRequest(async () => {
+  return integrationRequest(async () => {
     await client.delete(`${CONFIGURATIONS}/${id}`);
   });
 }
@@ -149,21 +149,21 @@ function scheduleSummary(schedule: ScheduleDto): Schedule {
 }
 
 export function fetchSchedules(params: ListParams, signal?: AbortSignal) {
-  return configurationRequest(async () => {
+  return integrationRequest(async () => {
     const { data } = await client.get<Page<ScheduleDto>>(SCHEDULES, { params, signal });
     return { ...data, content: data.content.map(scheduleSummary) };
   });
 }
 
 export function fetchSchedule(id: string, signal?: AbortSignal) {
-  return configurationRequest(async () => {
+  return integrationRequest(async () => {
     const { data } = await client.get<ScheduleDto>(`${SCHEDULES}/${id}`, { signal });
     return scheduleSummary(data);
   });
 }
 
 export function saveSchedule(id: string, values: ScheduleValues) {
-  return configurationRequest(async () => {
+  return integrationRequest(async () => {
     const body = scheduleBody(values);
     if (id === 'new') await client.post(SCHEDULES, body);
     else await client.put(`${SCHEDULES}/${id}`, body);
@@ -171,29 +171,39 @@ export function saveSchedule(id: string, values: ScheduleValues) {
 }
 
 export function deleteSchedule(id: string) {
-  return configurationRequest(async () => {
+  return integrationRequest(async () => {
     await client.delete(`${SCHEDULES}/${id}`);
   });
 }
 
-export async function fetchQueue(signal?: AbortSignal) {
-  const { data } = await client.get<QueueEntry[]>('/integrationExecutionQueue', { signal });
-  return data.toSorted((a, b) => Date.parse(a.executionTime) - Date.parse(b.executionTime));
+export function fetchQueue(signal?: AbortSignal) {
+  return integrationRequest(async () => {
+    const { data } = await client.get<QueueEntry[]>('/integrationExecutionQueue', { signal });
+    return data.toSorted((a, b) => Date.parse(a.executionTime) - Date.parse(b.executionTime));
+  });
 }
 
-export async function fetchExecutions(params: ListParams, signal?: AbortSignal) {
-  const { data } = await client.get<Page<Execution>>(EXECUTIONS, { params, signal });
-  return data;
+export function fetchExecutions(params: ListParams, signal?: AbortSignal) {
+  return integrationRequest(async () => {
+    const { data } = await client.get<Page<Execution>>(EXECUTIONS, { params, signal });
+    return data;
+  });
 }
 
-export async function fetchExecution(id: string, signal?: AbortSignal) {
-  const { data } = await client.get<Execution>(`${EXECUTIONS}/${id}`, { signal });
-  return data;
+export function fetchExecution(id: string, signal?: AbortSignal) {
+  return integrationRequest(async () => {
+    const { data } = await client.get<Execution>(`${EXECUTIONS}/${id}`, { signal });
+    return data;
+  });
 }
 
-export async function fetchRequest(id: string) {
-  const { data } = await client.get<Blob>(`${EXECUTIONS}/${id}/request`, { responseType: 'blob' });
-  return data;
+export function fetchRequest(id: string) {
+  return integrationRequest(async () => {
+    const { data } = await client.get<Blob>(`${EXECUTIONS}/${id}/request`, {
+      responseType: 'blob',
+    });
+    return data;
+  });
 }
 
 export async function runIntegration(integrationId: string, periodId: string, description: string) {
