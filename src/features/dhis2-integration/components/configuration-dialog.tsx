@@ -191,7 +191,7 @@ function ConfigurationForm({
           onChange: () =>
             form.setFieldMeta('targetUrl', (meta) => ({
               ...meta,
-              errorMap: { ...meta.errorMap, onServer: undefined },
+              errorMap: { ...meta.errorMap, onMount: undefined, onServer: undefined },
             })),
         }}
       >

@@ -222,6 +222,7 @@ it('closes a refused delete and shows the configuration-in-use toast', async () 
 });
 
 it('flags a stored URL login on opening and blocks saving until it is removed', async () => {
+  const user = userEvent.setup();
   const targetUrl = 'https://operator:secret@example.invalid';
   configuration = { ...config, targetUrl };
   await renderDhis2(`?tab=configuration&edit=${CONFIG_ID}`);
@@ -229,10 +230,22 @@ it('flags a stored URL login on opening and blocks saving until it is removed', 
   expect(
     screen.getByText('Remove the login from the URL and use the authentication fields instead.'),
   ).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
   expect(input).toHaveValue(targetUrl);
   expect(input).toHaveAttribute('aria-invalid', 'true');
   expect(client.put).not.toHaveBeenCalled();
+
+  vi.mocked(client.put).mockResolvedValueOnce({ data: config });
+  await user.clear(input);
+  await user.paste(config.targetUrl);
+  expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(client.put).toHaveBeenCalledWith(
+      `${CONFIG}/${CONFIG_ID}`,
+      expect.objectContaining({ targetUrl: config.targetUrl }),
+    ),
+  );
 });
 
 it('leaves the password empty and uses the latest password only when saving', async () => {
