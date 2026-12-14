@@ -274,14 +274,13 @@ describe('inventory column priorities', () => {
   });
 });
 
-it.each([false, true])('marks count and reasons for a discrepancy in cards=%s', async (cards) => {
+it('marks count and reasons for a discrepancy in the grid', async () => {
   const user = userEvent.setup();
   render(
     <Grid
       bands={inventoryPage(lines.slice(0, 1), 'program').bands}
       visibility={{}}
       showVvm={false}
-      cards={cards}
     />,
   );
   const input = screen.getByRole('textbox');

@@ -97,7 +97,8 @@ describe('RoleAssignmentsTable', () => {
     const { onRemove } = renderTable([unsaved], true, reports, false, true);
     const card = screen.getByRole('listitem');
 
-    expect(card.textContent).toMatch(/^Report Viewerusers\.roles\.unsaved/);
+    expect(within(card).getByText('Report Viewer')).toBeVisible();
+    expect(within(card).getByText('users.roles.unsaved')).toBeVisible();
     expect(within(card).getByRole('button', { name: 'role-rights.title' })).toBeVisible();
 
     await userEvent.click(within(card).getByRole('button', { name: /users.roles.remove-role/ }));

@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { useState } from 'react';
@@ -834,16 +834,15 @@ it('updates phone card count validity as reasons change', async () => {
   const user = userEvent.setup();
   setup();
   const input = await screen.findByRole('textbox', { name: 'stock-events.field-of' });
-  fireEvent.change(input, { target: { value: '7' } });
+  await user.clear(input);
+  await user.type(input, '7');
   expect(input).toHaveAttribute('aria-invalid', 'true');
   expect(input).toHaveAttribute('aria-describedby');
   await user.click(screen.getByRole('button', { name: /physical-inventory.reasons/ }));
   const dialog = screen.getByRole('dialog');
   await user.click(within(dialog).getByRole('combobox'));
   await user.click(screen.getByRole('option', { name: 'Found' }));
-  fireEvent.change(within(dialog).getByRole('textbox', { name: 'stock-events.quantity' }), {
-    target: { value: '2' },
-  });
+  await user.type(within(dialog).getByRole('textbox', { name: 'stock-events.quantity' }), '2');
   await user.click(within(dialog).getByRole('button', { name: 'stock-events.add' }));
   await user.click(within(dialog).getByRole('button', { name: 'physical-inventory.update' }));
   expect(input).not.toHaveAttribute('aria-describedby');
@@ -855,7 +854,8 @@ it('updates phone card count validity as reasons change', async () => {
   await user.click(reasons);
   const reopened = screen.getByRole('dialog');
   const quantity = within(reopened).getByRole('textbox', { name: 'Found' });
-  fireEvent.change(quantity, { target: { value: '1' } });
+  await user.clear(quantity);
+  await user.type(quantity, '1');
   await user.click(within(reopened).getByRole('button', { name: 'physical-inventory.update' }));
   await user.click(await screen.findByRole('button', { name: 'stock-events.confirm' }));
   expect(input).toHaveAttribute('aria-invalid', 'true');

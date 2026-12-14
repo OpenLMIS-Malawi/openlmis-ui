@@ -52,6 +52,19 @@ describe('toDigestRows', () => {
 });
 
 describe('toSubscriptions', () => {
+  it.each([false, true])(
+    'preserves listed and unlisted SMS subscriptions with useDigest=%s',
+    (useDigest) => {
+      const saved: DigestSubscription[] = ['d1', 'outside-configuration-page'].map((id) => ({
+        digestConfiguration: { id },
+        preferredChannel: 'SMS',
+        useDigest,
+        cronExpression: useDigest ? '0 05 09 * * 1' : null,
+      }));
+      const rows = toDigestRows([configurations[0]], saved);
+      expect(toSubscriptions(rows, saved)).toEqual(saved);
+    },
+  );
   it.each(['0 30 8 * * *', '0 0 9 * * 1', '0 0 8 ? * MON-FRI'])(
     'keeps the existing schedule %s and omits the schedule where digest is off',
     (cronExpression) => {

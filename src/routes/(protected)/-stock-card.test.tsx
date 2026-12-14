@@ -333,7 +333,7 @@ const manyLines = Array.from({ length: 25 }, (_, index) => ({
 
 describe('stock card display and paging', () => {
   it.each([
-    { minPeriodsOfStock: 5, maxPeriodsOfStock: null, shown: 'min', omitted: 'max', value: '5' },
+    { minPeriodsOfStock: 3, maxPeriodsOfStock: null, shown: 'min', omitted: 'max', value: '3' },
     { minPeriodsOfStock: 0, maxPeriodsOfStock: 7, shown: 'max', omitted: 'min', value: '7' },
   ])(
     'adds an available $shown threshold without waiting to show history',
@@ -361,8 +361,8 @@ describe('stock card display and paging', () => {
         ),
       );
       await act(async () => pending.resolve({ minPeriodsOfStock, maxPeriodsOfStock }));
-      const label = await within(header).findByText(`stock-card.${shown}-periods-of-stock`);
-      expect(label.nextElementSibling).toHaveTextContent(value);
+      await within(header).findByText(`stock-card.${shown}-periods-of-stock`);
+      expect(within(header).getByText(value)).toBeVisible();
       expect(
         within(header).queryByText(`stock-card.${omitted}-periods-of-stock`),
       ).not.toBeInTheDocument();

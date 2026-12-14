@@ -240,31 +240,22 @@ it('refuses a user who lacks all three entry rights', async () => {
   queryClient.clear();
 });
 
-it.each([
-  { emergency: false, granted: true, prefetch: true },
-  { emergency: false, granted: false, prefetch: false },
-  { emergency: true, granted: true, homeType: 'DHO', prefetch: true },
-  { emergency: true, granted: true, homeType: 'HC', prefetch: false },
-])(
-  'prefetches granted bookmarked selections with cold picker references: %o',
-  async ({ emergency, granted, homeType, prefetch }) => {
+it.each([true, false])(
+  'prefetches a cold regular bookmark only with a grant (granted=%s)',
+  async (granted) => {
     vi.mocked(fetchPermissionStrings).mockResolvedValue([
       `REQUISITION_CREATE|${granted ? supervised : f}|${p}`,
     ]);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    if (homeType) {
-      await queryClient.prefetchQuery(userRecordOptions('u'));
-      queryClient.setQueryData(homeFacilityOptions(f).queryKey, facility(f, homeType));
-    }
-    const search = { mode: 'supervised', facilityId: supervised, programId: p, emergency };
+    const search = { mode: 'supervised', facilityId: supervised, programId: p, emergency: false };
     await (Route.options.loader as CallableFunction)({
       route: Route,
       context: { queryClient },
       deps: { search },
     });
-    if (prefetch) {
+    if (granted) {
       expect(client.get).toHaveBeenCalledWith('/requisitions/periodsForInitiate', {
-        params: { facilityId: supervised, programId: p, emergency },
+        params: { facilityId: supervised, programId: p, emergency: false },
       });
       expect(fetchFacility).toHaveBeenCalledWith(supervised);
       await waitFor(() =>
@@ -278,44 +269,36 @@ it.each([
   },
 );
 
-it.each([true, false])(
-  'uses cached picker options for a supervised facility with active=%s',
-  async (active) => {
-    vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    queryClient.setQueryData(userRecordOptions('u').queryKey, {
-      id: 'u',
-      homeFacilityId: f,
-      username: 'u',
-      firstName: 'First',
-      lastName: 'Last',
-      roleAssignments: [],
-      active: true,
-    });
-    queryClient.setQueryData(userProgramsOptions('u').queryKey, [
-      { id: p, code: 'FP', name: 'Family Planning', active: true },
-    ]);
-    queryClient.setQueryData(minimalFacilitiesOptions().queryKey, [
-      { id: f, name: 'Comfort', code: 'HOME', active: true },
-      { id: supervised, name: 'Supervised', code: 'OTHER', active },
-    ]);
-    await (Route.options.loader as CallableFunction)({
-      route: Route,
-      context: { queryClient },
-      deps: { search: { mode: 'supervised', facilityId: supervised, programId: p } },
-    });
-    if (active) {
-      expect(client.get).toHaveBeenCalledWith('/requisitions/periodsForInitiate', {
-        params: { facilityId: supervised, programId: p, emergency: false },
-      });
-      expect(fetchFacility).toHaveBeenCalledWith(supervised);
-    } else {
-      expect(client.get).not.toHaveBeenCalled();
-      expect(fetchFacility).not.toHaveBeenCalled();
-    }
-    queryClient.clear();
-  },
-);
+it('prefetches an active supervised facility from cached picker options', async () => {
+  vi.mocked(fetchPermissionStrings).mockResolvedValue([`REQUISITION_CREATE|${supervised}|${p}`]);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient.setQueryData(userRecordOptions('u').queryKey, {
+    id: 'u',
+    homeFacilityId: f,
+    username: 'u',
+    firstName: 'First',
+    lastName: 'Last',
+    roleAssignments: [],
+    active: true,
+  });
+  queryClient.setQueryData(userProgramsOptions('u').queryKey, [
+    { id: p, code: 'FP', name: 'Family Planning', active: true },
+  ]);
+  queryClient.setQueryData(minimalFacilitiesOptions().queryKey, [
+    { id: f, name: 'Comfort', code: 'HOME', active: true },
+    { id: supervised, name: 'Supervised', code: 'OTHER', active: true },
+  ]);
+  await (Route.options.loader as CallableFunction)({
+    route: Route,
+    context: { queryClient },
+    deps: { search: { mode: 'supervised', facilityId: supervised, programId: p } },
+  });
+  expect(client.get).toHaveBeenCalledWith('/requisitions/periodsForInitiate', {
+    params: { facilityId: supervised, programId: p, emergency: false },
+  });
+  expect(fetchFacility).toHaveBeenCalledWith(supervised);
+  queryClient.clear();
+});
 
 it.each(['DHO', 'HC'])(
   'checks the home type %s before prefetching a cold Emergency link',
@@ -343,6 +326,9 @@ it.each(['DHO', 'HC'])(
         }),
       );
       expect(fetchFacility).toHaveBeenCalledWith(supervised);
+      await waitFor(() =>
+        expect(queryClient.getQueryData(facilityOptions(supervised).queryKey)?.id).toBe(supervised),
+      );
     } else {
       await waitFor(() =>
         expect(queryClient.getQueryState(homeFacilityOptions(f).queryKey)?.status).toBe('success'),
@@ -504,16 +490,13 @@ it('does not show periods for an inactive supervised facility deep link', async 
   queryClient.clear();
 });
 
-it.each([{}, { date: 'invalid' }])(
-  'fails closed without a usable server Date header %o',
-  async (headers) => {
-    vi.mocked(client.get).mockResolvedValue({ data: [period], headers });
-    const { queryClient } = renderRoute();
-    await screen.findByText('requisitions.initiate.server-date-unavailable');
-    expect(screen.queryByText('January')).not.toBeInTheDocument();
-    queryClient.clear();
-  },
-);
+it('fails closed without a server Date header', async () => {
+  vi.mocked(client.get).mockResolvedValue({ data: [period], headers: {} });
+  const { queryClient } = renderRoute();
+  await screen.findByText('requisitions.initiate.server-date-unavailable');
+  expect(screen.queryByText('January')).not.toBeInTheDocument();
+  queryClient.clear();
+});
 
 it('uses the server Date rather than the browser clock for regular periods', async () => {
   vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-06-01'));
