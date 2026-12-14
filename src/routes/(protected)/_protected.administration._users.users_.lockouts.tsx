@@ -1,6 +1,4 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { requireRouteRights } from '@/features/auth/lib/access';
-import { RIGHTS } from '@/features/auth/lib/rights';
 import { deploymentTimeZoneOptions } from '@/features/reference-data/api/queries';
 import { lockoutsOptions } from '@/features/users/api/queries';
 import { LockoutsPage } from '@/features/users/components/lockouts-page';
@@ -16,11 +14,10 @@ import { useSearchNavigation } from '@/hooks/use-search-navigation';
 export const Route = createFileRoute(
   '/(protected)/_protected/administration/_users/users_/lockouts',
 )({
-  staticData: { rights: [RIGHTS.usersManage], crumbKey: 'users.lockouts.tab' },
+  staticData: { crumbKey: 'users.lockouts.tab' },
   validateSearch: lockoutsSearchSchema,
   loaderDeps: ({ search }) => toLockoutsQuery(search),
-  loader: async ({ route, context: { queryClient }, deps }) => {
-    await requireRouteRights(queryClient, route);
+  loader: ({ context: { queryClient }, deps }) => {
     void queryClient.prefetchQuery(lockoutsOptions(deps));
     void queryClient.prefetchQuery(deploymentTimeZoneOptions());
   },

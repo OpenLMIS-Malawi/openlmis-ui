@@ -6,8 +6,6 @@ import { ListError } from '@/components/app-shell/list-error';
 import { QueryBoundary } from '@/components/app-shell/query-boundary';
 import { Button } from '@/components/ui/button';
 import { WorkspaceActionsPortal } from '@/components/workspace/workspace-tabs';
-import { requireRouteRights } from '@/features/auth/lib/access';
-import { RIGHTS } from '@/features/auth/lib/rights';
 import { minimalFacilitiesOptions } from '@/features/reference-data/api/queries';
 import { userDetailsOptions, usersListOptions } from '@/features/users/api/queries';
 import { UsersTable, UsersTableSkeleton } from '@/features/users/components/users-table';
@@ -46,16 +44,13 @@ declare module '@tanstack/react-router' {
 const usePageCardView = () => useCardView(USER_HIDEABLE_COLUMNS, 'users.column-visibility');
 
 export const Route = createFileRoute('/(protected)/_protected/administration/_users/users')({
-  staticData: { rights: [RIGHTS.usersManage] },
   validateSearch: usersSearchSchema,
   loaderDeps: ({ search }) => ({
     query: toUsersQuery(search),
     user: search.user,
     password: search.password,
   }),
-  // Managing users takes a right; checked before anything loads, since the list would only fail.
-  loader: async ({ route, context: { queryClient }, deps }) => {
-    await requireRouteRights(queryClient, route);
+  loader: ({ context: { queryClient }, deps }) => {
     queryClient.prefetchQuery(usersListOptions(deps.query));
     // A dialog's data starts with the navigation, not once the dialog has rendered.
     if (deps.user) queryClient.prefetchQuery(minimalFacilitiesOptions());

@@ -15,9 +15,15 @@ import {
   WorkspaceSlots,
   WorkspaceTabs,
 } from '@/components/workspace/workspace-tabs';
+import { requireRouteRights } from '@/features/auth/lib/access';
+import { RIGHTS } from '@/features/auth/lib/rights';
 import { useAppName } from '@/lib/app-configuration';
 
 export const Route = createFileRoute('/(protected)/_protected/administration/_users')({
+  staticData: { rights: [RIGHTS.usersManage] },
+  beforeLoad: async ({ context: { queryClient } }): Promise<void> => {
+    await requireRouteRights(queryClient, Route);
+  },
   component: UsersLayout,
 });
 
