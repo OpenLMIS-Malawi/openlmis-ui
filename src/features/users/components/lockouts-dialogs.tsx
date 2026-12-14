@@ -97,8 +97,10 @@ export function UnlockConfirmation({
 
 export function UnlockResultsDialog({
   result,
+  finalFocus,
   onClose,
 }: {
+  finalFocus: RefObject<HTMLElement | null>;
   result: { outcome: UnlockResults; picked: Picked } | null;
   onClose: () => void;
 }) {
@@ -117,7 +119,13 @@ export function UnlockResultsDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent showCloseButton={false}>
+      <DialogContent
+        finalFocus={() => {
+          finalFocus.current?.focus();
+          return false;
+        }}
+        showCloseButton={false}
+      >
         <DialogHeader>
           <DialogTitle>{t('users.lockouts.summary-title')}</DialogTitle>
         </DialogHeader>
@@ -132,7 +140,9 @@ export function UnlockResultsDialog({
                     >
                       {label}
                       <span className="flex items-center gap-2">
-                        <Badge variant="secondary">{ids.length.toLocaleString()}</Badge>
+                        <Badge variant="secondary">
+                          {t('users.lockouts.result-count', { count: ids.length })}
+                        </Badge>
                         <ChevronDownIcon />
                       </span>
                     </CollapsibleTrigger>

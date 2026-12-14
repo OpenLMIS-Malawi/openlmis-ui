@@ -4787,6 +4787,7 @@
   "users.lockouts.last-attempt": "Último intento fallido de inicio de sesión",
   "users.lockouts.no-results-title": "No hay cuentas bloqueadas coincidentes",
   "users.lockouts.not-found": "No encontrado",
+  "users.lockouts.result-count": "{count, number}",
   "users.lockouts.search-by-username": "Buscar por nombre de usuario",
   "users.lockouts.select-user": "Seleccionar a {username}",
   "users.lockouts.selected-count": "{count, number} en la selección",

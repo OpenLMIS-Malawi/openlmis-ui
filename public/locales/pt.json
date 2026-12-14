@@ -4787,6 +4787,7 @@
   "users.lockouts.last-attempt": "Última tentativa de início de sessão sem êxito",
   "users.lockouts.no-results-title": "Nenhuma conta bloqueada correspondente",
   "users.lockouts.not-found": "Não encontrado",
+  "users.lockouts.result-count": "{count, number}",
   "users.lockouts.search-by-username": "Pesquisar por nome de utilizador",
   "users.lockouts.select-user": "Selecionar {username}",
   "users.lockouts.selected-count": "Seleção: {count, number}",

@@ -75,6 +75,7 @@ function LockoutsContent({ search, onSearchChange }: LockoutsPageProps) {
   const scope = filterKey(search);
   const [picked, setPicked] = useFilterScoped(scope, NOTHING_PICKED);
   const [confirmation, setConfirmation] = useFilterScoped<Picked | null>(scope, null);
+  const list = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const submitting = useRef(false);
   const needsRefresh = useRef(false);
@@ -169,7 +170,6 @@ function LockoutsContent({ search, onSearchChange }: LockoutsPageProps) {
               visibility={view.columnView.visibility}
               onVisibilityChange={view.columnView.onVisibilityChange}
               onReset={view.columnView.onReset}
-              sortInTable
               sort={{
                 ...searchSort(search, LOCKOUTS_SORT, onSearchChange),
                 columns: [
@@ -181,34 +181,36 @@ function LockoutsContent({ search, onSearchChange }: LockoutsPageProps) {
             />
           </div>
         </DataTableToolbar>
-        <QueryBoundary
-          errorComponent={({ error, reset }) => (
-            <ListError
-              description={t('users.error-description')}
-              error={error}
-              reset={reset}
-              title={t('users.error-title')}
-            />
-          )}
-          pendingFallback={
-            <LockoutsTableSkeleton
+        <section aria-label={t('users.lockouts.tab')} ref={list} tabIndex={-1}>
+          <QueryBoundary
+            errorComponent={({ error, reset }) => (
+              <ListError
+                description={t('users.error-description')}
+                error={error}
+                reset={reset}
+                title={t('users.error-title')}
+              />
+            )}
+            pendingFallback={
+              <LockoutsTableSkeleton
+                cards={view.cards}
+                columnVisibility={view.columnView.visibility}
+                search={search}
+              />
+            }
+            resetKey={JSON.stringify(query)}
+          >
+            <LockoutsTable
               cards={view.cards}
               columnVisibility={view.columnView.visibility}
               search={search}
+              onSearchChange={onSearchChange}
+              picked={picked}
+              onPick={(next, rowsSearch) => setPicked(next, filterKey(rowsSearch))}
+              selectionDisabled={unlock.isPending || !!result}
             />
-          }
-          resetKey={JSON.stringify(query)}
-        >
-          <LockoutsTable
-            cards={view.cards}
-            columnVisibility={view.columnView.visibility}
-            search={search}
-            onSearchChange={onSearchChange}
-            picked={picked}
-            onPick={(next, rowsSearch) => setPicked(next, filterKey(rowsSearch))}
-            selectionDisabled={unlock.isPending || !!result}
-          />
-        </QueryBoundary>
+          </QueryBoundary>
+        </section>
         <DataTableSelectionBar count={picked.size} onClear={() => setPicked(NOTHING_PICKED, scope)}>
           <Button
             aria-label={t('users.lockouts.unlock-selected')}
@@ -246,6 +248,7 @@ function LockoutsContent({ search, onSearchChange }: LockoutsPageProps) {
         trigger={trigger}
       />
       <UnlockResultsDialog
+        finalFocus={list}
         result={result}
         onClose={() => {
           setPicked(NOTHING_PICKED, scope);

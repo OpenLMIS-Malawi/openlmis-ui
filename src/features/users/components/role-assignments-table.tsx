@@ -13,7 +13,7 @@ import {
   Trash2Icon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DataTable,
@@ -438,24 +438,29 @@ export function RoleAssignmentsTable({
     );
 
   const footer = matching > 0 && <DataTablePagination table={table} />;
+  const list = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const count = Object.keys(picked).length;
   return (
     <>
-      {cards ? (
-        <TableCards
-          empty={!isPastLastPage && empty}
-          footer={footer}
-          listRef={pageStart.ref}
-          table={table}
-          title="role"
-        />
-      ) : (
-        <DataTable empty={!isPastLastPage && empty} footer={footer} table={table} />
-      )}
+      <section ref={list} aria-label={t(tab.labelKey)} tabIndex={-1}>
+        {cards ? (
+          <TableCards
+            empty={!isPastLastPage && empty}
+            footer={footer}
+            listRef={pageStart.ref}
+            table={table}
+            title="role"
+          />
+        ) : (
+          <DataTable empty={!isPastLastPage && empty} footer={footer} table={table} />
+        )}
+      </section>
       {bulk && (
         <>
           <DataTableSelectionBar count={count} onClear={() => setPicked(NO_SELECTION, scope)}>
             <Button
+              ref={trigger}
               aria-label={t('users.roles.delete-selected')}
               size="sm"
               variant="destructive"
@@ -474,7 +479,13 @@ export function RoleAssignmentsTable({
               if (!open) setConfirmation(null, scope);
             }}
           >
-            <AlertDialogContent>
+            <AlertDialogContent
+              finalFocus={() => {
+                if (trigger.current) return trigger.current;
+                list.current?.focus();
+                return false;
+              }}
+            >
               <AlertDialogHeader>
                 <AlertDialogMedia variant="destructive">
                   <Trash2Icon />

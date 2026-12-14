@@ -4787,6 +4787,7 @@
   "users.lockouts.last-attempt": "Dernière tentative de connexion infructueuse",
   "users.lockouts.no-results-title": "Aucun compte verrouillé correspondant",
   "users.lockouts.not-found": "Introuvable",
+  "users.lockouts.result-count": "{count, number}",
   "users.lockouts.search-by-username": "Rechercher par nom d’utilisateur",
   "users.lockouts.select-user": "Sélectionner {username}",
   "users.lockouts.selected-count": "Sélection : {count, number}",

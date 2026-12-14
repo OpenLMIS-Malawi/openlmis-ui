@@ -46,7 +46,7 @@ it('unlocks a cross-page selection and shows mixed results before clearing it', 
   const i18n = createInstance();
   await i18n
     .use(ICU)
-    .init({ lng: 'en', resources: { en: { translation: en } }, keySeparator: false });
+    .init({ lng: 'ar-EG', resources: { 'ar-EG': { translation: en } }, keySeparator: false });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -93,11 +93,15 @@ it('unlocks a cross-page selection and shows mixed results before clearing it', 
   const results = await screen.findByRole('dialog', { name: 'Unlock Results' });
   expect(client.post).toHaveBeenCalledExactlyOnceWith('/users/auth/unlock', ['a', 'b']);
   expect(within(results).queryByRole('button', { name: /Not Found/ })).toBeNull();
+  expect(within(results).getByRole('button', { name: /Successfully Unlocked/ })).toHaveTextContent(
+    new Intl.NumberFormat('ar-EG').format(1),
+  );
   await user.click(within(results).getByRole('button', { name: /Successfully Unlocked/ }));
   expect(within(results).getByText('ada')).toBeVisible();
   await user.click(within(results).getByRole('button', { name: /Failed/ }));
   expect(within(results).getByText('alan')).toBeVisible();
   await user.click(within(results).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Lockouts' })).toHaveFocus());
   await waitFor(() => expect(requestsAfterUnlock).toBeGreaterThan(0));
   expect(await screen.findByRole('checkbox', { name: 'Select alan' })).not.toBeChecked();
 });
