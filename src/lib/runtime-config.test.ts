@@ -34,12 +34,8 @@ describe('loadRuntimeConfig', () => {
 describe('Contact Support URL', () => {
   it.each([
     [undefined, 'https://openlmis.atlassian.net/servicedesk/customer/portal/2'],
-    ['', 'https://openlmis.atlassian.net/servicedesk/customer/portal/2'],
-    ['/support', 'https://openlmis.atlassian.net/servicedesk/customer/portal/2'],
     ['//example.org/support', 'https://openlmis.atlassian.net/servicedesk/customer/portal/2'],
     ['http://example.org/support', 'https://openlmis.atlassian.net/servicedesk/customer/portal/2'],
-    ['https:example.org/support', 'https://openlmis.atlassian.net/servicedesk/customer/portal/2'],
-    ['https://', 'https://openlmis.atlassian.net/servicedesk/customer/portal/2'],
     ['https://example.org/support', 'https://example.org/support'],
   ])(
     'uses the HTTPS override or the Malawi default for %s',

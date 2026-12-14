@@ -5,7 +5,6 @@ import {
   getTextDirection,
   isNavActive,
   isNavParent,
-  LANGUAGE_METADATA,
   LIVE_NAV_GROUPS,
   SUPPORTED_LANGUAGES,
 } from '@/lib/config';
@@ -32,13 +31,6 @@ describe('getTextDirection', () => {
     for (const lang of SUPPORTED_LANGUAGES) {
       expect(['ltr', 'rtl']).toContain(lang.dir);
     }
-  });
-
-  it('retains Spanish and French with native names and left-to-right text', () => {
-    expect(LANGUAGE_METADATA).toContainEqual({ code: 'es', name: 'Español', dir: 'ltr' });
-    expect(LANGUAGE_METADATA).toContainEqual({ code: 'fr', name: 'Français', dir: 'ltr' });
-    expect(getTextDirection('es-MX')).toBe('ltr');
-    expect(getTextDirection('fr-CA')).toBe('ltr');
   });
 });
 

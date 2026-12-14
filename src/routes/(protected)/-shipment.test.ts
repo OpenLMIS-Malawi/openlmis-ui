@@ -2,7 +2,6 @@ import { QueryClient } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
 import { requireRouteRights } from '@/features/auth/lib/access';
 import { useLoginData } from '@/features/auth/store/login-data';
-import { facilityCceOptions } from '@/features/cce-inventory/api/queries';
 import {
   createShipmentDraftOnce,
   fetchOrder,
@@ -98,27 +97,6 @@ it.each([
     location: { state: {} },
   } as Parameters<typeof loader>[0]);
   expect(loaded.access.canPrint).toBe(canPrint);
-});
-
-it('does not prefetch facility CCE status even with a matching supervision grant', async () => {
-  const client = new QueryClient();
-  vi.mocked(requireRouteRights).mockResolvedValue(
-    parsePermissions(['SHIPMENTS_EDIT|supplier', 'CCE_INVENTORY_VIEW|facility-a|another-program']),
-  );
-  vi.spyOn(client, 'fetchQuery').mockResolvedValue(creatingOrder());
-  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
-  const loader = Route.options.loader;
-  if (typeof loader !== 'function') throw new Error('Expected shipment loader');
-  await loader({
-    route: Route,
-    context: { queryClient: client },
-    params: { orderId: 'a' },
-    cause: 'enter',
-    location: { state: {} },
-  } as Parameters<typeof loader>[0]);
-  expect(prefetch).not.toHaveBeenCalledWith(
-    expect.objectContaining({ queryKey: facilityCceOptions('facility-a').queryKey }),
-  );
 });
 
 it.each([

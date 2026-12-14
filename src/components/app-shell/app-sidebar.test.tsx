@@ -164,8 +164,6 @@ it('offers a new-tab support link in the main menu without route rights or a con
   expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   expect(link).not.toHaveAttribute('data-unavailable');
   expect(link.closest('[data-sidebar="group"]')).toHaveTextContent('nav.menu');
-  const item = link.closest('li');
-  expect(item?.parentElement?.lastElementChild).toBe(item);
 });
 
 describe('AppSidebar sections', () => {

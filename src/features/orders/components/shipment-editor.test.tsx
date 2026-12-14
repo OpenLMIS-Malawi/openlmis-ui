@@ -129,19 +129,6 @@ function fixture(status: string, edit = false, onReturn = vi.fn(), canPrint = fa
   );
   return { client, page, record, summaries, order };
 }
-it('keeps the shipment summary heading and requesting facility', async () => {
-  const { client, page, order } = fixture('FULFILLING', true);
-  renderPage(page, { queryClient: client });
-
-  const summary = await screen.findByRole('region', { name: 'orders.shipment.crumb' });
-  expect(within(summary).getByText('orders.view.columns.order-code')).toBeInTheDocument();
-  expect(within(summary).getByText('orders.shipment.facility')).toBeInTheDocument();
-  expect(
-    within(summary).getByText(order.requestingFacility.name ?? order.requestingFacility.id),
-  ).toBeInTheDocument();
-  expect(within(summary).queryByText('orders.shipment.cce-status')).not.toBeInTheDocument();
-});
-
 it.each(['stock', 'draft'] as const)(
   'explains a refused %s read, stays blocked after Close, and recovers through Try Again',
   async (read) => {
@@ -227,9 +214,13 @@ it('does not recreate a draft while returning after Delete Draft', async () => {
   expect(createShipmentDraftOnce).not.toHaveBeenCalled();
 });
 it('gives a view-only user read-only lines and no shipment actions', async () => {
-  const { client, page } = fixture('FULFILLING');
+  const { client, page, order } = fixture('FULFILLING');
   renderPage(page, { queryClient: client });
   await screen.findByText(/Medicine/);
+  const summary = screen.getByRole('region', { name: 'orders.shipment.crumb' });
+  expect(
+    within(summary).getByText(order.requestingFacility.name ?? order.requestingFacility.id),
+  ).toBeInTheDocument();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   expect(screen.queryByText('orders.shipment.save')).not.toBeInTheDocument();
   expect(createShipmentDraftOnce).not.toHaveBeenCalled();

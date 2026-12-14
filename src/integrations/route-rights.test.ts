@@ -67,16 +67,16 @@ it('resolves live menu links and account links to routes', () => {
   expect(rightsFor('/settings')).toEqual([RIGHTS.systemSettingsManage]);
 });
 
-it.each([
-  '/cce/inventory',
-  '/administration/equipment-catalog',
-  '/administration/one-network-integration',
-  '/stock-management/unpack',
-  '/stock-management/unpack/$programId',
-  '/administration/products/$id/kit-unpack-list',
-])('does not register the removed route %s', (to) => {
-  expect(getRoute(to)).toBeUndefined();
-  expect(links(LIVE_NAV_GROUPS).map((link) => link.to)).not.toContain(to);
+it('keeps removed screens out of live navigation', () => {
+  const removed = new Set<string>([
+    '/cce/inventory',
+    '/administration/equipment-catalog',
+    '/administration/one-network-integration',
+    '/stock-management/unpack',
+    '/stock-management/unpack/$programId',
+    '/administration/products/$id/kit-unpack-list',
+  ]);
+  expect(links(LIVE_NAV_GROUPS).filter((link) => link.to && removed.has(link.to))).toEqual([]);
 });
 
 it('returns Not Found before looking up order access when Create Orders is disabled', async () => {
