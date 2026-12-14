@@ -97,7 +97,8 @@ function createBatchDrafts(
             !!previous &&
             (previous.outdated ||
               ((previous.bulkZero || !!Object.keys(previous.changes).length) &&
-                previous.base.modifiedDate !== base.modifiedDate)),
+                (previous.base.modifiedDate !== base.modifiedDate ||
+                  previous.base.status !== base.status))),
         },
       ];
     }),
@@ -118,7 +119,9 @@ function createBatchDrafts(
     status = next;
     emit('status');
   };
+  let projection: BatchQuantities | undefined;
   const notifyRecord = (id: string) => {
+    projection = undefined;
     const entry = entries.get(id);
     for (const line of entry?.base.requisitionLineItems ?? []) {
       emit(`${id}:${line.id}`);
@@ -157,7 +160,7 @@ function createBatchDrafts(
     });
     assertSessionScope(scope);
     entry.expected = stored;
-    entry.outdated = !!stored && stored.baselineModifiedDate !== entry.base.modifiedDate;
+    entry.outdated = !!stored && !matchesBaseline(entry.base, stored);
     entry.changes = { ...stored?.approvedQuantities };
     entry.bulkZero = stored?.bulkZero ?? false;
     entry.unresolved = stored?.unresolvedApproval;
@@ -260,7 +263,7 @@ function createBatchDrafts(
     },
     dirty: () => [...entries.values()].some((e) => e.bulkZero || Object.keys(e.changes).length > 0),
     quantities: (): BatchQuantities =>
-      Object.fromEntries(
+      (projection ??= Object.fromEntries(
         [...entries].map(([id, entry]) => [
           id,
           entry.bulkZero
@@ -272,7 +275,7 @@ function createBatchDrafts(
               )
             : entry.changes,
         ]),
-      ),
+      )),
     bulkZeroIds: () =>
       new Set([...entries].filter(([, entry]) => entry.bulkZero).map(([id]) => id)),
     canSetAllApprovedZero: () => [...entries.keys()].some(writable),
@@ -312,6 +315,7 @@ function createBatchDrafts(
       if (!e || !line || !batchQuantityEditable(e.base) || !writable(id)) return;
       if (text === batchText(line, undefined, e.bulkZero)) delete e.changes[lineId];
       else e.changes[lineId] = text;
+      projection = undefined;
       enqueue(id);
       emit(`${id}:${lineId}`);
       emit(`product:${line.orderable.id}`);

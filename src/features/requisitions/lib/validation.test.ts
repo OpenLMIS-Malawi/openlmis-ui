@@ -69,7 +69,8 @@ function validate(
   );
 }
 it('requires shown input cells but not optional columns or skipped lines', () => {
-  expect(validate({ beginningBalance: null }).lines.line.beginningBalance).toBe(
+  expect(validate({ beginningBalance: null, stockOnHand: 0 }).lines).toEqual({});
+  expect(validate({ totalReceivedQuantity: null }).lines.line.totalReceivedQuantity).toBe(
     'stock-events.required',
   );
   expect(

@@ -47,6 +47,20 @@ it('persists only changed cells, reloads them and clears only batch work on Reve
   expect(await getLocalDb().table('requisitionDrafts').get(r.id)).toMatchObject({ sentinel: true });
   expect(reload.result.current.text(r.id, line)).toBe('0');
 });
+it('requires review after a status change even if the modification date is unchanged', async () => {
+  const hook = renderHook(() => useBatchDrafts(records));
+  await waitFor(() => expect(hook.result.current.ready()).toBe(true));
+  hook.result.current.setAllApprovedZero();
+  hook.result.current.set(r.id, line.id, '6');
+  await hook.result.current.flush();
+  hook.unmount();
+  const changed = [{ ...r, status: 'IN_APPROVAL' }];
+  const reload = renderHook(() => useBatchDrafts(changed));
+  await waitFor(() => expect(reload.result.current.ready()).toBe(true));
+  expect(reload.result.current.outdated(r.id)).toBe(true);
+  expect(reload.result.current.canSetAllApprovedZero()).toBe(false);
+});
+
 it('flags outdated baselines and refuses clearing another tab revision', async () => {
   const hook = renderHook(() => useBatchDrafts(records));
   await waitFor(() => expect(hook.result.current.getStatus().status).toBe('saved'));
@@ -213,6 +227,8 @@ it('stages bulk zero across writable records including skipped lines and restore
   await act(() => hook.result.current.mark([unresolved.id], true));
   act(() => {
     expect(hook.result.current.setAllApprovedZero()).toBe(2);
+    const zeros = hook.result.current.quantities();
+    expect(hook.result.current.quantities()).toBe(zeros);
     hook.result.current.set(authorized.id, line.id, '29');
   });
   const result = hook.result.current;

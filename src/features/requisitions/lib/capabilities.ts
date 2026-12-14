@@ -97,6 +97,7 @@ export function requisitionCapabilities(context: CapabilityContext) {
     setAllApprovedZero:
       approver &&
       status === 'AUTHORIZED' &&
+      approvalColumns.includes('approvedQuantity') &&
       compileColumns(template, { status, emergency, tab: 'fullSupply' }).some(
         (column) => column.name === 'approvedQuantity',
       ),

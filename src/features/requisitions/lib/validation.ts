@@ -9,6 +9,7 @@ import { compileColumns } from '@/features/requisitions/lib/template';
 import { wholeNumberText } from '@/lib/whole-number';
 
 const optional = new Set([
+  'beginningBalance',
   'skipped',
   'remarks',
   'totalLossesAndAdjustments',

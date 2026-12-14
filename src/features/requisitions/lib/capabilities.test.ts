@@ -270,6 +270,10 @@ it('offers Set All To 0 only for the current Authorized approver and a displayed
   };
   const authorized = { status: 'AUTHORIZED' as const, template };
   expect(policy(authorized).setAllApprovedZero).toBe(true);
+  expect(
+    policy({ ...authorized, template: { ...template, patientsTabEnabled: true } })
+      .setAllApprovedZero,
+  ).toBe(false);
   expect(policy({ ...authorized, currentNodeId: 'other' }).setAllApprovedZero).toBe(false);
   expect(policy({ ...authorized, template: context.template }).setAllApprovedZero).toBe(false);
   expect(
