@@ -271,3 +271,13 @@ Follow `src/routes/(protected)/_protected.administration.users.tsx` for server-p
   (`src/lib/fetch-report.ts`) for blobs and JSON error decoding.
 - `usePrintReport({ serverAuthorized: true })` trusts a loaded record's server authorization when
   viewers may lack a facility grant.
+
+## Charts
+
+Use Recharts through `ChartContainer` and theme ramp `--chart-1`..`--chart-5`,
+one hue light-to-dark, checked for even steps/contrast in both modes. Use the ramp in order
+for ordered data. Status uses `success`, `warning`, `destructive` plus icon and label;
+never color alone. `--offline`/`--offline-foreground` in globals.css define the lavender/purple
+light/dark status pair; expose them through Tailwind and Alert variant="offline". This is a fixed
+status palette, like info/warning/success, outside preset brand/chart tokens. Screen-specific
+notice presentation belongs in [FM-165](../../plans/FM-165.md).

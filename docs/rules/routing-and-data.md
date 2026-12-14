@@ -31,7 +31,7 @@ the data-dependent subtree with its skeleton and error state.
 
 Block only for a permission check or when the route cannot render before a result. Return
 or await `ensureQueryData` when a blocking read is required and give the route a
-`pendingComponent`. The [Edit Facility route](../../src/routes/(protected)/_protected.administration.facilities_.$id.tsx)
+`pendingComponent`. The [Edit Requisition Template route](../../src/routes/(protected)/_protected.administration.requisition-templates_.$id.tsx)
 needs the saved record and its [opening rights](auth-and-session.md#rights-and-dashboards).
 
 - Never await `prefetchQuery`; it would block navigation. Use it for fire-and-forget work

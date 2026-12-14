@@ -5,8 +5,9 @@ description: Close out an OpenLMIS Jira Story, Task, Subtask or Bug (FM-*) once 
 
 # Ticket review
 
-Verify acceptance criteria against the merged code and the target branch. Report
-outstanding work and evidence.
+A ticket is Done when what it asked for is on `master`, not when its PR merged. This
+skill checks that for each acceptance criterion, then closes the ticket with a comment a
+person can read in ten seconds.
 
 ## Write for people
 
@@ -24,12 +25,11 @@ an agent:
 
 Read it back before posting. If it reads like a log, rewrite it.
 
-## Choose scope and Jira access
+## Where it runs
 
-- Asking for this skill is the go-ahead to comment on and close a ticket that passes.
-  A ticket that does not pass is left as it is, with the gaps reported.
-- Follow the [Jira access and delegation settings](../plan-implementation/references/jira-access.md)
-  for every Jira read and any authorized closeout.
+Run on the Atlassian tools, cloud `openlmis.atlassian.net`, project `FM`. Asking for
+this skill is the go-ahead to comment on and close a ticket that passes. A ticket that
+does not pass is left as it is, with the gaps reported.
 
 ## 1. Pick the tickets
 
@@ -40,7 +40,7 @@ project = FM AND assignee = currentUser() AND statusCategory != Done
 AND issuetype in (Story, Task, Subtask, Bug) ORDER BY updated DESC
 ```
 
-Report eligible tickets and their status. Ask for the ticket key when an explicit closeout has no clear target.
+Keep the ones with a merged PR (step 3), show them, and ask which to close.
 
 **Only Stories, Tasks, Subtasks and Bugs.** Read `issuetype` before anything else:
 
@@ -70,7 +70,7 @@ Gather every PR behind the ticket, in any OpenLMIS repo:
    (`feat/fm-127-...`) names the key, or that the ticket's comments link.
 3. Branches and commits naming the key: `git log --oneline --all -i --grep "<KEY>"`.
 
-For each PR, read its merge commit, target branch, title, changed files and status using the runtime PR capability. Then check the following.
+For each PR, `gh pr view <url> --json state,mergedAt,title,body,files`. Then:
 
 - **Every PR must be merged.** An open or draft PR means the work is not shipped: stop,
   and list what is still open.
@@ -81,9 +81,8 @@ For each PR, read its merge commit, target branch, title, changed files and stat
 
 ## 4. Check each criterion
 
-A ticket is Done when its work is on `master`, not when its PR merged. Run `git fetch`,
-confirm each merge SHA is on `origin/master`, and read the code there, pinned to the
-current `origin/master` SHA. Give each acceptance criterion an evidence-based verdict.
+Read the merged code on `origin/master` (`git fetch` first), not a branch. For every
+acceptance criterion, find the evidence and give a verdict:
 
 - **Met**: point at the code (`file:line`) and, where there is one, the test that
   covers it. A criterion with neither is not met.
@@ -94,27 +93,33 @@ current `origin/master` SHA. Give each acceptance criterion an evidence-based ve
   often on purpose (a plan Decision, a drop, a later comment). This is not a failure; mark
   it and let the user decide (step 5).
 
-When code and tests cannot settle a user-visible criterion, follow the
-[shared browser write guard](../review-pr/references/browser-write-guard.md).
-Use the runtime's authorized delegation capability when independent coverage helps.
-For a Bug, repeat the original reproduction and require evidence of a test that
-fails before the fix and passes after it. Mark the criterion Partly met when that
-evidence is missing.
+When code and tests cannot settle a criterion that is about what the user sees, check it
+in the browser, under the browser rules in the `review-pr` skill
+(`.agents/skills/review-pr/SKILL.md`): nothing may write to the shared server, and every
+browser runs headless. For a ticket with many criteria, split them across background
+`Agent`s, each given its criteria, the PR list and the browser rules, returning verdicts
+with evidence and changing no files. One of them drives the browser tool; the others run
+headless scripts.
 
-Check that `pnpm test:run` passes on the pinned `origin/master` SHA, reusing a
-successful master CI run for that SHA when one exists. Record the SHA, workflow and
-result; keep the PR merge SHA for provenance only. Passing PR head checks alone do not
-prove master. Run a
-targeted local check for any remaining criterion gap even when the suite passed.
-Report unrelated failures and plan differences.
+**A Bug** is judged on its steps to reproduce: they must no longer give the wrong result,
+and a test must reproduce the bug, failing before the fix and passing after it. A fix with no
+such test is Partly met.
+
+Also check the plan still matches the build, and that `pnpm test:run` passes on
+`master`. Either failing is reported, not fixed here.
 
 ## 5. Decide
 
-Report the evidence and remaining gaps. Ask the user to decide any material
-criterion difference before closing. Close only with explicit authorization,
-every required PR merged and each criterion met, moved or accepted. Leave accepted
-differences out of the Jira closeout comment. Report outstanding gaps with their
-evidence. Create a follow-up PR or a `Relates` task only when requested.
+**Differs goes to the user first.** Ask with `AskUserQuestion`, one question per criterion:
+the criterion quoted, what was built instead in a plain line, and the reason when the plan or
+a comment gives one. Options: accept it as done, or count it as a gap. Accepted ones are
+left out of the Jira comment entirely; never argue a criterion there. Change the
+ticket's own AC text only if the user asks.
+
+- **Every criterion met, moved or accepted, every PR merged**: close it (step 6).
+- **Anything else**: do not touch the ticket. Report the gaps, and offer either a small
+  follow-up PR or a new Task linked to this one with `Relates`, created only once the user
+  says which.
 
 ## 6. Close
 
@@ -139,13 +144,13 @@ For each ticket, children before their parent:
    One sentence on what users can do now, then three bullets at most for what is in it, then one `PR:` line per PR. A small task gets the sentence and the PR line only.
    Name anything moved to another ticket, in one bullet.
 3. **Status**: `getTransitionsForJiraIssue`, then `transitionJiraIssue` to the one named
-   `Done`. Use the transition available on this issue. Never move an Epic or a ticket this run did not verify.
+   `Done` (`41` in FM today). Never move an Epic, or any ticket this run did not review.
 
 Closing the last open Story or Task under an epic does not close the epic: say in the
 report that its children are all Done, and leave it.
 
 ## 7. Report
 
-Lead with each ticket link, status and any blocker.
+Short, outcome first. Per ticket, one line: its link and closed, or left open and why.
 Below it, only what needs the user: each gap with its `file:line`, unmerged backend PRs,
 follow-ups to create, epics ready to close. Criteria that passed are not listed one by one.

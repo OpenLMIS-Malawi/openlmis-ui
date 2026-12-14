@@ -179,7 +179,7 @@ Read the applicable skill before using it.
 | Skill | Use for |
 |---|---|
 | `plan-implementation` | Research legacy/ticket and write `plans/<KEY>.md` before code |
-| `review-pr` | Review correctness, simplification, conventions, React/shadcn and legacy parity in parallel when warranted and authorized. Give Structure and Tests verdicts and fix verified findings |
+| `review-pr` | Parallel correctness, simplification, conventions, React/shadcn and legacy review with Structure and Tests verdicts; fix verified findings |
 | `structure-audit` | Review ownership, dependencies and composition in a diff or an area |
 | `ticket-review` | Verify shipped acceptance criteria, comment and mark Done; never Epics |
 | `new-ui-rollout` | Add, update or remove the UI on a server without downtime and prepare deployment PRs |
