@@ -115,7 +115,9 @@ it('searches and opens Contact Support in a new tab without route rights or a co
     await userEvent.keyboard('{Control>}k{/Control}');
     const input = await screen.findByRole('combobox');
     await userEvent.type(input, 'contact-support');
-    const support = screen.getByRole('option', { name: 'nav.contact-support' });
+    const support = screen.getByRole('option', {
+      name: 'nav.contact-support nav.contact-support.new-tab',
+    });
     expect(support).not.toHaveAttribute('data-unavailable');
     await userEvent.click(support);
 
