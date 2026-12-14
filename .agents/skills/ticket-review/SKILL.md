@@ -81,8 +81,9 @@ For each PR, read its merge commit, target branch, title, changed files and stat
 
 ## 4. Check each criterion
 
-Verify the merge SHA and its presence on the current target branch. Use a pinned checkout
-for local verification. Give each acceptance criterion an evidence-based verdict.
+A ticket is Done when its work is on `master`, not when its PR merged. Run `git fetch`,
+confirm each merge SHA is on `origin/master`, and read the code there, pinned to the
+current `origin/master` SHA. Give each acceptance criterion an evidence-based verdict.
 
 - **Met**: point at the code (`file:line`) and, where there is one, the test that
   covers it. A criterion with neither is not met.
@@ -100,10 +101,10 @@ For a Bug, repeat the original reproduction and require evidence of a test that
 fails before the fix and passes after it. Mark the criterion Partly met when that
 evidence is missing.
 
-Reuse successful full-suite evidence from the verified merge SHA. Record the SHA,
-workflow and result. For merge-generated CI, verify the tested commit and parent
-provenance. Passing PR head checks alone do not prove the merged tree. If full-suite
-evidence is unavailable, run `pnpm test:run` in the pinned merge checkout. Run a
+Check that `pnpm test:run` passes on the pinned `origin/master` SHA, reusing a
+successful master CI run for that SHA when one exists. Record the SHA, workflow and
+result; keep the PR merge SHA for provenance only. Passing PR head checks alone do not
+prove master. Run a
 targeted local check for any remaining criterion gap even when the suite passed.
 Report unrelated failures and plan differences.
 
