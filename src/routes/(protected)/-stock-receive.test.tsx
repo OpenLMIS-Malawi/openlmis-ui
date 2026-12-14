@@ -232,7 +232,19 @@ beforeEach(async () => {
   vi.mocked(fetchLotsByTradeItems).mockResolvedValue([]);
   vi.mocked(fetchEventStockOnHand).mockResolvedValue({});
   vi.mocked(submitStockEvent).mockResolvedValue('event-id');
-  vi.mocked(fetchValidReasons).mockResolvedValue([]);
+  vi.mocked(fetchValidReasons).mockResolvedValue([
+    {
+      hidden: false,
+      reason: {
+        id: 'transfer-in',
+        name: 'Transfer In',
+        reasonType: 'CREDIT',
+        reasonCategory: 'TRANSFER',
+        isFreeTextAllowed: false,
+        tags: [],
+      },
+    },
+  ]);
   vi.mocked(fetchValidAssignments).mockResolvedValue([
     {
       id: 'source',
