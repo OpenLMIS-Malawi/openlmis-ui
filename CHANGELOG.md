@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Use the Malawi OpenLMIS name, coat of arms and teal theme by default. Keep the OpenLMIS tab icon.
+- Show Malawi OpenLMIS above the sign-in and password recovery cards, with the coat of arms beside the form or above it on phones.
 - Offer English only in the Malawi UI and hide the language switcher.
 - Retire CCE Inventory, Equipment Catalog, One Network Integration and Unpack Kit. Hide Create Orders when its feature flag is off.
 - Use Malawi reporting endpoints for LMIS Forms, stock summaries, physical inventories, orders, pick and pack lists, and proofs of delivery.
