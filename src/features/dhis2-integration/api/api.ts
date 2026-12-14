@@ -15,6 +15,7 @@ import type {
 } from '@/features/dhis2-integration/lib/types';
 import type { ProcessingPeriod } from '@/features/reference-data/lib/types';
 import { client } from '@/integrations/axios';
+import { fetchByIds } from '@/lib/fetch-by-ids';
 import { SessionEndedError } from '@/lib/session-scope';
 import type { Page } from '@/lib/types';
 
@@ -75,6 +76,16 @@ async function integrationRequest<T>(request: () => Promise<T>): Promise<T> {
   }
 }
 
+function stripLogin(targetUrl: string) {
+  return targetUrl.replace(/^(https?:\/\/)[^/?#]*@/i, '$1');
+}
+
+function executionSummary(execution: Execution) {
+  return execution.targetUrl
+    ? { ...execution, targetUrl: stripLogin(execution.targetUrl) }
+    : execution;
+}
+
 function configurationSummary({
   id,
   name,
@@ -82,7 +93,7 @@ function configurationSummary({
   authenticationDetails,
 }: ConfigurationDetail): Configuration {
   const type = authenticationDetails?.type;
-  const summary = { id, name, targetUrl: targetUrl.replace(/^(https?:\/\/)[^/?#]*@/i, '$1') };
+  const summary = { id, name, targetUrl: stripLogin(targetUrl) };
   return type === 'BASIC' || type === 'BEARER'
     ? { ...summary, authenticationDetails: { type } }
     : summary;
@@ -186,14 +197,14 @@ export function fetchQueue(signal?: AbortSignal) {
 export function fetchExecutions(params: ListParams, signal?: AbortSignal) {
   return integrationRequest(async () => {
     const { data } = await client.get<Page<Execution>>(EXECUTIONS, { params, signal });
-    return data;
+    return { ...data, content: data.content.map(executionSummary) };
   });
 }
 
 export function fetchExecution(id: string, signal?: AbortSignal) {
   return integrationRequest(async () => {
     const { data } = await client.get<Execution>(`${EXECUTIONS}/${id}`, { signal });
-    return data;
+    return executionSummary(data);
   });
 }
 
@@ -225,39 +236,13 @@ export async function fetchPeriodPage(page: number, signal?: AbortSignal) {
   return data;
 }
 
-async function fetchByIds<T>(url: string, ids: string[], signal: AbortSignal) {
-  const batches = [];
-  for (let start = 0; start < ids.length; start += BATCH_SIZE) {
-    batches.push(ids.slice(start, start + BATCH_SIZE));
-  }
-  const pages = await Promise.all(
-    batches.map(async (id) => {
-      const rows: T[] = [];
-      let page = 0;
-      let totalPages: number;
-      do {
-        const { data } = await client.get<Page<T>>(url, {
-          params: { id, page, size: BATCH_SIZE },
-          paramsSerializer: { indexes: null },
-          signal,
-        });
-        rows.push(...data.content);
-        totalPages = data.totalPages;
-        page += 1;
-      } while (page < totalPages);
-      return rows;
-    }),
-  );
-  return pages.flat();
-}
-
 export type Actor = { id: string; firstName?: string; lastName?: string };
 
 export const fetchPeriodsByIds = (ids: string[], signal: AbortSignal) =>
-  fetchByIds<ProcessingPeriod>(PERIODS, ids, signal);
+  fetchByIds<ProcessingPeriod>(PERIODS, ids, 'id', { signal });
 
 export const fetchActorsByIds = (ids: string[], signal: AbortSignal) =>
-  fetchByIds<Actor>('/users', ids, signal);
+  fetchByIds<Actor>('/users', ids, 'id', { signal });
 
 export async function fetchConfigurationChoices(signal: AbortSignal) {
   const rows: Configuration[] = [];

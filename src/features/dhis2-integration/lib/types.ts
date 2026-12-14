@@ -30,6 +30,7 @@ export type ExecutionStatus = 'STARTED' | 'PENDING' | 'SUCCESS' | 'ERROR';
 
 export type Execution = {
   id: string;
+  targetUrl?: string | null;
   manualExecution: boolean;
   processingPeriodId?: string | null;
   status: ExecutionStatus;

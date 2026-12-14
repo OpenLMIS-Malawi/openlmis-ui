@@ -150,3 +150,15 @@ it('posts only the schedule configuration ID and enqueues with period and option
     periodId: 'period',
   });
 });
+
+it('removes URL logins from execution history and response detail', async () => {
+  const execution = { id: 'log', targetUrl: 'https://operator:private@dhis2.example.invalid/api' };
+  vi.mocked(client.get)
+    .mockResolvedValueOnce({ data: { content: [execution] } })
+    .mockResolvedValueOnce({ data: execution });
+  const clean = { ...execution, targetUrl: 'https://dhis2.example.invalid/api' };
+  expect([(await fetchExecutions(page)).content[0], await fetchExecution('log')]).toEqual([
+    clean,
+    clean,
+  ]);
+});

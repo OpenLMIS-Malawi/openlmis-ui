@@ -114,7 +114,7 @@ function ConfigurationForm({
       assertSessionScope(session);
       if (current.signal.aborted) throw new SessionEndedError();
       requireOnline();
-      return updateConfiguration(target, credentialsForUpdate(current.values, detail));
+      return updateConfiguration(target, credentialsForUpdate(current.values, detail, initial));
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: configurationKey });

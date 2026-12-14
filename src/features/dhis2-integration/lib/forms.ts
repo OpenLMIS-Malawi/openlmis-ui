@@ -79,9 +79,18 @@ export class CredentialError extends Error {
   }
 }
 
-export function credentialsForUpdate(values: ConfigurationValues, detail: ConfigurationDetail) {
+export function credentialsForUpdate(
+  values: ConfigurationValues,
+  detail: ConfigurationDetail,
+  initial: ConfigurationValues,
+) {
   const saved = detail.authenticationDetails;
-  if (values.auth === 'NONE' && saved?.type)
+  const fresh = configurationValues(detail);
+  if (
+    fresh.auth !== initial.auth ||
+    fresh.username !== initial.username ||
+    fresh.targetUrl !== initial.targetUrl
+  )
     throw new CredentialError('dhis2.configuration.auth-changed');
   if (values.auth === 'BASIC' && !values.password.trim()) {
     if (saved?.type !== 'BASIC' || !saved.password)

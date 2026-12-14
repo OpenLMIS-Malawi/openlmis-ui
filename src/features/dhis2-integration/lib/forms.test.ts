@@ -17,14 +17,10 @@ const bearer = {
 
 it('fills blank credentials from the latest read only for the same authentication type', () => {
   const values = configurationValues(basic);
-  expect(credentialsForUpdate(values, basic).password).toBe('fresh-password');
-  expect(credentialsForUpdate(configurationValues(bearer), bearer).token).toBe('fresh-token');
-  expect(() => credentialsForUpdate(values, bearer)).toThrow(
-    'dhis2.configuration.password-unavailable',
-  );
-  expect(() => credentialsForUpdate(configurationValues(configuration), basic)).toThrow(
-    'dhis2.configuration.auth-changed',
-  );
+  expect(credentialsForUpdate(values, basic, values).password).toBe('fresh-password');
+  expect(
+    credentialsForUpdate(configurationValues(bearer), bearer, configurationValues(bearer)).token,
+  ).toBe('fresh-token');
 });
 
 it('requires a new credential when switching types and preserves the replacement', () => {
@@ -32,20 +28,40 @@ it('requires a new credential when switching types and preserves the replacement
   const schema = configurationSchema('BASIC');
   expect(schema.safeParse(values).success).toBe(false);
   const replacement = schema.parse({ ...values, token: 'replacement' });
-  expect(credentialsForUpdate(replacement, basic).token).toBe('replacement');
+  expect(credentialsForUpdate(replacement, basic, configurationValues(basic)).token).toBe(
+    'replacement',
+  );
   expect(configurationSchema('BEARER').safeParse(configurationValues(basic)).success).toBe(false);
 });
 
 it.each([basic, bearer])('refuses to save when the stored credential is unavailable', (detail) => {
   const values = configurationValues(detail);
   expect(() =>
-    credentialsForUpdate(values, {
-      ...configuration,
-      authenticationDetails: { type: detail.authenticationDetails.type },
-    }),
+    credentialsForUpdate(
+      values,
+      {
+        ...configuration,
+        authenticationDetails: {
+          type: detail.authenticationDetails.type,
+          username: values.username,
+        },
+      },
+      values,
+    ),
   ).toThrow(
     detail === basic
       ? 'dhis2.configuration.password-unavailable'
       : 'dhis2.configuration.token-unavailable',
+  );
+});
+
+it.each([
+  { ...basic, targetUrl: 'https://other.invalid' },
+  { ...basic, authenticationDetails: { ...basic.authenticationDetails, username: 'other' } },
+  bearer,
+])('rejects credentials belonging to a changed configuration', (fresh) => {
+  const initial = configurationValues(basic);
+  expect(() => credentialsForUpdate(initial, fresh, initial)).toThrow(
+    'dhis2.configuration.auth-changed',
   );
 });
