@@ -443,7 +443,7 @@ export function RoleAssignmentsTable({
   const count = Object.keys(picked).length;
   return (
     <>
-      <section ref={list} aria-label={t(tab.labelKey)} tabIndex={-1}>
+      <section className="outline-none" ref={list} aria-label={t(tab.labelKey)} tabIndex={-1}>
         {cards ? (
           <TableCards
             empty={!isPastLastPage && empty}

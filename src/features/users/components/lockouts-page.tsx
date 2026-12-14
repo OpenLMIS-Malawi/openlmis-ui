@@ -185,7 +185,12 @@ function LockoutsContent({ search, onSearchChange }: LockoutsPageProps) {
             />
           </div>
         </DataTableToolbar>
-        <section aria-label={t('users.lockouts.tab')} ref={list} tabIndex={-1}>
+        <section
+          className="outline-none"
+          aria-label={t('users.lockouts.tab')}
+          ref={list}
+          tabIndex={-1}
+        >
           <QueryBoundary
             errorComponent={({ error, reset }) => (
               <ListError
