@@ -15,6 +15,7 @@ import ICU from 'i18next-icu';
 import { I18nextProvider } from 'react-i18next';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { TranslatedFormMessages } from '@/components/i18n/translated-form-messages';
 import { permissionsOptions } from '@/features/auth/api/queries';
 import { useLoginData } from '@/features/auth/store/login-data';
 import { CONFIGURATION_IN_USE } from '@/features/dhis2-integration/api/api';
@@ -191,7 +192,9 @@ async function renderDhis2(search = '', rights: string[] = [RIGHTS.dhis2Manageme
   render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <TranslatedFormMessages>
+          <RouterProvider router={router} />
+        </TranslatedFormMessages>
       </QueryClientProvider>
     </I18nextProvider>,
   );
@@ -264,22 +267,29 @@ it('keeps entered and echoed credentials out of caches, then reopens and saves a
         .map(({ state }) => state),
       search: router.state.location.search,
     });
-  expect(snapshot()).not.toMatch(/stored-secret|replacement-secret|echoed-secret/);
+  expect(snapshot()).not.toMatch(/stored-secret|replacement-secret|new-token|echoed-secret/);
 
-  await user.click(dialog.getByRole('radio', { name: 'None' }));
-  const { authenticationDetails: _credentials, ...noAuth } = config;
-  vi.mocked(client.put).mockImplementation(async () => {
-    configuration = noAuth;
-    return { data: noAuth };
-  });
+  expect(dialog.queryByRole('radio', { name: 'None' })).toBeNull();
+  await user.click(dialog.getByRole('radio', { name: 'Bearer' }));
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  await dialog.findByText('Enter a token.');
+  expect(client.put).toHaveBeenCalledTimes(1);
+  await user.type(dialog.getByLabelText('Token', { exact: false, selector: 'input' }), 'new-token');
+  vi.mocked(client.put).mockResolvedValueOnce({ data: config });
   await user.click(dialog.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(screen.queryByRole('dialog', { name: 'Edit Configuration' })).toBeNull(),
   );
-  const noAuthBody = { name: config.name, targetUrl: config.targetUrl };
-  expect(client.put).toHaveBeenLastCalledWith(`${CONFIG}/${CONFIG_ID}`, noAuthBody);
-  expect(snapshot()).not.toMatch(/stored-secret|replacement-secret|echoed-secret/);
+  expect(client.put).toHaveBeenLastCalledWith(`${CONFIG}/${CONFIG_ID}`, {
+    name: config.name,
+    targetUrl: config.targetUrl,
+    authenticationDetails: { type: 'BEARER', token: 'new-token' },
+  });
+  expect(snapshot()).not.toMatch(/stored-secret|replacement-secret|new-token|echoed-secret/);
 
+  const noAuthBody = { name: config.name, targetUrl: config.targetUrl };
+  configuration = { ...noAuthBody, id: CONFIG_ID };
+  vi.mocked(client.put).mockResolvedValueOnce({ data: configuration });
   await waitFor(() => expect(router.state.location.search.edit).toBeUndefined());
   await act(async () => {
     await router.navigate({ to: '.', search: { tab: 'configuration', edit: CONFIG_ID } });

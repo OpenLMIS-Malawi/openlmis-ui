@@ -210,12 +210,14 @@ function ConfigurationForm({
             variant="segmented"
             label={t('dhis2.configuration.auth')}
             disabled={save.isPending}
-            options={AUTH_TYPES.map((value) => ({
-              value,
-              label: t(
-                `dhis2.configuration.auth-${value.toLowerCase() as 'none' | 'basic' | 'bearer'}`,
-              ),
-            }))}
+            options={AUTH_TYPES.filter((value) => initial.auth === 'NONE' || value !== 'NONE').map(
+              (value) => ({
+                value,
+                label: t(
+                  `dhis2.configuration.auth-${value.toLowerCase() as 'none' | 'basic' | 'bearer'}`,
+                ),
+              }),
+            )}
           />
         )}
       </form.AppField>

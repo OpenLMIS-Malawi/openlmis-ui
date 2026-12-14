@@ -69,6 +69,7 @@ export function configurationValues(detail: ConfigurationDetail): ConfigurationV
 
 export function credentialsForUpdate(values: ConfigurationValues, detail: ConfigurationDetail) {
   const saved = detail.authenticationDetails;
+  if (values.auth === 'NONE' && saved?.type) throw new Error('Authentication changed');
   if (values.auth === 'BASIC' && !values.password.trim()) {
     if (saved?.type !== 'BASIC' || !saved.password) throw new Error('Saved password unavailable');
     return { ...values, password: saved.password };
