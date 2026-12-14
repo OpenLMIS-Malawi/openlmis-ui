@@ -70,7 +70,13 @@ export function DeleteIntegrationDialog({
     },
     onSuccess: () => {
       invalidate();
-      toast.success(t(isConfiguration ? 'dhis2.configuration.deleted' : 'dhis2.schedule.deleted'));
+      toast.success(t(isConfiguration ? 'dhis2.configuration.deleted' : 'dhis2.schedule.deleted'), {
+        description: t(
+          isConfiguration
+            ? 'dhis2.configuration.deleted-description'
+            : 'dhis2.schedule.deleted-description',
+        ),
+      });
     },
     onError: (error) => {
       reportApiError(error);

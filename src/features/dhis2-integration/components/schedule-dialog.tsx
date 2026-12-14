@@ -81,7 +81,9 @@ function ScheduleForm({
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: scheduleKey });
-      toast.success(t('dhis2.schedule.saved'));
+      toast.success(t('dhis2.schedule.saved'), {
+        description: t('dhis2.schedule.saved-description'),
+      });
     },
     onError: reportApiError,
     onSettled: () => {

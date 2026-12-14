@@ -119,7 +119,9 @@ function ConfigurationForm({
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: configurationKey });
       void client.invalidateQueries({ queryKey: scheduleKey });
-      toast.success(t('dhis2.configuration.saved'));
+      toast.success(t('dhis2.configuration.saved'), {
+        description: t('dhis2.configuration.saved-description'),
+      });
     },
     onError: reportApiError,
     onSettled: () => {
