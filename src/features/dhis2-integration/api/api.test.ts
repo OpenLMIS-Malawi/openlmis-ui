@@ -33,12 +33,17 @@ beforeEach(() => {
 });
 
 it('projects direct and nested configuration records before lists reach the query cache', async () => {
+  const stored = { ...basic, targetUrl: 'https://operator:private@dhis2.example.invalid/api' };
   vi.mocked(client.get)
-    .mockResolvedValueOnce({ data: { content: [basic] } })
+    .mockResolvedValueOnce({ data: { content: [stored] } })
     .mockResolvedValueOnce({
-      data: { content: [{ id: 'schedule', configuration: basic }] },
+      data: { content: [{ id: 'schedule', configuration: stored }] },
     });
-  const clean = { ...basic, authenticationDetails: { type: 'BASIC' } };
+  const clean = {
+    ...basic,
+    targetUrl: 'https://dhis2.example.invalid/api',
+    authenticationDetails: { type: 'BASIC' },
+  };
   expect((await fetchConfigurations(page)).content).toEqual([clean]);
   expect((await fetchSchedules(page)).content[0].configuration).toEqual(clean);
 });
@@ -54,6 +59,22 @@ it('creates unauthenticated configurations with empty details and omits details 
     authenticationDetails: {},
   });
   expect(client.put).toHaveBeenCalledWith('/integrationConfigurations/configuration', body);
+});
+
+it('creates a Basic configuration without the inactive Bearer token', async () => {
+  vi.mocked(client.post).mockResolvedValueOnce({ data: basic });
+  await createConfiguration({
+    ...draft,
+    auth: 'BASIC',
+    username: 'operator',
+    password: 'new-secret',
+    token: 'old-token',
+  });
+  expect(client.post).toHaveBeenCalledExactlyOnceWith('/integrationConfigurations', {
+    name: basic.name,
+    targetUrl: basic.targetUrl,
+    authenticationDetails: { type: 'BASIC', username: 'operator', password: 'new-secret' },
+  });
 });
 
 it('sends only active credentials and discards echoed secrets on both success and failure', async () => {

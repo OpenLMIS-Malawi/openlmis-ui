@@ -1538,6 +1538,31 @@ describe('Issue editor', () => {
     expect(destination).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('limits destination comments to eligible rows and drops the column after the last one is removed', async () => {
+    const { user, onSubmitted } = issueSetup();
+    await add(user, 'OTHER');
+    await user.click(screen.getByRole('combobox', { name: /^Issue To, Aspirin OTHER/ }));
+    await user.click(await screen.findByRole('option', { name: 'Other' }));
+    const comment = screen.getByRole('textbox', { name: /^Destination Comments,/ });
+    await user.type(comment, 'Courier');
+    await add(user, 'OTHER');
+    await user.click(screen.getAllByRole('combobox', { name: /^Issue To, Aspirin OTHER/ })[0]);
+    await user.click(await screen.findByRole('option', { name: 'Hospital' }));
+    expect(screen.getByText('Destination Comments')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: /^Destination Comments,/ })).toHaveValue('Courier');
+    await user.click(screen.getAllByRole('button', { name: /^Remove, Aspirin OTHER/ })[1]);
+    expect(screen.queryByText('Destination Comments')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /^Destination Comments,/ })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: /^Quantity, Aspirin OTHER/ }), '2');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalledWith(expect.any(String), false));
+    const [event] = await getLocalDb().table(LOCAL_TABLES.stockEventQueue).toArray();
+    expect(event.payload.lineItems).toHaveLength(1);
+    expect(event.payload.lineItems[0].destinationId).toBe('hospital-node');
+    expect(event.payload.lineItems[0]).not.toHaveProperty('destinationFreeText');
+  });
+
   it('copies the destination comments, filters the destination name and submits its node id', async () => {
     const { user, onSubmitted } = issueSetup();
     await add(user, 'OTHER');
