@@ -1376,7 +1376,7 @@ declare module '@tanstack/react-router' {
     '/(protected)/_protected': {
       id: '/(protected)/_protected'
       path: ''
-      fullPath: ''
+      fullPath: '/'
       preLoaderRoute: typeof protectedProtectedRouteImport
       parentRoute: typeof rootRouteImport
     }

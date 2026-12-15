@@ -36,8 +36,7 @@ export type ScanRefusalReason =
   | 'lotExpiryPast'
   | 'lotCodeQueued';
 export type ScanAction<Card extends ScanCard = ScanCard> =
-  | { type: 'count'; lineKey: string }
-  | { type: 'add'; card: Card };
+  { type: 'count'; lineKey: string } | { type: 'add'; card: Card };
 export type ScanResolution<Card extends ScanCard = ScanCard> =
   | { type: 'refuse'; reason: ScanRefusalReason; params: Record<string, string> }
   | ScanAction<Card>

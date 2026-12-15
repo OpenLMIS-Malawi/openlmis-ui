@@ -2,7 +2,7 @@ name: Offline Browser Tests
 
 on:
   schedule:
-    - cron: '0 2 * * *'
+    - cron: "0 2 * * *"
   pull_request:
     types: [opened, synchronize, reopened, labeled]
 

@@ -1,8 +1,7 @@
 import { useLoginData } from '@/features/auth/store/login-data';
 
 type AcknowledgedLot =
-  | { id: string; lotCode: string }
-  | { id?: undefined; lotCode: string; tradeItemId: string };
+  { id: string; lotCode: string } | { id?: undefined; lotCode: string; tradeItemId: string };
 
 const acknowledged = new Set<string>();
 const batchKey = (lot: AcknowledgedLot) =>

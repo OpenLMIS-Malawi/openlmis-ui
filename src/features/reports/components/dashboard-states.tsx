@@ -20,12 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { isOfflineError } from '@/lib/http';
 
 export type DashboardFailureKind =
-  | 'offline'
-  | 'refused'
-  | 'not-registered'
-  | 'not-set-up'
-  | 'unavailable'
-  | 'did-not-load';
+  'offline' | 'refused' | 'not-registered' | 'not-set-up' | 'unavailable' | 'did-not-load';
 
 export type DashboardFailure =
   | { kind: DashboardFailureKind; error?: unknown }
