@@ -26,6 +26,7 @@ import { column, line, product, record } from '@/features/requisitions/lib/fixtu
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 import { client } from '@/integrations/axios';
 import { getLocalDb } from '@/integrations/local-db';
+import { fetchCurrencySettings } from '@/lib/locale-settings-api';
 import { openReport } from '@/lib/open-report';
 import { Route } from '@/routes/(protected)/_protected.requisitions.view_.$requisitionId';
 import { expectRouteWarning } from '@/test-utils/expect-route-warning';
@@ -76,6 +77,19 @@ vi.mock('@/lib/open-report', () => ({
 }));
 
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
+vi.mock('@/lib/locale-settings-api', () => ({
+  fetchCurrencySettings: vi.fn(async () => ({
+    timeZoneId: 'UTC',
+    currencyCode: 'USD',
+    currencySymbol: '$',
+    currencySymbolSide: 'left',
+    currencyDecimalPlaces: 2,
+    groupingSize: 3,
+    groupingSeparator: ',',
+    decimalSeparator: '.',
+  })),
+}));
+
 vi.mock('@/features/reference-data/api/api', () => ({
   storedTimeZone: vi.fn(() => null),
   fetchRejectionReasonCategories: vi.fn(async () => [
@@ -105,16 +119,6 @@ vi.mock('@/features/reference-data/api/api', () => ({
   })),
   fetchProcessingPeriod: vi.fn(async () => ({ id: 'period', name: 'March', durationInMonths: 1 })),
   fetchProgramLookup: vi.fn(async () => ({ id: 'program', name: 'Family Planning' })),
-  fetchCurrencySettings: vi.fn(async () => ({
-    timeZoneId: 'UTC',
-    currencyCode: 'USD',
-    currencySymbol: '$',
-    currencySymbolSide: 'left',
-    currencyDecimalPlaces: 2,
-    groupingSize: 3,
-    groupingSeparator: ',',
-    decimalSeparator: '.',
-  })),
   fetchOrderablesByIdentities: vi.fn(async () => [product()]),
   fetchApprovedProductsByIdentities: vi.fn(async () => []),
   fetchSupervisoryNodesByIds: vi.fn(async () => []),
@@ -1123,6 +1127,30 @@ it.each([true, false])(
     queryClient.clear();
   },
 );
+
+it('reserves the pending footer when reopening an editable device requisition offline', async () => {
+  useLoginData
+    .getState()
+    .setLoginData({ referenceDataUserId: 'u', username: 'u', accessToken: 'token' });
+  const access = await import('@/features/requisitions/lib/offline-access');
+  vi.spyOn(access, 'prepareRequisitionAccess').mockReturnValue(new Promise(() => {}));
+  const { deviceQueryKey, queryKeys, userRightsKey } = await import('@/lib/key-factory');
+  const { parsePermissions } = await import('@/lib/permissions');
+  onlineManager.setOnline(false);
+  const { queryClient } = renderRoute('/requisitions/view/r', undefined, (cache) => {
+    cache.setQueryData(deviceQueryKey(queryKeys.requisitions.detail('r')), editingRecord());
+    cache.setQueryData(
+      userRightsKey('u'),
+      parsePermissions(['REQUISITION_VIEW|f|program', 'REQUISITION_CREATE|f|program']),
+    );
+  });
+  try {
+    await screen.findByRole('status', { name: 'pending-products' });
+    expect(document.querySelector('[data-slot="workspace-footer"]')).toBeInTheDocument();
+  } finally {
+    queryClient.clear();
+  }
+});
 
 it.each(['submit', 'authorize'] as const)('uses the GET base for %s after Sync', async (kind) => {
   const { base, queryClient } = await openEditor(false, false, kind === 'authorize');
@@ -2301,14 +2329,14 @@ it('starts known period, program and currency reads while the fresh requisition 
   );
   const period = vi.mocked(api.fetchProcessingPeriod).mock.calls.length;
   const program = vi.mocked(api.fetchProgramLookup).mock.calls.length;
-  const currency = vi.mocked(api.fetchCurrencySettings).mock.calls.length;
+  const currency = vi.mocked(fetchCurrencySettings).mock.calls.length;
   const { queryClient } = renderRoute('/requisitions/view/r', undefined, (cache) => {
     cache.setQueryData(queryKeys.requisitions.list({}), { content: [patientRecord()] });
   });
   await waitFor(() => {
     expect(api.fetchProcessingPeriod).toHaveBeenCalledTimes(period + 1);
     expect(api.fetchProgramLookup).toHaveBeenCalledTimes(program + 1);
-    expect(api.fetchCurrencySettings).toHaveBeenCalledTimes(currency + 1);
+    expect(fetchCurrencySettings).toHaveBeenCalledTimes(currency + 1);
     expect(finish).toBeDefined();
   });
   await act(async () => finish(patientRecord()));

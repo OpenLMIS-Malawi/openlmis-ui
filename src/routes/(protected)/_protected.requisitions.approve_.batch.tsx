@@ -3,7 +3,15 @@ import type { ErrorComponentProps, HistoryState } from '@tanstack/react-router';
 import { createFileRoute, useRouterState } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ClipboardCheckIcon } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -204,10 +212,23 @@ function BatchHeader() {
     </WorkspaceHeader>
   );
 }
+function BatchWorkspace({ children }: { children: ReactNode }) {
+  return (
+    <Workspace width="wide">
+      <BatchHeader />
+      <WorkspaceContent>{children}</WorkspaceContent>
+    </Workspace>
+  );
+}
+
+function useBatchLocationState() {
+  return useRouterState({ select: (state) => state.location.state });
+}
+
 function BatchError(props: ErrorComponentProps) {
   const { t } = useTranslation();
   const navigate = Route.useNavigate();
-  const state = useRouterState({ select: (s) => s.location.state });
+  const state = useBatchLocationState();
   return (
     <ErrorFallback
       {...props}
@@ -225,15 +246,12 @@ function BatchPending() {
   const { t } = useTranslation();
   return (
     <>
-      <Workspace width="wide">
-        <BatchHeader />
-        <WorkspaceContent>
-          <DraftStatusSkeleton />
-          <div className="h-128">
-            <Skeleton fill />
-          </div>
-        </WorkspaceContent>
-      </Workspace>
+      <BatchWorkspace>
+        <DraftStatusSkeleton />
+        <div className="h-128">
+          <Skeleton fill />
+        </div>
+      </BatchWorkspace>
       <WorkspaceFooter width="wide">
         <Button size="lg" variant="outline" disabled>
           {t('dialog.cancel')}
@@ -302,7 +320,7 @@ function BatchPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = Route.useNavigate();
-  const locationState = useRouterState({ select: (state) => state.location.state });
+  const locationState = useBatchLocationState();
   const [response, setResponse] = useState(loaded.response);
   const [copyFailure, setCopyFailure] = useState<unknown>();
   const [copyResult, setCopyResult] = useState(loaded.copyResult);
@@ -919,126 +937,123 @@ function BatchPage() {
         failure: copyFailure,
       }}
     >
-      <Workspace width="wide">
-        <BatchHeader />
-        <WorkspaceContent>
-          <div ref={layout.measure} className="min-w-0" data-batch-version={meta}>
-            <div className="mb-4 flex flex-col gap-3">
-              {membershipFailure && (
-                <Alert variant="destructive">
-                  <AlertTitle>{t('requisitions.batch.verification-failed')}</AlertTitle>
-                  <AlertDescription>
-                    <Button
-                      variant="outline"
-                      disabled={pending || !online}
-                      onClick={() => run('check')}
-                    >
-                      {t('error.try-again')}
-                    </Button>
-                  </AlertDescription>
-                </Alert>
-              )}
-              <RequisitionCopyNotice
-                representation="batch"
-                expected={records.some(batchApprovable)}
-                local={loaded.fetchedAt !== undefined}
-                id={ids[0]}
-                result={copyResult}
-                failure={copyFailure}
-              />
-              <div className="flex justify-end">
-                <div
-                  className="flex flex-wrap items-center justify-end gap-2"
-                  data-tour={TOUR_ANCHORS.batchStatus}
-                >
-                  <RequisitionCopyBadge />
-                  <BatchDraftStatus drafts={drafts} />
-                </div>
-              </div>
-              {[...refused].map(([id, reason]) => (
-                <Alert key={id} variant="warning">
-                  <AlertTitle>{recordLabel(id)}</AlertTitle>
-                  <AlertDescription>
-                    {batchReasonText(reason ? batchReason(reason) : reasons.get(id), t)}
-                  </AlertDescription>
-                </Alert>
-              ))}
-              {outdated.map((r) => (
-                <RequisitionOutdatedAlert key={r.id} label={batchLabel(r)}>
+      <BatchWorkspace>
+        <div ref={layout.measure} className="min-w-0" data-batch-version={meta}>
+          <div className="mb-4 flex flex-col gap-3">
+            {membershipFailure && (
+              <Alert variant="destructive">
+                <AlertTitle>{t('requisitions.batch.verification-failed')}</AlertTitle>
+                <AlertDescription>
                   <Button
-                    variant="warning"
-                    disabled={pending}
-                    onClick={() => {
-                      setTarget([r.id]);
-                      setAction('update');
-                    }}
+                    variant="outline"
+                    disabled={pending || !online}
+                    onClick={() => run('check')}
                   >
-                    {t('requisitions.edit.update')}
+                    {t('error.try-again')}
                   </Button>
-                </RequisitionOutdatedAlert>
-              ))}
-              {recoveryRecords.map((r) => (
-                <Alert key={r.id} variant="warning" actionLayout="flow">
-                  <AlertTitle>{batchLabel(r)}</AlertTitle>
-                  <AlertDescription>{t('requisitions.batch.uncertain')}</AlertDescription>
-                  <AlertAction>
-                    <div className="flex flex-wrap gap-2">
-                      <ActionTooltip reason={!online ? t('offline.action-description') : undefined}>
-                        <Button
-                          variant="warning"
-                          disabled={pending || !online}
-                          focusableWhenDisabled={!online}
-                          aria-description={!online ? t('offline.action-description') : undefined}
-                          onClick={() => run('check')}
-                        >
-                          {t('requisitions.batch.check')}
-                        </Button>
-                      </ActionTooltip>
-                      <ActionTooltip reason={!online ? t('offline.action-description') : undefined}>
-                        <Button
-                          variant="warning"
-                          disabled={pending || !online}
-                          focusableWhenDisabled={!online}
-                          aria-description={!online ? t('offline.action-description') : undefined}
-                          onClick={() => {
-                            setTarget([r.id]);
-                            setAction('anyway');
-                          }}
-                        >
-                          {t('requisitions.batch.anyway')}
-                        </Button>
-                      </ActionTooltip>
+                </AlertDescription>
+              </Alert>
+            )}
+            <RequisitionCopyNotice
+              representation="batch"
+              expected={records.some(batchApprovable)}
+              local={loaded.fetchedAt !== undefined}
+              id={ids[0]}
+              result={copyResult}
+              failure={copyFailure}
+            />
+            <div className="flex justify-end">
+              <div
+                className="flex flex-wrap items-center justify-end gap-2"
+                data-tour={TOUR_ANCHORS.batchStatus}
+              >
+                <RequisitionCopyBadge />
+                <BatchDraftStatus drafts={drafts} />
+              </div>
+            </div>
+            {[...refused].map(([id, reason]) => (
+              <Alert key={id} variant="warning">
+                <AlertTitle>{recordLabel(id)}</AlertTitle>
+                <AlertDescription>
+                  {batchReasonText(reason ? batchReason(reason) : reasons.get(id), t)}
+                </AlertDescription>
+              </Alert>
+            ))}
+            {outdated.map((r) => (
+              <RequisitionOutdatedAlert key={r.id} label={batchLabel(r)}>
+                <Button
+                  variant="warning"
+                  disabled={pending}
+                  onClick={() => {
+                    setTarget([r.id]);
+                    setAction('update');
+                  }}
+                >
+                  {t('requisitions.edit.update')}
+                </Button>
+              </RequisitionOutdatedAlert>
+            ))}
+            {recoveryRecords.map((r) => (
+              <Alert key={r.id} variant="warning" actionLayout="flow">
+                <AlertTitle>{batchLabel(r)}</AlertTitle>
+                <AlertDescription>{t('requisitions.batch.uncertain')}</AlertDescription>
+                <AlertAction>
+                  <div className="flex flex-wrap gap-2">
+                    <ActionTooltip reason={!online ? t('offline.action-description') : undefined}>
                       <Button
-                        variant="outline"
-                        disabled={pending}
+                        variant="warning"
+                        disabled={pending || !online}
+                        focusableWhenDisabled={!online}
+                        aria-description={!online ? t('offline.action-description') : undefined}
+                        onClick={() => run('check')}
+                      >
+                        {t('requisitions.batch.check')}
+                      </Button>
+                    </ActionTooltip>
+                    <ActionTooltip reason={!online ? t('offline.action-description') : undefined}>
+                      <Button
+                        variant="warning"
+                        disabled={pending || !online}
+                        focusableWhenDisabled={!online}
+                        aria-description={!online ? t('offline.action-description') : undefined}
                         onClick={() => {
                           setTarget([r.id]);
-                          setAction('remove');
+                          setAction('anyway');
                         }}
                       >
-                        {t('requisitions.batch.remove')}
+                        {t('requisitions.batch.anyway')}
                       </Button>
-                    </div>
-                  </AlertAction>
-                </Alert>
-              ))}
-            </div>
-            <BatchContext value={context}>
-              {!records.length ? (
-                <DataTableEmpty
-                  title={t('requisitions.approve.empty')}
-                  description={t('requisitions.approve.empty-description')}
-                  icon={<ClipboardCheckIcon />}
-                />
-              ) : layout.cards ? (
-                <BatchCards />
-              ) : (
-                <BatchGrid ref={grid} />
-              )}
-            </BatchContext>
+                    </ActionTooltip>
+                    <Button
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => {
+                        setTarget([r.id]);
+                        setAction('remove');
+                      }}
+                    >
+                      {t('requisitions.batch.remove')}
+                    </Button>
+                  </div>
+                </AlertAction>
+              </Alert>
+            ))}
           </div>
-        </WorkspaceContent>
-      </Workspace>
+          <BatchContext value={context}>
+            {!records.length ? (
+              <DataTableEmpty
+                title={t('requisitions.approve.empty')}
+                description={t('requisitions.approve.empty-description')}
+                icon={<ClipboardCheckIcon />}
+              />
+            ) : layout.cards ? (
+              <BatchCards />
+            ) : (
+              <BatchGrid ref={grid} />
+            )}
+          </BatchContext>
+        </div>
+      </BatchWorkspace>
       <WorkspaceFooter width="wide">
         <Button size="lg" variant="outline" disabled={pending} onClick={() => void returnToList()}>
           {t('dialog.cancel')}

@@ -31,8 +31,10 @@ import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 export const Route = createFileRoute('/(protected)/_protected/administration/equipment-catalog')({
   staticData: { rights: [RIGHTS.cceManage] },
   validateSearch: instructionsSearchSchema,
-  loader: ({ route, context: { queryClient } }) =>
-    requireRouteRights(queryClient, route).then(({ rights }) => rights),
+  loader: async ({ route, context: { queryClient } }) => {
+    const { rights } = await requireRouteRights(queryClient, route);
+    return rights;
+  },
   pendingComponent: EquipmentCatalogPagePending,
   component: EquipmentCatalogPage,
 });

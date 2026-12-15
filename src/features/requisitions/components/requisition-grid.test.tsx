@@ -5,15 +5,13 @@ import { createInstance } from 'i18next';
 import { useMemo, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import {
-  type GridSearch,
-  RequisitionGridView,
-} from '@/features/requisitions/components/requisition-grid';
+import { RequisitionGridView } from '@/features/requisitions/components/requisition-grid';
 import { useRequisitionForm } from '@/features/requisitions/hooks/use-requisition-form';
 import { calculateLine, calculateTotals } from '@/features/requisitions/lib/calculations';
 import { applyRequisitionDraft, canSkipLine } from '@/features/requisitions/lib/draft';
 import { column, line, product, record } from '@/features/requisitions/lib/fixtures/builders';
 import { buildLines } from '@/features/requisitions/lib/lines';
+import type { GridSearch } from '@/features/requisitions/lib/requisition-grid-types';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 import { validateRequisition } from '@/features/requisitions/lib/validation';
 import { IsolatingICU } from '@/lib/isolate-values';

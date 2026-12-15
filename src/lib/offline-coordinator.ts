@@ -4,7 +4,11 @@ import { AxiosError, isAxiosError } from 'axios';
 import { useLoginData } from '@/features/auth/store/login-data';
 import { getLocalDb, LOCAL_TABLES } from '@/integrations/local-db';
 import { queryClient } from '@/integrations/tanstack-query';
-import { prepareDeploymentTimeZone, storedTimeZone } from '@/lib/deployment-time-zone';
+import {
+  readDeploymentTimeZone,
+  storedTimeZone,
+  storeFallbackTimeZone,
+} from '@/lib/deployment-time-zone';
 import type { DownloadProvider, DownloadRecord, DownloadTask } from '@/lib/download-provider';
 import { downloadSchedule } from '@/lib/download-schedule';
 import {
@@ -29,6 +33,19 @@ import { isOnline } from '@/lib/online';
 import { onSessionResumed } from '@/lib/session-resumed';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 import { uploadAccessEpoch } from '@/lib/upload-access';
+
+async function prepareDeploymentTimeZone(
+  config?: AxiosRequestConfig,
+  onFallback?: () => void,
+): Promise<string> {
+  try {
+    const { currencySettingsOptions } = await import('@/features/reference-data/api/queries');
+    return readDeploymentTimeZone(await queryClient.fetchQuery(currencySettingsOptions(config)));
+  } catch (error) {
+    if (config?.signal?.aborted) throw error;
+    return storeFallbackTimeZone(onFallback);
+  }
+}
 
 type Dependencies = {
   initialTrigger?: InitialTrigger;

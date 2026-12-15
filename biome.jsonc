@@ -32,6 +32,9 @@
         "noUnusedVariables": "error",
         "noUnusedImports": "error"
       },
+      "suspicious": {
+        "noImportCycles": "error"
+      },
       "style": {
         "useConst": "error",
         "useConsistentTypeDefinitions": {
