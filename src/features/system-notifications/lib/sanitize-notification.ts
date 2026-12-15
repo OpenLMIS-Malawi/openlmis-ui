@@ -8,6 +8,7 @@ export function sanitizeNotification(message: string): string {
     ALLOW_ARIA_ATTR: false,
     RETURN_DOM_FRAGMENT: true,
   });
+  if (!fragment) return '';
   for (const element of fragment.querySelectorAll('*')) {
     if (element.tagName !== 'A') {
       for (const attribute of element.getAttributeNames()) element.removeAttribute(attribute);

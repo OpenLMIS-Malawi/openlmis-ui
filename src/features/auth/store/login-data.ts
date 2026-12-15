@@ -83,7 +83,7 @@ export const useLoginData = create<LoginDataStore>()(
 
 function savedSession(): Partial<LoginDataStore> | undefined {
   const saved = useLoginData.persist.getOptions().storage?.getItem(LOGIN_DATA_STORAGE_KEY);
-  return saved && !(saved instanceof Promise) ? saved.state : undefined;
+  return saved && !('then' in saved) ? saved.state : undefined;
 }
 
 export function syncLegacySession(): boolean {

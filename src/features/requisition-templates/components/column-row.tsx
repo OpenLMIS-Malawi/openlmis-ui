@@ -159,7 +159,7 @@ function useColumnFields({ form, column }: Props, cards: boolean) {
     label,
     error: error && (
       <p id={errorId} className="text-destructive/80 text-sm">
-        {t(error.key, error.values)}
+        {t(error.key, error.values ?? {})}
       </p>
     ),
     display: (
