@@ -44,6 +44,10 @@ import { httpError } from '@/test-utils/http-error';
 import { offlineAccessFixture } from '@/test-utils/offline-access';
 
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
+vi.mock('@/lib/locale-settings-api', () => ({
+  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
+}));
+
 vi.mock('@/features/reference-data/api/api', () => ({
   fetchUserRecord: vi.fn(),
   fetchUserPrograms: vi.fn(),
@@ -51,7 +55,6 @@ vi.mock('@/features/reference-data/api/api', () => ({
   fetchOrderablesByIds: vi.fn(),
   fetchLotsByIds: vi.fn(),
   storedTimeZone: () => 'UTC',
-  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
 }));
 vi.mock('@/features/stock-on-hand/api/api', () => ({
   fetchStockCardSummaries: vi.fn(),

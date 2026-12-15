@@ -74,17 +74,18 @@ state that breaks Back or a shared link. It traces each suspicion through the co
 reproduces it in the browser or with a test before reporting. It runs the plan's
 browser checks and confirms that earlier fixes on the branch still hold.
 
-### Reviewer B: simplify
+### Reviewer B: simplify and structure
 
 Looks for code that is harder than it needs to be: duplication, dead or unused exports,
 helpers that already exist in `src/lib/` or `src/components/`, needless state or effects,
 abstractions with one caller, props nobody passes, types that could be inferred. Each
-suggestion names the smaller version.
+suggestion names the smaller version. It also runs the `structure-audit` skill in diff
+mode and returns a **Structure verdict**: import direction, ownership and composition.
 
 ### Reviewer C: conventions
 
-Checks the diff against AGENTS.md, section by section, since that file is the
-conventions. A lint pass catches only a few of them. The ones most often broken:
+Checks the diff against AGENTS.md and the `docs/rules/` guides it links, since those
+are the conventions. A lint pass catches only a few of them. The ones most often broken:
 
 - **Structure**: features never import each other (only `reference-data` is shared);
   a feature keeps the `api/api.ts`, `api/queries.ts`, `components/`, `lib/types.ts`
@@ -98,9 +99,10 @@ conventions. A lint pass catches only a few of them. The ones most often broken:
   and `useAppForm`, yes/no settings are `SwitchField`s
 - **Code**: `@/` imports, kebab-case files, `type` over `interface`, tests colocated,
   meaningful regression coverage for our decisions and integration, no redundant tests
-  or tests of stock dependency behavior (use `test-audit` for disputed test value),
-  logical CSS only, `BASE_URL` for assets, no `import.meta.env` for anything that varies
-  per environment, auth state only through the store
+  or tests of stock dependency behavior, logical CSS only, `BASE_URL` for assets, no
+  `import.meta.env` for anything that varies per environment, auth state only through
+  the store
+- **Tests**: it runs the `test-audit` skill in diff mode and returns a **Tests verdict**
 - **Text**: English labels in Title Case, flat and sorted translation keys present in
   every locale, Zod messages as keys, comments of at most one line with no ticket
   references, no em dashes anywhere (code, copy, docs, commits, PR)
@@ -209,7 +211,7 @@ back.
 
 ## 4. Report, then fix
 
-Report confirmed findings first, including broken conventions, ranked by severity, each in one or two lines with
+Give the Structure and Tests verdicts. Report confirmed findings first, including broken conventions, ranked by severity, each in one or two lines with
 `file:line`. Then list plausible ones and what would confirm them. List parity gaps
 separately, since they are product calls: the fix may belong in a later PR.
 

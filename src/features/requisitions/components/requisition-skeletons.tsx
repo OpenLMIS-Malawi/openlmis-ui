@@ -39,7 +39,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSkipWidth } from '@/features/requisitions/components/patients-grid';
 import { DraftComment } from '@/features/requisitions/components/requisition-comment-field';
 import { cardControlWidth } from '@/features/requisitions/components/requisition-edit-cards';
-import type { GridEditing, GridSearch } from '@/features/requisitions/components/requisition-grid';
+import { useRequisitionGridColumns } from '@/features/requisitions/components/requisition-grid';
 import { RequisitionGridHeader } from '@/features/requisitions/components/requisition-grid-header';
 import { RequisitionGridToolbar } from '@/features/requisitions/components/requisition-grid-toolbar';
 import { RequisitionTotalsSkeleton } from '@/features/requisitions/components/requisition-totals';
@@ -51,11 +51,11 @@ import {
   parsePatients,
   patientRowLabel,
 } from '@/features/requisitions/lib/patients';
+import type { GridEditing, GridSearch } from '@/features/requisitions/lib/requisition-grid-types';
 import {
   columnViewKey,
   defaultRequisitionTab,
   type GridColumn,
-  gridColumns,
   type RequisitionTab,
 } from '@/features/requisitions/lib/template';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
@@ -241,14 +241,6 @@ export function RequisitionTabsPending({
   );
 }
 
-const PENDING_COLUMNS = [
-  'product',
-  'quantity',
-  'stock',
-  'requested',
-  'approved',
-  'remarks',
-] as const;
 const PAGE_ROWS = toPaginationState({}).pageSize;
 
 function RequisitionGridPending({
@@ -270,25 +262,7 @@ function RequisitionGridPending({
 }) {
   const { t } = useTranslation();
   const activeTab = tab ?? (record ? defaultRequisitionTab(record.template) : 'fullSupply');
-  const columns: GridColumn[] = record
-    ? gridColumns(
-        record.template,
-        {
-          tab: activeTab,
-          status: record.status,
-          emergency: record.emergency,
-          supplyingStock: supplyingStock && !record.supplyingFacilityAccessDenied,
-        },
-        t,
-      )
-    : PENDING_COLUMNS.map((name) => ({
-        name,
-        label: t(`requisitions.requisition.${name}`),
-        sticky: false,
-        definition: '',
-        kind: 'text',
-        convertsToPacks: false,
-      }));
+  const columns = useRequisitionGridColumns(record, activeTab, supplyingStock, t);
   const view = useCardView<HTMLDivElement>(
     columns.filter((column) => !column.sticky).map((column) => ({ id: column.name })),
     columnViewKey(record?.template),

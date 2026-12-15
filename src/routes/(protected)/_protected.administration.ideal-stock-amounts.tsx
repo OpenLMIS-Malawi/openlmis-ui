@@ -30,8 +30,10 @@ import { TOUR_ANCHORS } from '@/lib/tour-anchors';
 export const Route = createFileRoute('/(protected)/_protected/administration/ideal-stock-amounts')({
   staticData: { rights: [RIGHTS.systemIdealStockAmountsManage] },
   validateSearch: instructionsSearchSchema,
-  loader: ({ route, context: { queryClient } }) =>
-    requireRouteRights(queryClient, route).then(({ rights }) => rights),
+  loader: async ({ route, context: { queryClient } }) => {
+    const { rights } = await requireRouteRights(queryClient, route);
+    return rights;
+  },
   pendingComponent: IdealStockAmountsPagePending,
   component: IdealStockAmountsPage,
 });

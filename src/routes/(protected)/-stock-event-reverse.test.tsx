@@ -44,9 +44,12 @@ vi.mock('@/features/stock-events/api/api', () => ({
   fetchEventStockOnHand: vi.fn(),
   cancelStockEvent: vi.fn(),
 }));
+vi.mock('@/lib/locale-settings-api', () => ({
+  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
+}));
+
 vi.mock('@/features/reference-data/api/api', () => ({
   fetchReasons: vi.fn(),
-  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
   storedTimeZone: vi.fn(() => null),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

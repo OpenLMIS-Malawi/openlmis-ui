@@ -23,12 +23,14 @@ import {
 } from '@/components/display/card-list';
 import { SettingsItem } from '@/components/form/settings-list';
 import { productLabel } from '@/features/reference-data/lib/products';
-import {
-  type GridRow,
-  RequisitionLineCell,
-} from '@/features/requisitions/components/requisition-grid';
+import { RequisitionLineCell } from '@/features/requisitions/components/requisition-line-cell';
 import { useLiveGridLine } from '@/features/requisitions/hooks/use-live-grid-line';
 import { gridRowTone } from '@/features/requisitions/lib/grid-row-tone';
+import type {
+  GridCellContext,
+  GridEditing,
+  GridRow,
+} from '@/features/requisitions/lib/requisition-grid-types';
 import type { GridColumn } from '@/features/requisitions/lib/template';
 import { EMPTY_VALUE } from '@/lib/empty-value';
 import type { QuantityUnit } from '@/lib/quantity';
@@ -60,8 +62,8 @@ export function RequisitionEditCards({
   rows: GridRow[];
   requisitionId: string;
   columns: GridColumn[];
-  context: ComponentProps<typeof RequisitionLineCell>['context'];
-  editing: NonNullable<ComponentProps<typeof RequisitionLineCell>['editing']>;
+  context: GridCellContext;
+  editing: GridEditing;
   errors: Record<string, Record<string, ParseKeys>>;
   footer: ReactNode;
   empty: ReactNode;
@@ -206,8 +208,8 @@ const RequisitionEditCardView = memo(function RequisitionEditCardView({
   measure?: (element: HTMLLIElement | null) => void;
   model: NonNullable<GridRow['model']>;
   columns: GridColumn[];
-  context: ComponentProps<typeof RequisitionLineCell>['context'];
-  editing: NonNullable<ComponentProps<typeof RequisitionLineCell>['editing']>;
+  context: GridCellContext;
+  editing: GridEditing;
   errors?: Record<string, ParseKeys>;
   supplyingStock: boolean;
   remove?: (id: string) => void;

@@ -1,4 +1,4 @@
-import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/react-query';
+import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import type { AxiosRequestConfig } from 'axios';
 import {
   type ApprovedProductsFilter,
@@ -7,7 +7,6 @@ import {
   fetchAllReportCategories,
   fetchApprovedProducts,
   fetchApprovedProductsByIdentities,
-  fetchCurrencySettings,
   fetchFacilitiesByIds,
   fetchFacility,
   fetchFacilityOperators,
@@ -58,35 +57,18 @@ import type { ValidReasonsFilter } from '@/features/reference-data/lib/types';
 import { rememberDateFormat } from '@/lib/deployment-date-format';
 import { readDeploymentTimeZone } from '@/lib/deployment-time-zone';
 import { deviceQuery } from '@/lib/device-query';
+import { LOOKUP_STALE_TIME, seedForegroundLookup } from '@/lib/foreground-lookup';
 import {
   queryKeys,
   stockPickerFacilitiesKey,
   userProgramsKey,
   userRecordKey,
 } from '@/lib/key-factory';
+import { fetchCurrencySettings } from '@/lib/locale-settings-api';
 import { offlineAccessQuery, readOfflineAccess, withOfflineAccess } from '@/lib/offline-access';
 import { assertSessionScope, getSessionScope } from '@/lib/session-scope';
 
-// Lookups that rarely change, so one fetch serves every screen for a while.
-export const LOOKUP_STALE_TIME = 10 * 60 * 1000;
-
-async function seedForegroundLookup<T>(
-  client: QueryClient,
-  key: QueryKey,
-  read: () => Promise<T>,
-  config?: AxiosRequestConfig,
-) {
-  const scope = getSessionScope();
-  const data = await read();
-  assertSessionScope(scope);
-  if (
-    config?.backgroundDownload &&
-    !config.signal?.aborted &&
-    client.getQueryData<T>(key) === undefined
-  )
-    client.setQueryData<T>(key, data);
-  return data;
-}
+export { LOOKUP_STALE_TIME };
 
 export const minimalFacilitiesOptions = (config?: AxiosRequestConfig) =>
   queryOptions({
@@ -486,25 +468,6 @@ export const programLookupOptions = (id: string) =>
     queryFn: () => fetchProgramLookup(id),
     staleTime: LOOKUP_STALE_TIME,
   });
-export const currencySettingsOptions = (config?: AxiosRequestConfig) =>
-  queryOptions({
-    ...(config?.backgroundDownload && { retry: false }),
-    queryKey: config?.backgroundDownload
-      ? ([...[...queryKeys.localeSettings.all, 'currency'], 'background-download'] as const)
-      : ([...queryKeys.localeSettings.all, 'currency'] as const),
-    queryFn: ({ client }) =>
-      seedForegroundLookup(
-        client,
-        [...queryKeys.localeSettings.all, 'currency'],
-        async () => {
-          const settings = await fetchCurrencySettings(config);
-          rememberDateFormat(settings?.dateFormat);
-          return settings;
-        },
-        config,
-      ),
-    staleTime: LOOKUP_STALE_TIME,
-  });
 export const approvedProductsByIdentitiesOptions = (identities: readonly OrderableIdentity[]) => {
   const unique = uniqueIdentities(identities, true);
   return queryOptions({
@@ -546,4 +509,24 @@ export const buqSourcesOfFundsOptions = () =>
   queryOptions({
     queryKey: [...queryKeys.buq.all, 'sources'],
     queryFn: ({ signal }) => fetchSourcesOfFunds(signal),
+  });
+
+export const currencySettingsOptions = (config?: AxiosRequestConfig) =>
+  queryOptions({
+    ...(config?.backgroundDownload && { retry: false }),
+    queryKey: config?.backgroundDownload
+      ? ([...[...queryKeys.localeSettings.all, 'currency'], 'background-download'] as const)
+      : ([...queryKeys.localeSettings.all, 'currency'] as const),
+    queryFn: ({ client }) =>
+      seedForegroundLookup(
+        client,
+        [...queryKeys.localeSettings.all, 'currency'],
+        async () => {
+          const settings = await fetchCurrencySettings(config);
+          rememberDateFormat(settings?.dateFormat);
+          return settings;
+        },
+        config,
+      ),
+    staleTime: LOOKUP_STALE_TIME,
   });

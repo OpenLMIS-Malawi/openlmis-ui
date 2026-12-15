@@ -11,7 +11,6 @@ import {
 import type {
   ApprovedProduct,
   BuqCatalogRecord,
-  CurrencySettings,
   Facility,
   FacilityOperator,
   FacilityType,
@@ -464,18 +463,7 @@ export async function fetchProgramLookup(id: string) {
   return data;
 }
 
-export async function fetchCurrencySettings(config?: AxiosRequestConfig) {
-  const { data } = await client.get<
-    CurrencySettings & { dateFormat?: string | null; timeZoneId?: string | null }
-  >('/localeSettings', {
-    ...config,
-    baseURL: '/',
-    anonymous: true,
-    connectionStatus: false,
-    timeout: 10_000,
-  });
-  return data;
-}
+export { fetchCurrencySettings } from '@/lib/locale-settings-api';
 
 export function fetchApprovedProductsByIdentities(identities: readonly OrderableIdentity[]) {
   return fetchByIdentities<ApprovedProduct>('/facilityTypeApprovedProducts/search', identities);

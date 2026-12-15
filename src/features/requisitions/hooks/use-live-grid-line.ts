@@ -1,8 +1,8 @@
 import { useStore } from '@tanstack/react-form';
 import { useMemo } from 'react';
-import type { GridEditing, GridModel } from '@/features/requisitions/components/requisition-grid';
 import { calculateLine } from '@/features/requisitions/lib/calculations';
 import { applyRequisitionDraft, buildRequisitionDraft } from '@/features/requisitions/lib/draft';
+import type { GridEditing, GridModel } from '@/features/requisitions/lib/requisition-grid-types';
 import { validateLine } from '@/features/requisitions/lib/validation';
 
 export function useLiveGridLine(model: GridModel, editing: GridEditing) {

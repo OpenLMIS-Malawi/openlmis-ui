@@ -93,6 +93,7 @@ import { isOfflineError } from '@/lib/http';
 import { queryKeys } from '@/lib/key-factory';
 import { requireOnline } from '@/lib/local-data';
 import { isOnline, useOnline } from '@/lib/online';
+import { randomId } from '@/lib/random-id';
 import { reportApiError, reportCaughtError } from '@/lib/report-error';
 import { revealField } from '@/lib/reveal-field';
 import { type SearchChange, useTableSearchState } from '@/lib/table-search';
@@ -249,7 +250,7 @@ export function InventoryDraftRows({
   );
   const [snapshot] = useState(() => ({
     fetchedAt: deviceCopy?.fetchedAt ?? Date.now(),
-    generation: deviceCopy?.generation ?? crypto.randomUUID(),
+    generation: deviceCopy?.generation ?? randomId(),
   }));
   const [modified, setModified] = useState(localModified);
   const dirty = useStore(form.store, (state) => state.isDirty);

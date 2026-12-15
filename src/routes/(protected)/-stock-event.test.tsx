@@ -45,8 +45,11 @@ const deliver = vi.fn();
 vi.mock('@/lib/open-report', () => ({ openReport: vi.fn(() => ({ deliver, close: vi.fn() })) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/components/app-shell/nav-access', () => ({ useCanOpen: () => () => true }));
-vi.mock('@/features/reference-data/api/api', () => ({
+vi.mock('@/lib/locale-settings-api', () => ({
   fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'Pacific/Auckland' })),
+}));
+
+vi.mock('@/features/reference-data/api/api', () => ({
   storedTimeZone: vi.fn(() => null),
 }));
 
