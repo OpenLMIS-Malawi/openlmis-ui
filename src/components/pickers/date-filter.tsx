@@ -5,8 +5,8 @@ import {
   DataTableFilterFlushContext,
   DataTableFilterResetContext,
 } from '@/components/data-table/data-table-filters-popover';
+import { DatePicker } from '@/components/form/date-field';
 import { formatDateText, parseEditableDate } from '@/components/form/date-value';
-import { DatePicker } from '@/components/form/form-fields';
 import { useDateFormat } from '@/components/form/form-messages';
 import { FieldError } from '@/components/ui/field';
 

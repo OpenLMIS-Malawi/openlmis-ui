@@ -5,8 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { ApprovalTableSkeleton } from '@/features/requisitions/components/approval-table';
 import { ConvertTableSkeleton } from '@/features/requisitions/components/convert-table';
 
-vi.mock('@/features/reference-data/api/api', async (original) => ({
-  ...(await original<object>()),
+vi.mock('@/lib/locale-settings-api', () => ({
   fetchCurrencySettings: () => new Promise(() => {}),
 }));
 

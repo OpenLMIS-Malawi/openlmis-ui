@@ -11,11 +11,16 @@ import {
   supervisoryNodesByIdsOptions,
 } from '@/features/reference-data/api/queries';
 import { requisitionReferences } from '@/features/reference-data/api/requisition-reference';
+import { fetchCurrencySettings } from '@/lib/locale-settings-api';
 import { preloadRequisitionReferences, warmRequisitionChunks } from '@/routes/-requisition-preload';
 
 vi.mock('@/features/auth/api/api', () => ({
   fetchPermissionStrings: vi.fn(async () => ['REQUISITION_VIEW']),
 }));
+vi.mock('@/lib/locale-settings-api', () => ({
+  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
+}));
+
 vi.mock('@/features/reference-data/api/api', () => ({
   fetchUserRecord: vi.fn(async () => ({
     id: 'u',
@@ -32,7 +37,6 @@ vi.mock('@/features/reference-data/api/api', () => ({
   ),
   fetchRequisitionGroup: vi.fn(async () => ({ id: 'g' })),
   storedTimeZone: vi.fn(() => null),
-  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
 }));
 beforeEach(() => {
   vi.clearAllMocks();
@@ -44,7 +48,7 @@ it('shares the locale settings read between the time zone and currency lookups',
     client.fetchQuery(currencySettingsOptions()),
     client.fetchQuery(deploymentTimeZoneOptions()),
   ]);
-  expect(api.fetchCurrencySettings).toHaveBeenCalledTimes(1);
+  expect(fetchCurrencySettings).toHaveBeenCalledTimes(1);
   client.clear();
 });
 

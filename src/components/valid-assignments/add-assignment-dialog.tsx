@@ -5,8 +5,8 @@ import { type ReactNode, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ErrorAlert, LookupBoundary } from '@/components/display/dialog-parts';
+import { ComboboxField, SelectField } from '@/components/form/choice-fields';
 import { useAppForm } from '@/components/form/form';
-import { ComboboxField, SelectField } from '@/components/form/form-fields';
 import {
   FormDialog,
   FormDialogBody,

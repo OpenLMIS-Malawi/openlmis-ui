@@ -5,7 +5,7 @@ import { memo, useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { LoadError } from '@/components/app-shell/load-error';
-import { FieldLabelText } from '@/components/form/form-fields';
+import { FieldLabelText } from '@/components/form/field-frame';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {

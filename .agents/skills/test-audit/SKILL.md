@@ -18,6 +18,22 @@ writing tests. It records the research behind these rules and shows what a valua
 React test looks like. Existing tests are evidence to examine, never the quality standard.
 Read the current `AGENTS.md`, test configuration, and CI workflow too.
 
+## Choose scope
+
+For a PR or test-only diff, use **diff mode**. Pin its SHA and base and inspect only
+affected behavior and coverage. For every material change, map
+**risk → plausible mistake → assertion → retained coverage**. For a deletion, cite
+the retained assertion or explain the protection that would be lost. Establish one
+same-SHA baseline for the affected files, reuse matching evidence, and rerun targeted
+cases for faults or fixes that need verification. Return a **Tests verdict** even for
+a diff with no behavioral test impact. Record which risks and checks it covers.
+
+Use **full-suite audit mode** when the user asks for an area or suite audit. Follow
+the inventory, value and measurement steps below for the requested scope. The
+[offline browser workflow](../../../.github/workflows/offline.yml) is separate from
+Vitest. Follow the [browser test guide](../../../docs/rules/testing-and-browser.md)
+when a claim depends on persistent contexts, offline restart or a service worker.
+
 ## 1. Establish scope and authorization
 
 - Audit or dry run: inspect and run checks, then report. Leave tests and production code

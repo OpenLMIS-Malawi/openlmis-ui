@@ -40,10 +40,13 @@ vi.mock('@/lib/secure-context', () => ({
   },
 }));
 vi.mock('@/features/auth/api/api', () => ({ fetchPermissionStrings: vi.fn() }));
+vi.mock('@/lib/locale-settings-api', () => ({
+  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
+}));
+
 vi.mock('@/features/reference-data/api/api', () => ({
   fetchSupervisoryNodesByIds: vi.fn(async () => []),
   fetchRequisitionGroup: vi.fn(),
-  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
   storedTimeZone: vi.fn(() => null),
   fetchUserRecord: vi.fn(async () => ({ id: 'u', roleAssignments: [] })),
   fetchRoles: vi.fn(async () => []),
