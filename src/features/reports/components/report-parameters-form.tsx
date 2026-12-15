@@ -3,8 +3,8 @@ import { FileDownIcon, Settings2Icon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InvalidSubmitDialog } from '@/components/display/invalid-submit-dialog';
+import { FieldLabelText } from '@/components/form/field-frame';
 import { useAppForm } from '@/components/form/form';
-import { FieldLabelText } from '@/components/form/form-fields';
 import { Button } from '@/components/ui/button';
 import {
   Empty,

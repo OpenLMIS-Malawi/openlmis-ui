@@ -1,6 +1,6 @@
 import { useStore } from '@tanstack/react-form';
 import { useTranslation } from 'react-i18next';
-import { FieldLabelText } from '@/components/form/form-fields';
+import { FieldLabelText } from '@/components/form/field-frame';
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import type { FormProps } from '@/features/cce-inventory/components/inventory-item-sections';
 import {

@@ -16,8 +16,8 @@ import type { SearchChange } from '@/lib/table-search';
 import { renderPage } from '@/test-utils/render-page';
 
 const renders = vi.hoisted(() => vi.fn());
-vi.mock('@/components/form/form-fields', async (load) => {
-  const actual = await load<typeof import('@/components/form/form-fields')>();
+vi.mock('@/components/form/quantity-field', async (load) => {
+  const actual = await load<typeof import('@/components/form/quantity-field')>();
   const { useFieldContext } = await import('@/components/form/form-context');
   return {
     ...actual,

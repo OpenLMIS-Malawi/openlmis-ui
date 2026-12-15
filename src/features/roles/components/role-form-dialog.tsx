@@ -12,9 +12,10 @@ import {
   RetryButton,
   SkeletonLine,
 } from '@/components/display/dialog-parts';
+import { MultiComboboxField } from '@/components/form/choice-fields';
+import { FieldLabelText } from '@/components/form/field-frame';
 import { useAppForm } from '@/components/form/form';
 import { useFieldContext } from '@/components/form/form-context';
-import { FieldLabelText, MultiComboboxField } from '@/components/form/form-fields';
 import {
   FormDialog,
   FormDialogBody,
