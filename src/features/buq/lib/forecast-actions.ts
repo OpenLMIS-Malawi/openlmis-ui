@@ -1,13 +1,7 @@
 import type { BuqStatus } from '@/features/buq/lib/types';
 
 export type ForecastAction =
-  | 'save'
-  | 'submit'
-  | 'authorize'
-  | 'submitAndAuthorize'
-  | 'approve'
-  | 'finalApprove'
-  | 'reject';
+  'save' | 'submit' | 'authorize' | 'submitAndAuthorize' | 'approve' | 'finalApprove' | 'reject';
 
 export type ForecastRights = { create: boolean; authorize: boolean };
 

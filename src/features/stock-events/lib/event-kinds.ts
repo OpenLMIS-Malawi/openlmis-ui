@@ -388,8 +388,7 @@ export const OFFLINE_EVENT_KINDS = OFFLINE_EVENT_TYPES.map((kind) => EVENT_KINDS
 export const OFFLINE_EVENT_RIGHTS = [...new Set(OFFLINE_EVENT_KINDS.map((kind) => kind.right))];
 
 export type EventDataset =
-  | { dataset: 'home-stock'; minimumFormat: HomeStockFormat }
-  | { dataset: 'receive-catalog' };
+  { dataset: 'home-stock'; minimumFormat: HomeStockFormat } | { dataset: 'receive-catalog' };
 export const homeStockDataset = (config: EventKindConfig) =>
   config.download.find(
     (item): item is Extract<EventDataset, { dataset: 'home-stock' }> =>
