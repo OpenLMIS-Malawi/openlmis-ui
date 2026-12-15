@@ -8,10 +8,7 @@ import {
 } from 'lucide-react';
 
 export type EquipmentStatus =
-  | 'FUNCTIONING'
-  | 'NEEDS_ATTENTION'
-  | 'AWAITING_REPAIR'
-  | 'UNSERVICEABLE';
+  'FUNCTIONING' | 'NEEDS_ATTENTION' | 'AWAITING_REPAIR' | 'UNSERVICEABLE';
 
 export const EQUIPMENT_STATUSES: readonly [EquipmentStatus, ...EquipmentStatus[]] = [
   'FUNCTIONING',

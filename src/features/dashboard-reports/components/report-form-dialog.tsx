@@ -17,8 +17,8 @@ import {
   LookupBoundary,
   SwitchSkeleton,
 } from '@/components/display/dialog-parts';
+import { ComboboxField } from '@/components/form/choice-fields';
 import { useAppForm } from '@/components/form/form';
-import { ComboboxField } from '@/components/form/form-fields';
 import {
   FormDialog,
   FormDialogBody,

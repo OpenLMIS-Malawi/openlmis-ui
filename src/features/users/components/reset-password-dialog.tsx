@@ -6,8 +6,8 @@ import { toast } from 'sonner';
 import { QueryBoundary } from '@/components/app-shell/query-boundary';
 import { PasswordRequirements } from '@/components/auth/password-requirements';
 import { DialogLoadError, ErrorAlert, SkeletonLine } from '@/components/display/dialog-parts';
+import { ChoiceCard } from '@/components/form/choice-fields';
 import { useAppForm } from '@/components/form/form';
-import { ChoiceCard } from '@/components/form/form-fields';
 import {
   FormDialog,
   FormDialogBody,

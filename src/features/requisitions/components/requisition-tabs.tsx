@@ -9,11 +9,7 @@ import { requisitionGridQueries } from '@/features/requisitions/api/queries';
 import { PatientsGrid } from '@/features/requisitions/components/patients-grid';
 import { RequisitionCopyBadge } from '@/features/requisitions/components/requisition-copy-notice';
 import { RequisitionDraftStatus } from '@/features/requisitions/components/requisition-draft-status';
-import type { GridEditing } from '@/features/requisitions/components/requisition-grid';
-import {
-  type GridSearch,
-  RequisitionGridView,
-} from '@/features/requisitions/components/requisition-grid';
+import { RequisitionGridView } from '@/features/requisitions/components/requisition-grid';
 import {
   RequisitionPricesNotice,
   showsIndicativePrices,
@@ -35,6 +31,7 @@ import {
   patientsForProduct,
   validatePatients,
 } from '@/features/requisitions/lib/patients';
+import type { GridEditing, GridSearch } from '@/features/requisitions/lib/requisition-grid-types';
 import { defaultRequisitionTab, type RequisitionTab } from '@/features/requisitions/lib/template';
 import type { RequisitionRecord } from '@/features/requisitions/lib/types';
 import { validateLine } from '@/features/requisitions/lib/validation';

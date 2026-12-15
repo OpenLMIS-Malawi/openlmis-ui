@@ -18,7 +18,7 @@ import { DataTablePagination } from '@/components/data-table/data-table-paginati
 import { selectionColumn } from '@/components/data-table/data-table-selection';
 import { useInCards } from '@/components/display/card-actions';
 import { formatTimestamp } from '@/components/form/date-value';
-import { HiddenFromView } from '@/components/form/form-fields';
+import { HiddenFromView } from '@/components/form/field-frame';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import {

@@ -1295,6 +1295,7 @@ function ReasonsReady({
 type ErrorProps = { error: unknown; reset: () => void };
 
 function lookupError(title: ParseKeys, description: ParseKeys) {
+  // biome-ignore lint/correctness/noComponentHookFactories: each fallback is created once at module level
   return function LookupErrorFallback(props: ErrorProps) {
     return <LookupError {...props} title={title} description={description} />;
   };

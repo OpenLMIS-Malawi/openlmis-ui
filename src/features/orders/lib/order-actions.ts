@@ -8,8 +8,7 @@ import { settleFew } from '@/lib/settle-few';
 
 export type OrderSnapshot = { order: Order; lines: DraftLine[] };
 export type WriteAction =
-  | { kind: 'save' | 'send'; snapshots: OrderSnapshot[] }
-  | { kind: 'delete'; ids: string[] };
+  { kind: 'save' | 'send'; snapshots: OrderSnapshot[] } | { kind: 'delete'; ids: string[] };
 export type OrderOutcome = {
   id: string;
   response?: Order;

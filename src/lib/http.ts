@@ -1,7 +1,7 @@
 import { AxiosError, isAxiosError } from 'axios';
 import { client } from '@/integrations/axios';
 import { isChunkLoadError } from '@/lib/chunk-load';
-import { LocalDataUnavailableError } from '@/lib/local-data';
+import { LocalDataUnavailableError } from '@/lib/local-data-unavailable-error';
 import { isOnline } from '@/lib/online';
 
 export const isNotFound = (error: unknown) => isAxiosError(error) && error.response?.status === 404;

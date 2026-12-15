@@ -13,8 +13,8 @@ import {
   RetryButton,
   SkeletonLine,
 } from '@/components/display/dialog-parts';
+import { ChoiceCard, ComboboxField, SwitchField } from '@/components/form/choice-fields';
 import { useAppForm } from '@/components/form/form';
-import { ChoiceCard, ComboboxField, SwitchField } from '@/components/form/form-fields';
 import {
   FormDialog,
   FormDialogBody,

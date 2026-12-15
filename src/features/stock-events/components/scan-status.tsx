@@ -28,7 +28,7 @@ export function ScanStatus({ status, message }: BarcodeScanStatus) {
           status === 'error' && 'bg-destructive',
         )}
       />
-      <span>{message ? t(message.key, message.params) : t(STATUS_KEYS[status])}</span>
+      <span>{message ? t(message.key, message.params ?? {}) : t(STATUS_KEYS[status])}</span>
     </div>
   );
 }

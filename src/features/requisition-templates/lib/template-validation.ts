@@ -8,7 +8,7 @@ import { toWholeNumber, wholeNumberText } from '@/lib/whole-number';
 
 export type TemplateError = {
   key: ParseKeys;
-  values?: Record<string, string>;
+  values?: Record<string, string | number>;
 };
 export type RowError = TemplateError & {
   field:

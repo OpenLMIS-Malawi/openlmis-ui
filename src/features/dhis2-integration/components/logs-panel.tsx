@@ -532,8 +532,8 @@ function ResponseBody({ row, canReadActors }: { row: Execution; canReadActors: b
   const actor = actorLabel(t, !row.manualExecution, references.user(actorId));
   const start = formatTimestamp(row.startDate, i18n.language, { time: true, timeZone: zone });
   const response = row.response;
-  const phraseKey = `dhis2.logs.http-status.${response?.statusCode}` as HttpStatusKey;
-  const phrase = response && i18n.exists(phraseKey) ? t(phraseKey) : undefined;
+  const phraseKey = `dhis2.logs.http-status.${response?.statusCode}`;
+  const phrase = response && i18n.exists(phraseKey) ? t(phraseKey as HttpStatusKey) : undefined;
   const status =
     response && phrase
       ? t('dhis2.logs.status-with-phrase', { code: response.statusCode, phrase })

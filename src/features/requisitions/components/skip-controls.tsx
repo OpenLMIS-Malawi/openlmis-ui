@@ -7,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { GridEditing, GridModel } from '@/features/requisitions/components/requisition-grid';
+import type { GridEditing, GridModel } from '@/features/requisitions/lib/requisition-grid-types';
 
 export function SkipControls({
   editing,

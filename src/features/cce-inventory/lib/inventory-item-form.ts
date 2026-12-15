@@ -179,9 +179,7 @@ export const powerFor = (catalog: readonly CatalogItem[], id: string | null): Po
   hasFixedPowerModel(catalog, id) ? 'NOT_APPLICABLE' : '';
 
 export type PowerField =
-  | 'details.voltageStabilizer'
-  | 'details.voltageRegulator'
-  | 'details.backupGenerator';
+  'details.voltageStabilizer' | 'details.voltageRegulator' | 'details.backupGenerator';
 
 export const POWER_FIELDS: readonly PowerField[] = [
   'details.voltageStabilizer',

@@ -36,10 +36,13 @@ import { httpError } from '@/test-utils/http-error';
 
 const { fetchStockThresholds } = vi.hoisted(() => ({ fetchStockThresholds: vi.fn() }));
 
+vi.mock('@/lib/locale-settings-api', () => ({
+  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
+}));
+
 vi.mock('@/features/reference-data/api/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/reference-data/api/api')>()),
   fetchFacilityTypeStockThresholds: fetchStockThresholds,
-  fetchCurrencySettings: vi.fn(async () => ({ timeZoneId: 'UTC' })),
   fetchUserRecord: vi.fn(async () => ({
     id: USER,
     username: 'user',

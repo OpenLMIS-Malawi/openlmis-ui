@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.13/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
 
   // Use .gitignore to determine which files to skip
   "vcs": {
@@ -13,7 +13,7 @@
   // Standalone .svg assets are excluded too - Biome 2.5.0 lints them as
   // markup (e.g. noSvgWithoutTitle), which doesn't apply to static brand assets.
   "files": {
-    "includes": ["**", "!.agents", "!.claude", "!**/*.svg"]
+    "includes": ["**", "!.agents", "!.claude", "!**/*.svg", "!**/*.md", "!pnpm-lock.yaml"]
   },
 
   // Global formatting rules (applies to JS, TS, JSON, CSS, etc.)
@@ -31,6 +31,9 @@
       "correctness": {
         "noUnusedVariables": "error",
         "noUnusedImports": "error"
+      },
+      "suspicious": {
+        "noImportCycles": "error"
       },
       "style": {
         "useConst": "error",
@@ -75,6 +78,14 @@
     {
       "includes": ["src/routes/**"],
       "linter": { "rules": { "style": { "useFilenamingConvention": "off" } } }
+    },
+    {
+      "includes": ["src/**"],
+      "linter": { "rules": { "correctness": { "noPlaywrightMissingAwait": "off" } } }
+    },
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx"],
+      "linter": { "rules": { "correctness": { "noComponentHookFactories": "off" } } }
     },
     {
       "includes": ["src/components/ui/**", "src/route-tree.gen.ts"],

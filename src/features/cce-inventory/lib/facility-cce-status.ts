@@ -1,9 +1,5 @@
 export type FacilityCceStatus =
-  | 'unknown'
-  | 'no-cce'
-  | 'all-functioning'
-  | 'not-fully-functioning'
-  | 'not-functioning';
+  'unknown' | 'no-cce' | 'all-functioning' | 'not-fully-functioning' | 'not-functioning';
 
 export function facilityCceStatus(
   items?: readonly { functionalStatus: string | null }[],
