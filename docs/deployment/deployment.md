@@ -119,13 +119,41 @@ before it shows anything:
 
 Nothing about branding needs a rebuild or a redeploy.
 
+## Making the new UI the default
+
+By default the old UI stays at `/`. A server can open the new UI there instead and keep the old
+one at `/legacy`. The old UI's container needs a small nginx config that:
+
+- serves a page at `/` that opens `/v2/` and keeps the part of the address after `#`
+- serves the old UI's start page at `/legacy`, without a slash at the end
+- keeps the old UI's service worker away from `/v2/`
+
+Set `LEGACY_UI_URL=/legacy` on the new UI's container so Back To Legacy opens the old UI. When it
+is not set, Back To Legacy opens the address above `/v2`. The test server in `openlmis-deployment`
+(`deployment/test_env/legacy-ui`) is a working example.
+
+The new UI understands old links. `/v2/#!/requisitions/view` opens View Requisitions, and links in
+system emails open the same record or selection. A link with no match opens Home.
+
+Update the new UI on the server some days before making it the default. A browser with an older
+version saved opens Home from an old link, including a password reset link, until it updates.
+
+Things to tell users:
+
+- Someone who used the old UI recently may see it at `/` for the first visit or two.
+- Bookmark `/v2/`, which opens offline. `/` opens offline only for people who have used `/legacy`.
+- Work saved offline in the old UI stays there. Open `/legacy` to send it.
+
+To go back, restore the old UI's nginx config and remove `LEGACY_UI_URL`.
+
 ## Password reset
 
 Forgot Password works with any auth service: the new UI sends the request, and the auth service
 emails a link. Where that link opens depends on the auth service:
 
 - The released versions always link to the legacy UI's reset page, `/#!/resetPassword/<token>`,
-  so the user finishes there. Nothing needs setting.
+  so the user finishes there. Nothing needs setting. Where the new UI is the default, the same
+  link opens the new UI's reset page.
 - An auth service with `PASSWORD_RESET_URL` (on its `migration` branch) can link to the new UI's
   page instead, with `PASSWORD_RESET_URL=https://<host>/v2/reset-password/`.
 

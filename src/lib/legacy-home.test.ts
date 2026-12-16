@@ -14,5 +14,5 @@ it.each([
 
 it('uses the configured legacy server when the new UI occupies the preview root', () => {
   vi.stubEnv('VITE_LEGACY_UI_URL', 'https://legacy.example.org');
-  expect(legacyHome('/')).toBe('https://legacy.example.org/');
+  expect(legacyHome('/')).toBe('https://legacy.example.org');
 });

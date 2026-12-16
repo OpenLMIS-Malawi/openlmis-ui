@@ -2,6 +2,7 @@
   "reportingModules": "${REPORTING_SERVICES}",
   "supersetUrl": "${SUPERSET_URL}",
   "legacySupersetUrl": "${LEGACY_SUPERSET_URL}",
+  "legacyUiUrl": "${LEGACY_UI_URL}",
   "defaultIssueReasonId": "${DEFAULT_ISSUE_REASON_ID}",
   "defaultReceiveReasonId": "${DEFAULT_RECEIVE_REASON_ID}",
   "kitUnpackReasonId": "${KIT_UNPACK_REASON_ID}",

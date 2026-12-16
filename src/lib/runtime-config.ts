@@ -4,6 +4,7 @@ type RuntimeConfig = {
   reportingModules?: string[];
   supersetUrl?: string;
   legacySupersetUrl?: string;
+  legacyUiUrl?: string;
   defaultIssueReasonId?: string;
   defaultReceiveReasonId?: string;
   kitUnpackReasonId?: string;
@@ -54,6 +55,7 @@ export async function loadRuntimeConfig(): Promise<void> {
       reportingModules,
       supersetUrl,
       legacySupersetUrl,
+      legacyUiUrl,
     } = parsed as Record<string, unknown>;
     useRuntimeConfigStore.setState({
       reportingModules: asString(reportingModules)
@@ -62,6 +64,7 @@ export async function loadRuntimeConfig(): Promise<void> {
         .filter((module) => /^[a-zA-Z][\w-]*$/.test(module)),
       supersetUrl: asString(supersetUrl),
       legacySupersetUrl: asString(legacySupersetUrl),
+      legacyUiUrl: asString(legacyUiUrl),
       defaultIssueReasonId: asString(defaultIssueReasonId),
       defaultReceiveReasonId: asString(defaultReceiveReasonId),
       kitUnpackReasonId: asString(kitUnpackReasonId),
@@ -101,6 +104,12 @@ export function getReportingModules(): string[] {
 export function getSupersetUrl(mode: 'embedded' | 'legacy'): string | undefined {
   const { supersetUrl, legacySupersetUrl } = useRuntimeConfigStore.getState();
   return mode === 'legacy' ? (legacySupersetUrl ?? supersetUrl) : supersetUrl;
+}
+
+export function getLegacyUiUrl(): string | undefined {
+  return (
+    useRuntimeConfigStore.getState().legacyUiUrl || asString(import.meta.env.VITE_LEGACY_UI_URL)
+  );
 }
 
 export function useDeploymentFlags(): Record<string, unknown> {
