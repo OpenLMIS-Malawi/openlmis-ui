@@ -4,134 +4,91 @@ No ticket yet. Rename this file when one exists.
 
 ## Summary
 
-People who open the normal address of an OpenLMIS server get the new UI. The old UI stays
-available as a backup at `/legacy`. Old links, including those in system emails, open the
-matching page in the new UI. This plan covers test.openlmis.org only; country servers follow later.
+Opening an OpenLMIS server shows the new UI. The old UI stays at `/legacy` as a backup. This plan
+covers test.openlmis.org only; country servers follow later.
 
 | User opens | They get |
 | --- | --- |
-| `/` | New UI at `/v2` |
-| `/#!/requisitions/view` | `/v2/requisitions/view` |
-| `/#!/resetPassword/<code>` | `/v2/reset-password/<code>` |
-| An old link with no match | New UI home page |
+| `/` | New UI |
+| An old link, such as `/#!/requisitions/view` | The matching new page |
+| A link from a system email | The matching new page, with its record or selection |
+| An old link with no exact match | The closest screen, or Home |
 | `/legacy` or `/legacy/#!/...` | Old UI |
-| Back To Legacy | Old UI at `/legacy` |
+| Back To Legacy | Old UI |
 
-## Scope
+## How it works
 
-- **In:** old link handling and a Back To Legacy address setting in `openlmis-ui`; the switch on
-  `deployment/test_env` in `openlmis-deployment`.
-- **Out:** country servers, moving the new UI from `/v2` to `/`, legacy module or backend
-  changes, and the gateway, Consul and `openlmis-config`.
+1. `/` serves a tiny page that opens `/v2/` and passes on the part of the address after `#`.
+   Only the browser can see that part, so the server cannot redirect old links itself.
+   Password reset links go straight to the reset page, so they also work in an older saved new UI.
+2. The new UI finds the matching page in `src/lib/legacy-links.ts`.
+3. `/legacy` serves the old UI's start page. Its scripts, images and API calls keep their addresses,
+   so its code does not change.
 
-## Decisions
+## Changes
 
-- **Only legacy's start page moves.** `/legacy` serves its `index.html`; its scripts, images and
-  API calls keep their root addresses, so no legacy image is rebuilt from source.
-- **No trailing slash.** Legacy has three relative `api/users/...` calls that break under
-  `/legacy/`, so `/legacy/` redirects to `/legacy`. Browsers keep the `#!/...` part.
-- **The link map lives in the new UI.** The server never sees the part after `#`. The page at `/`
-  only passes it on to `/v2/`, and the app's index route resolves it. Route types check every
-  target, and forks get the map through the usual sync.
-- **Closest page wins.** A deeper old link with no exact match opens its parent screen, for example
-  an old user edit link opens Users. Anything unknown opens Home.
-- **Filters are dropped,** except facility, program, supervised and emergency, which email
-  links need. Requisition tabs and the requisitions picked for batch approval also carry over.
-- **Reset codes stay out of server logs.** The new UI's document sends only its origin as referrer,
-  since the gateway logs referrers and the reset page has the code in its path.
-- **Temporary by design.** The page at `/` is `no-cache` and no redirect is permanent, so rollback works.
-- **The old UI's worker ignores `/v2/` and `/api/`.** nginx puts a short script before the image's
-  own `sw.js`, so nothing is regenerated when the old UI version changes.
+**New UI (`openlmis-ui`).** Merge this first and wait for its image. The test redeploy then picks up
+both changes. On its own, `/` and Back To Legacy work as before.
 
-## PR 1: `openlmis-ui`
+- Map old links to new pages.
+- Add `LEGACY_UI_URL`, the address Back To Legacy opens.
+- Send only the site's origin as referrer, so reset codes stay out of server logs.
 
-Safe to merge and deploy first: with the setting empty and no `#!/` links, nothing changes.
+**Test server (`openlmis-deployment`, `test_env`).** This is the switch.
 
-| File | Change |
+- Build the old UI's container from the same image plus a small nginx config.
+- Keep the old UI's service worker away from `/v2/` and `/api/`.
+- Set `LEGACY_UI_URL=/legacy`.
+- Pull the current old UI image on every deploy.
+
+Not included: legacy code, backend services, the gateway, Consul, and moving the new UI from `/v2`
+to `/`.
+
+## Email links
+
+| Old link | New page |
 | --- | --- |
-| `src/lib/legacy-links.ts` | `legacyLinkTarget(hash)` returns typed link options or `undefined` |
-| `src/routes/index.tsx` | `beforeLoad` redirects (replace) to the target, or to `/home` |
-| `src/lib/runtime-config.ts` | Read `legacyUiUrl` from `config.json` |
-| `src/lib/legacy-home.ts` | Use `legacyUiUrl`, then `VITE_LEGACY_UI_URL`, exactly as written; otherwise the parent of the base path, as today |
-| `index.html` | `strict-origin` referrer policy |
-| `docker/config.json.template`, `docker/entrypoint.sh`, `docker-compose.yml` | `LEGACY_UI_URL` |
-| `docs/deployment/deployment.md`, `docs/dual-boot/dual-boot.md`, `README.md` | Describe the setting, old links and the default switch |
+| `/resetPassword/:token` | Reset Password |
+| `/requisition/:id/...` | The requisition, on the same tab |
+| `/requisitions/approvalList` | Approve |
+| `/requisitions/convertToOrder` | Convert To Order |
+| `/requisitions/view` | View Requisitions |
+| `/requisitions/initiate?...` | Create/Authorize, with the facility and program chosen |
+| `/stockmanagement/stockCardSummaries/:id` | The stock card |
+| `/pod/:id` | The proof of delivery |
+| `/cce/inventory?...` | CCE Inventory, with the facility and program chosen |
 
-### Link map
+The other old menu screens map to their new screens. Other filters are dropped.
 
-Email links, with the service that sends them:
+## Why it is built this way
 
-| Old link | New page | Sent by |
-| --- | --- | --- |
-| `/resetPassword/:token` | `/reset-password/$token` | auth |
-| `/requisition/:id/...` | `/requisitions/view/$requisitionId` | requisition |
-| `/requisitions/convertToOrder` | `/requisitions/convert` | requisition, notification |
-| `/requisitions/approvalList` | `/requisitions/approve` | notification |
-| `/requisitions/view` | `/requisitions/view` | notification |
-| `/requisitions/initiate?facility&program&emergency&supervised` | `/requisitions/initiate` with the same selection | stockmanagement |
-| `/stockmanagement/stockCardSummaries/:id` | `/stock-management/stock-on-hand/$stockCardId` | stockmanagement |
-| `/pod/:id` | `/orders/proof-of-delivery/$podId` | fulfillment |
-| `/cce/inventory?facility&program&supervised` | `/cce/inventory` with the same selection | cce |
-
-Every other screen in the old menu maps to its new screen. Shipment, transaction and report links
-keep their record.
-
-## PR 2: `openlmis-deployment`, `deployment/test_env`
-
-This is the switch. Merge it after PR 1 is deployed on test.
-
-- `docker-compose.yml`: build `reference-ui` from `./legacy-ui`, passing
-  `OL_REFERENCE_UI_VERSION`; set `LEGACY_UI_URL: /legacy` on `openlmis-ui`.
-- `legacy-ui/Dockerfile`: the same `openlmis/reference-ui` image plus the three files below. A
-  Dockerfile because the scripts deploy to a remote Docker host with the old `docker-compose`
-  command, where bind mounts and inline configs do not work. `service-configuration` already does this.
-- `deploy_to_test_env.sh`: `build --pull reference-ui`, so every deploy gets the current old UI
-  image. `pull_images.sh` skips services that are built.
-- `legacy-ui/default.conf`: `/`, `/legacy`, `/legacy/`, `/index.html`, `/sw.js`, then legacy's files
-  with today's gzip settings. `/` uses `try_files`; `alias` returns 500 there.
-- `legacy-ui/start.html`: sends the browser to `/v2/`, keeping the `#` part.
-- `legacy-ui/sw-prefix.js`: keeps the old UI's worker away from `/v2/` and `/api/`, opens
-  `/v2/` when `/` is offline, and refreshes the browser's saved copy of `/`.
+- **`/legacy` has no slash at the end.** Three old API calls use relative addresses and break under
+  `/legacy/`, so that address redirects to `/legacy`.
+- **Browsers recheck `/` on every visit** and no redirect is permanent, so going back works.
+- **The old UI's config is added with a Dockerfile.** The deploy scripts use a remote Docker host and the old
+  `docker-compose`, where mounted files and inline configs do not work.
 
 ## Known limits
 
 - Someone who used the old UI recently may see it at `/` for the first visit or two.
-- Someone with an older new UI saved in the browser opens Home from an old link, password reset
-  included, until they update it. So PR 1 goes out some days before PR 2.
-- Offline, `/` opens the new UI only for people who have used `/legacy`. `/v2/` is the address to
-  bookmark, and `/legacy` opens offline from the second visit.
-- Drafts and queued events made offline in the old UI stay in the old UI. Send them from `/legacy`.
-- Old bookmarks with other filters open the page without them.
-- Going to `/legacy` can still ask for a separate sign-in, as today.
-- Automated tests that open the old UI at `/` need `/legacy`.
+- A browser with an older new UI saved opens Home from old links until it updates. Password reset
+  links still work.
+- Offline, `/` works only for people who have used `/legacy`. `/v2/` works for everyone who has
+  opened the new UI.
+- Work saved offline in the old UI must be sent from `/legacy`.
 
 ## Rollback
 
-Revert PR 2 and redeploy. `/` serves the old UI again and Back To Legacy returns to `/`. PR 1 can stay.
-Bookmarks to `/legacy` stop working after a full revert; keep only the `/legacy` location if that matters.
+Revert the test server change and redeploy. The new UI change can stay. Bookmarks to `/legacy` stop working.
 
 ## Checks
 
-- Unit: link map cases (email links, parent fallback, unknown, selection), Back To Legacy address.
-- Local stack with the real gateway, Consul, the built old UI image and the built new UI image,
-  against test.openlmis.org data:
-  - every row of the summary table, signed in and signed out
-  - fresh legacy sign-in, reload, offline reopen and logout at `/legacy`
-  - a browser that used the old UI at `/` before the switch, then after rollback
-  - the old UI's new worker adds nothing from `/v2/` or `/api/`; older saved entries may remain
-  - Chromium, Firefox, WebKit and a phone size
-- After deploying test: a real password reset email, and Back To Legacy.
+Astra 6.3 reviewed this plan before implementation, and its fixes are included.
 
-## Validation
+Passed on a local copy of the full setup on 2026-12-16:
 
-Astra 6.3 reviewed the plan before implementation: sound with fixes, all included above.
+- Links, sign-in, offline use and logout in Chromium, Firefox, WebKit and at phone size.
+- All 52 links tried in the old UI stay under `/legacy`.
+- A browser that used the old UI before the switch, then after rollback.
 
-Checked on 2026-12-16 on a local stack with the real gateway, Consul and both built images:
-
-- Every summary row, sign-in, reload, offline and logout pass in Chromium, Firefox, WebKit and at
-  phone size.
-- 52 links in the old UI's menu stay under `/legacy`.
-- A browser that used the old UI before the switch saw it once more at `/`, then the new UI. After
-  rollback it opened the old UI straight away.
-
-Still to check on test: a real password reset email, real phones and the deploy job itself.
+Still to check on test: a real password reset email, real phones and the deploy job.

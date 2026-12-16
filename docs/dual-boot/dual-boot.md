@@ -20,8 +20,8 @@ So a facility on the old UI is at `/#!/administration/facilities`, and the new
 home page is at `/v2/home`. Nothing about the old UI changes, and no existing
 link or bookmark breaks.
 
-Some servers open the new UI by default. There, `https://<server>/` and old links open the new
-UI, and the old one is at `https://<server>/legacy`. Back To Legacy opens it.
+On servers where the new UI is the default, `https://<server>/` and old links open the new UI. The
+old UI is at `https://<server>/legacy`.
 
 The `/v2` prefix is configurable. It is chosen when the container image is built.
 
