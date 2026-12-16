@@ -75,8 +75,11 @@ const SELECTION_SCREENS = new Set([
   '/stockmanagement/transactionHistory',
 ]);
 
-const ID = '([\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12})';
-const record = (pattern: string) => new RegExp(`^${pattern.replaceAll(':id', ID)}$`, 'i');
+const ID = '[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}';
+const IDS = `${ID}(?:,${ID})*`;
+const record = (pattern: string) =>
+  new RegExp(`^${pattern.replace(':ids', `(${IDS})`).replace(':id', `(${ID})`)}$`, 'i');
+const BATCH = record(':ids');
 
 const RECORDS: [RegExp, (id: string, rest: string) => LinkProps][] = [
   [
@@ -91,6 +94,11 @@ const RECORDS: [RegExp, (id: string, rest: string) => LinkProps][] = [
         params: { requisitionId },
         search: { tab: REQUISITION_TABS.find((name) => name === tab) },
       }),
+  ],
+  [
+    record('/requisitions/orderCreate/:ids'),
+    (orderIds) =>
+      linkOptions({ to: '/requisitions/create-orders/$orderIds', params: { orderIds } }),
   ],
   [
     record('/pod/:id'),
@@ -116,7 +124,7 @@ const RECORDS: [RegExp, (id: string, rest: string) => LinkProps][] = [
       linkOptions({ to: '/reports/dashboards/$dashboardId', params: { dashboardId } }),
   ],
   [
-    /^\/reports\/list\/([a-z][\w-]*)\/([\da-f-]{36})\/options$/i,
+    record('/reports/list/([a-z][\\w-]*)/:id/options'),
     (module, reportId) =>
       linkOptions({ to: '/reports/$module/$reportId/generate', params: { module, reportId } }),
   ],
@@ -133,7 +141,7 @@ function selection(query: URLSearchParams) {
     facilityId,
     programId,
     emergency: query.get('emergency') === 'true' || undefined,
-  };
+  } as const;
 }
 
 /** The new page for an old `#!/...` link: the same record, else the closest screen above it. */
@@ -143,8 +151,18 @@ export function legacyLinkTarget(hash: string): LinkProps | undefined {
   const [path = '', search = ''] = link.slice(1).split(/\?(.*)/s);
   const query = new URLSearchParams(search);
 
-  const ids = query.get('ids');
-  if (path === '/requisitions/batchApproval' && ids)
+  if (path === '/synchronizationErrors')
+    return linkOptions({ to: '/offline-events', search: { tab: 'errors' } });
+  if (path === '/requisitions/view')
+    return linkOptions({
+      to: '/requisitions/view',
+      search: {
+        facility: query.get('facility') ?? undefined,
+        program: query.get('program') ?? undefined,
+      },
+    });
+  const ids = query.get('ids') ?? '';
+  if (path === '/requisitions/batchApproval' && BATCH.test(ids))
     return linkOptions({ to: '/requisitions/approve/batch', search: { ids } });
 
   for (const [pattern, target] of RECORDS) {
@@ -154,11 +172,7 @@ export function legacyLinkTarget(hash: string): LinkProps | undefined {
 
   for (let screen = path; screen; screen = screen.slice(0, screen.lastIndexOf('/'))) {
     const to = Object.hasOwn(SCREENS, screen) ? SCREENS[screen] : undefined;
-    if (to)
-      return {
-        to,
-        search: SELECTION_SCREENS.has(path) ? selection(query) : undefined,
-      } as LinkProps;
+    if (to) return { to, search: SELECTION_SCREENS.has(path) ? selection(query) : undefined };
   }
   return undefined;
 }

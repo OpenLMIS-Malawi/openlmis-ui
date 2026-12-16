@@ -106,10 +106,9 @@ export function getSupersetUrl(mode: 'embedded' | 'legacy'): string | undefined 
   return mode === 'legacy' ? (legacySupersetUrl ?? supersetUrl) : supersetUrl;
 }
 
-export function getLegacyUiUrl(): string | undefined {
-  return (
-    useRuntimeConfigStore.getState().legacyUiUrl || asString(import.meta.env.VITE_LEGACY_UI_URL)
-  );
+export function useLegacyUiUrl(): string | undefined {
+  const configured = useRuntimeConfigStore((state) => state.legacyUiUrl);
+  return configured || asString(import.meta.env.VITE_LEGACY_UI_URL);
 }
 
 export function useDeploymentFlags(): Record<string, unknown> {

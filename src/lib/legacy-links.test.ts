@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { expect, it } from 'vitest';
 import { legacyLinkTarget } from '@/lib/legacy-links';
@@ -10,11 +11,12 @@ const router = createRouter({
   routeTree,
   basepath: '/v2',
   history: createMemoryHistory(),
-} as unknown as Parameters<typeof createRouter>[0]);
+  context: { queryClient: new QueryClient() },
+});
 
 function hrefFor(hash: string) {
   const target = legacyLinkTarget(hash);
-  return target && router.buildLocation(target as never).publicHref;
+  return target && router.buildLocation(target).publicHref;
 }
 
 it.each([
@@ -41,15 +43,25 @@ it.each([
   [`administration/users/${ID}/roles`, '/v2/administration/users'],
   [`stockmanagement/physicalInventory/${ID}`, '/v2/stock-management/physical-inventory'],
   ['requisition/not-an-id', '/v2/requisitions/view'],
-  ['requisitions/view?page=2&size=10&program=x', '/v2/requisitions/view'],
+  ['requisitions/batchApproval?ids=not-an-id', '/v2/requisitions/approve'],
 ])('opens the closest screen when the record cannot carry over: %s', (link, href) => {
   expect(hrefFor(`!/${link}`)).toBe(href);
 });
 
-it('keeps the requisitions picked for batch approval', () => {
-  expect(hrefFor(`!/requisitions/batchApproval?ids=${ID},${OTHER}`)).toBe(
+it.each([
+  [
+    `requisitions/batchApproval?ids=${ID},${OTHER}`,
     `/v2/requisitions/approve/batch?ids=${ID}%2C${OTHER}`,
-  );
+  ],
+  [
+    `requisitions/view?page=2&facility=${ID}&program=${OTHER}`,
+    `/v2/requisitions/view?facility=${ID}&program=${OTHER}`,
+  ],
+  [`requisitions/orderCreate/${ID},${OTHER}`, `/v2/requisitions/create-orders/${ID}%2C${OTHER}`],
+  [`reports/list/stockmanagement/${ID}/options`, `/v2/reports/stockmanagement/${ID}/generate`],
+  ['synchronizationErrors?page=0&size=10', '/v2/offline-events?tab=errors'],
+])('keeps what an old bookmark points at: %s', (link, href) => {
+  expect(hrefFor(`!/${link}`)).toBe(href);
 });
 
 it.each(['', '#', 'section', '!/nowhere/at/all', '!/constructor'])(

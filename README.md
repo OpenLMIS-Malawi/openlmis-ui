@@ -39,8 +39,8 @@ fallbacks when unset, not the example file's values.
 
 Containers write OAuth credentials, the default Issue and Receive reasons
 (`DEFAULT_ISSUE_REASON_ID`, `DEFAULT_RECEIVE_REASON_ID`), kit unpack reasons
-(`KIT_UNPACK_REASON_ID`, `UNPACKED_FROM_KIT_REASON_ID`) and deployment flags to `config.json`
-at startup. Feature flags have no `.env` fallback.
+(`KIT_UNPACK_REASON_ID`, `UNPACKED_FROM_KIT_REASON_ID`), the legacy UI address (`LEGACY_UI_URL`)
+and deployment flags to `config.json` at startup. Feature flags have no `.env` fallback.
 
 `REPORTING_SERVICES` selects comma-separated report template modules in the container,
 defaulting to `common,requisitions`. It becomes `reportingModules` in runtime `config.json`.

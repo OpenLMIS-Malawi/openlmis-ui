@@ -20,7 +20,8 @@ covers test.openlmis.org only; country servers follow later.
 
 1. `/` serves a tiny page that opens `/v2/` and passes on the part of the address after `#`.
    Only the browser can see that part, so the server cannot redirect old links itself.
-   Password reset links go straight to the reset page, so they also work in an older saved new UI.
+   If the browser has a saved new UI, password reset links go straight to the reset page, which
+   older versions know too.
 2. The new UI finds the matching page in `src/lib/legacy-links.ts`.
 3. `/legacy` serves the old UI's start page. Its scripts, images and API calls keep their addresses,
    so its code does not change.
@@ -32,14 +33,14 @@ both changes. On its own, `/` and Back To Legacy work as before.
 
 - Map old links to new pages.
 - Add `LEGACY_UI_URL`, the address Back To Legacy opens.
-- Send only the site's origin as referrer, so reset codes stay out of server logs.
+- Send only the site's origin as referrer, so other requests do not carry the reset code
+  into server logs.
 
 **Test server (`openlmis-deployment`, `test_env`).** This is the switch.
 
 - Build the old UI's container from the same image plus a small nginx config.
 - Keep the old UI's service worker away from `/v2/` and `/api/`.
 - Set `LEGACY_UI_URL=/legacy`.
-- Pull the current old UI image on every deploy.
 
 Not included: legacy code, backend services, the gateway, Consul, and moving the new UI from `/v2`
 to `/`.
@@ -75,6 +76,8 @@ The other old menu screens map to their new screens. Other filters are dropped.
   links still work.
 - Offline, `/` works only for people who have used `/legacy`. `/v2/` works for everyone who has
   opened the new UI.
+- A reset code can still reach the server log when someone reloads the reset page, or opens the link
+  in an older saved new UI.
 - Work saved offline in the old UI must be sent from `/legacy`.
 
 ## Rollback
@@ -90,5 +93,6 @@ Passed on a local copy of the full setup on 2026-12-16:
 - Links, sign-in, offline use and logout in Chromium, Firefox, WebKit and at phone size.
 - All 52 links tried in the old UI stay under `/legacy`.
 - A browser that used the old UI before the switch, then after rollback.
+- A password reset link in a browser with an older saved new UI.
 
 Still to check on test: a real password reset email, real phones and the deploy job.
