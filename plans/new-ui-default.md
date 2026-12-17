@@ -95,4 +95,7 @@ Passed on a local copy of the full setup on 2026-12-16:
 - A browser that used the old UI before the switch, then after rollback.
 - A password reset link in a browser with an older saved new UI.
 
-Still to check on test: a real password reset email, real phones and the deploy job.
+Passed on test.openlmis.org after its redeploy on 2026-12-17, in Chromium, Firefox and at phone size:
+`/`, old links, a reset link, `/legacy`, Back To Legacy and Switch To New UI.
+
+Still to check on test: a real password reset email and real phones.
