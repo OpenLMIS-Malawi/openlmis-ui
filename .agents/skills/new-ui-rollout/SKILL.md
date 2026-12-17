@@ -304,18 +304,21 @@ The server must already run the new UI at `/v2` (steps 1 to 8). Then:
 4. **Check the deploy script builds.** Test's deploy runs `docker-compose ... up --build` against
    the remote Docker host, so the folder is built on the server. If the environment's script only
    pulls, publish the `legacy-ui` image instead and point the compose file at that tag.
-5. **Applying it recreates the old UI container**, the one exception to rule 5. It needs the
-   user's approval for that environment; `/` is down for the seconds the container takes to
-   start. Usually the environment's team applies it in their next full deploy; never run a deploy
-   job yourself. When the user asks for a targeted switch instead: `up -d --no-deps --build <legacy service>` with the target printed,
-   probe running and a dry run first.
+5. **Applying it recreates the old UI and `openlmis-ui` containers**, the one exception to
+   rule 5; `openlmis-ui` reads `LEGACY_UI_URL` only at start. It needs the user's approval for
+   that environment; `/` and `/v2` are down for the seconds the containers take to start.
+   Usually the environment's team applies it in their next full deploy; never run a deploy job
+   yourself. When the user asks for a targeted switch instead:
+   `up -d --no-deps --build <legacy service> openlmis-ui` with the targets printed, probe
+   running and a dry run first.
 6. **Verify** in a headless browser: `/` shows the new UI, a few old links open their new pages,
    an old `#!/resetPassword/<code>` link opens Reset Password, `/legacy` and `/legacy/` open the
    old UI and its pages stay under `/legacy`, Back To Legacy opens `/legacy`, and the old UI's
    Switch To New UI opens `/v2/`. Sign-in is the only write.
 
 **Rollback:** revert the deployment change and redeploy, or rerun step 5 with the previous
-compose file. The new UI stays at `/v2`.
+compose file, recreating both containers so Back To Legacy returns to `/`. The new UI stays at
+`/v2`.
 
 ## PRs
 
@@ -342,6 +345,6 @@ Before asking for the production go-ahead, confirm and show the user:
 - [ ] Production PRs prepared and reviewed by the instance's team
 - [ ] Steps 1 to 3 done for production: access, live branch, gateway, collisions, login client
 - [ ] Dry run lists only the new UI container; for updates, the exact twin and recreate commands
-      are written out; for the default switch, only the old UI container
+      are written out; for the default switch, only the old UI and `openlmis-ui` containers
 - [ ] Baseline probe running; rollback command ready
 - [ ] The user approved in their latest message, naming production and the command
