@@ -119,13 +119,33 @@ before it shows anything:
 
 Nothing about branding needs a rebuild or a redeploy.
 
+## Making the new UI the default
+
+The old UI normally stays at `/`. To open the new UI there and keep the old one at `/legacy`:
+
+1. Use a new UI image that knows the old links.
+2. Add the nginx config from `deployment/test_env/legacy-ui` in `openlmis-deployment` to the old
+   UI's container.
+3. Set `LEGACY_UI_URL=/legacy` on the new UI's container. Back To Legacy then opens the old UI.
+
+Old links, such as those in system emails, open the matching page in the new UI, or Home.
+
+Tell users:
+
+- You may see the old UI for the first visit or two.
+- Bookmark `/v2/` if you work offline.
+- Work saved offline in the old UI is still there. Open `/legacy` to send it.
+
+To go back, undo steps 2 and 3.
+
 ## Password reset
 
 Forgot Password works with any auth service: the new UI sends the request, and the auth service
 emails a link. Where that link opens depends on the auth service:
 
 - The released versions always link to the legacy UI's reset page, `/#!/resetPassword/<token>`,
-  so the user finishes there. Nothing needs setting.
+  so the user finishes there. Nothing needs setting. Where the new UI is the default, the link
+  opens the new UI's reset page.
 - An auth service with `PASSWORD_RESET_URL` (on its `migration` branch) can link to the new UI's
   page instead, with `PASSWORD_RESET_URL=https://<host>/v2/reset-password/`.
 

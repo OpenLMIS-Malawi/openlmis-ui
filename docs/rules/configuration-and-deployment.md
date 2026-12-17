@@ -56,7 +56,7 @@ See `.env.example` and [README.md](../../README.md#environment-variables).
 - Keep `VITE_API_BASE_URL` root-absolute (`/api`), shared with legacy outside the app prefix.
 - `VITE_BASE_PATH` is compiled at build time; follow the base-path rules above.
 - Per-environment settings use `src/lib/runtime-config.ts`, reading `config.json` written
-  at container startup so one image works everywhere. OAuth credentials, default Issue and Receive
-  reasons and both kit unpack reason ids fall back to `import.meta.env` for dev; feature flags
+  at container startup so one image works everywhere. OAuth credentials, the legacy UI address,
+  default Issue and Receive reasons and both kit unpack reason ids fall back to `import.meta.env` for dev; feature flags
   deliberately do not.
   Never rely on build-time `import.meta.env` for deployment-varying runtime settings.

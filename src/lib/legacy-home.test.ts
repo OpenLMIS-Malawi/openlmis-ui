@@ -1,8 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { legacyHome } from '@/lib/legacy-home';
-
-beforeEach(() => vi.stubEnv('VITE_LEGACY_UI_URL', ''));
-afterEach(() => vi.unstubAllEnvs());
 
 it.each([
   ['/v2/', '/'],
@@ -12,7 +9,6 @@ it.each([
   expect(legacyHome(base)).toBe(home);
 });
 
-it('uses the configured legacy server when the new UI occupies the preview root', () => {
-  vi.stubEnv('VITE_LEGACY_UI_URL', 'https://legacy.example.org');
-  expect(legacyHome('/')).toBe('https://legacy.example.org/');
+it('uses the configured address without adding a slash', () => {
+  expect(legacyHome('/v2/', '/legacy')).toBe('/legacy');
 });

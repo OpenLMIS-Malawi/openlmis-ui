@@ -1,9 +1,8 @@
-import { createFileRoute, Navigate } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { legacyLinkTarget } from '@/lib/legacy-links';
 
 export const Route = createFileRoute('/')({
-  component: HomePage,
+  beforeLoad: ({ location }) => {
+    throw redirect({ ...(legacyLinkTarget(location.hash) ?? { to: '/home' }), replace: true });
+  },
 });
-
-function HomePage() {
-  return <Navigate to="/home" />;
-}
