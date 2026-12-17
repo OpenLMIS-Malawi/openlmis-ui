@@ -7,6 +7,7 @@ type RuntimeConfig = {
   supersetUrl?: string;
   legacySupersetUrl?: string;
   contactSupportUrl?: string;
+  legacyUiUrl?: string;
   defaultIssueReasonId?: string;
   defaultReceiveReasonId?: string;
   kitUnpackReasonId?: string;
@@ -67,6 +68,7 @@ export async function loadRuntimeConfig(): Promise<void> {
       supersetUrl,
       legacySupersetUrl,
       contactSupportUrl,
+      legacyUiUrl,
     } = parsed as Record<string, unknown>;
     const programCode = asString(requisitionWarningProgramCode)?.trim();
     const periods = asString(requisitionWarningPeriods)
@@ -89,6 +91,7 @@ export async function loadRuntimeConfig(): Promise<void> {
       legacySupersetUrl: asString(legacySupersetUrl),
       requisitionWarning,
       contactSupportUrl: asHttpsUrl(contactSupportUrl),
+      legacyUiUrl: asString(legacyUiUrl),
       defaultIssueReasonId: asString(defaultIssueReasonId),
       defaultReceiveReasonId: asString(defaultReceiveReasonId),
       kitUnpackReasonId: asString(kitUnpackReasonId),
@@ -132,6 +135,11 @@ export function getSupersetUrl(mode: 'embedded' | 'legacy'): string | undefined 
 
 export function useContactSupportUrl(): string {
   return useRuntimeConfigStore((state) => state.contactSupportUrl ?? DEFAULT_CONTACT_SUPPORT_URL);
+}
+
+export function useLegacyUiUrl(): string | undefined {
+  const configured = useRuntimeConfigStore((state) => state.legacyUiUrl);
+  return configured || asString(import.meta.env.VITE_LEGACY_UI_URL);
 }
 
 export function useDeploymentFlags(): Record<string, unknown> {
