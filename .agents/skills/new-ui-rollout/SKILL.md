@@ -1,6 +1,6 @@
 ---
 name: new-ui-rollout
-description: Add, update or remove the new OpenLMIS UI (openlmis/openlmis-ui under /v2) on any OpenLMIS server that routes through Consul and openlmis/nginx, without downtime, and prepare the matching deployment and configuration PRs. Use whenever the user mentions rolling out the new UI, /v2, a no-downtime deploy, a new UI version on a server, or production, even if they don't name the skill.
+description: Add, update or remove the new OpenLMIS UI (openlmis/openlmis-ui under /v2) on any OpenLMIS server that routes through Consul and openlmis/nginx, without downtime, make it the default with the old UI at /legacy, and prepare the matching deployment and configuration PRs. Use whenever the user mentions rolling out the new UI, /v2, /legacy, making the new UI the default, a no-downtime deploy, a new UI version on a server, or production, even if they don't name the skill.
 ---
 
 # New UI rollout
@@ -277,6 +277,46 @@ docker compose -p <project> stop openlmis-ui && docker compose -p <project> rm -
 It deregisters itself, so `/v2` stops routing. Nothing else changes. To roll back to an older
 tag, run the update with that tag instead.
 
+## Make the new UI the default
+
+`/` opens the new UI, old `/#!/...` links open the matching new page, and the old UI moves to
+`/legacy`. test.openlmis.org runs this; copy its setup from `deployment/test_env` in
+`openlmis-deployment`. The plan, with the reasons and known limits, is
+[plans/new-ui-default.md](../../../plans/new-ui-default.md).
+
+The server must already run the new UI at `/v2` (steps 1 to 8). Then:
+
+1. **Fork first (country servers).** Merge core `master` into the country's new UI fork and
+   publish its image; it brings the old link map (`src/lib/legacy-links.ts`) and
+   `LEGACY_UI_URL`. The map knows core legacy screens only: list the country's own legacy routes
+   and add those that need a target to the fork's map. The rest open the closest screen or Home.
+2. **Check the country's old UI image** before copying anything (read-only, `docker run --rm` on
+   your machine):
+   - It is nginx serving its files from `/usr/share/nginx/html`, with `index.html` and `sw.js`
+     at the root, as the core `openlmis/reference-ui`.
+   - Its `/etc/nginx/conf.d/default.conf` adds nothing the copied `default.conf` would drop.
+   - No Consul key matches `/legacy` (nginx keys are unanchored regexes), and the old UI keeps
+     the `<all>` catch-all.
+3. **Deployment change.** Copy the `legacy-ui` folder (`Dockerfile`, `default.conf`,
+   `start.html`, `sw-prefix.js`). Build the old UI service from it instead of pulling its image,
+   point the `Dockerfile`'s `FROM` at the country's old UI image and tag, and set
+   `LEGACY_UI_URL: /legacy` on `openlmis-ui`.
+4. **Check the deploy script builds.** Test's deploy runs `docker-compose ... up --build` against
+   the remote Docker host, so the folder is built on the server. If the environment's script only
+   pulls, publish the `legacy-ui` image instead and point the compose file at that tag.
+5. **Applying it recreates the old UI container**, the one exception to rule 5. It needs the
+   user's approval for that environment; `/` is down for the seconds the container takes to
+   start. Usually the environment's team applies it in their next full deploy; never run a deploy
+   job yourself. When the user asks for a targeted switch instead: `up -d --no-deps --build <legacy service>` with the target printed,
+   probe running and a dry run first.
+6. **Verify** in a headless browser: `/` shows the new UI, a few old links open their new pages,
+   an old `#!/resetPassword/<code>` link opens Reset Password, `/legacy` and `/legacy/` open the
+   old UI and its pages stay under `/legacy`, Back To Legacy opens `/legacy`, and the old UI's
+   Switch To New UI opens `/v2/`. Sign-in is the only write.
+
+**Rollback:** revert the deployment change and redeploy, or rerun step 5 with the previous
+compose file. The new UI stays at `/v2`.
+
 ## PRs
 
 Commit the same change so the next full deploy keeps the UI (otherwise it is dropped as an orphan,
@@ -302,6 +342,6 @@ Before asking for the production go-ahead, confirm and show the user:
 - [ ] Production PRs prepared and reviewed by the instance's team
 - [ ] Steps 1 to 3 done for production: access, live branch, gateway, collisions, login client
 - [ ] Dry run lists only the new UI container; for updates, the exact twin and recreate commands
-      are written out
+      are written out; for the default switch, only the old UI container
 - [ ] Baseline probe running; rollback command ready
 - [ ] The user approved in their latest message, naming production and the command
